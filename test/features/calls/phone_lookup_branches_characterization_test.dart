@@ -45,7 +45,7 @@ Future<ProviderContainer> _container() async {
   svc.resetForReload();
   svc.injectInMemoryCatalogForTests(
     users: [_psarra, _shiftA, _shiftB, _mixedA, _mixedB, _pathologyOther],
-    equipment: [EquipmentModel(id: 100, code: 'PC-100', type: 'PC')],
+    equipment: [EquipmentModel(id: 100, code: 'PC-100')],
     departmentRows: [
       DepartmentModel(id: _kRadiology, name: 'Ακτινολογικό'),
       _pathology,

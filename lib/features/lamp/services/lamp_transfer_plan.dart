@@ -56,7 +56,6 @@ enum OwnerTransferField {
 
 enum EquipmentTransferField {
   codeEquipment,
-  type,
   departmentName,
   ownerName,
   location,
@@ -88,7 +87,6 @@ extension OwnerTransferFieldFormKey on OwnerTransferField {
 extension EquipmentTransferFieldFormKey on EquipmentTransferField {
   String get formKey => switch (this) {
     EquipmentTransferField.codeEquipment => 'code_equipment',
-    EquipmentTransferField.type => 'type',
     EquipmentTransferField.departmentName => 'department_name',
     EquipmentTransferField.ownerName => 'owner_name',
     EquipmentTransferField.location => 'location',

@@ -166,4 +166,23 @@ void main() {
       expect(callDurationFieldLabel('abc'), 'Διάρκεια (δτρλ)');
     });
   });
+
+  // Απόφαση Διευθυντή 04/11/2026: ένας κανόνας διάρκειας για κάθε σημείο
+  // που τη γράφει — όχι αρνητική, όχι πάνω από μία βάρδια (8 ώρες).
+  group('Κανόνας διάρκειας κλήσης', () {
+    test('αρνητική διάρκεια απορρίπτεται', () {
+      expect(callDurationProblem(-60), isNotNull);
+    });
+
+    test('πάνω από 8 ώρες απορρίπτεται, με αιτιολογία τη βάρδια', () {
+      expect(callDurationProblem(8 * 60 * 60 + 1), contains('8 ώρες'));
+      expect(callDurationProblem(999999999), contains('8 ώρες'));
+    });
+
+    test('από 0 έως και 8 ώρες γίνεται δεκτή', () {
+      expect(callDurationProblem(0), isNull);
+      expect(callDurationProblem(100), isNull);
+      expect(callDurationProblem(8 * 60 * 60), isNull);
+    });
+  });
 }

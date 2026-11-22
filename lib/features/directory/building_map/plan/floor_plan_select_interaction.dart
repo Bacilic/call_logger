@@ -40,9 +40,19 @@ enum _SelectMode {
 ///
 /// Κάθε σύρσιμο γράφεται ως **μία** κίνηση όταν αφήσετε το ποντίκι.
 class FloorPlanSelectInteraction {
-  FloorPlanSelectInteraction(this.controller, {this.roomLabelAt});
+  FloorPlanSelectInteraction(
+    this.controller, {
+    this.roomLabelAt,
+    this.confirmLength,
+  });
 
   final FloorPlanEditorController controller;
+
+  /// Ρωτά, όταν αφεθεί το ποντίκι μετά από σύρσιμο άκρης τοίχου ([wall]) ή
+  /// γωνίας αντικειμένου, αν κρατιέται το μήκος [lengthCm]· `false` = όλα
+  /// μένουν όπως ήταν.
+  final Future<bool> Function(double lengthCm, {required bool wall})?
+  confirmLength;
 
   /// Ο χώρος του οποίου το όνομα βρίσκεται στο σημείο της οθόνης· `null` όταν
   /// εκεί δεν υπάρχει όνομα χώρου.
@@ -419,10 +429,21 @@ class FloorPlanSelectInteraction {
         if (dragged) await controller.commitPreview();
         controller.select(_hit!.id);
       case _SelectMode.rotate:
+        if (dragged) await controller.commitPreview();
       case _SelectMode.resize:
       case _SelectMode.wallEnd:
         _wallEndResult = null;
-        if (dragged) await controller.commitPreview();
+        if (!dragged) break;
+        final confirm = confirmLength;
+        if (confirm != null &&
+            !await confirm(
+              controller.previewLongestCm,
+              wall: mode == _SelectMode.wallEnd,
+            )) {
+          controller.cancelPreview();
+          return;
+        }
+        await controller.commitPreview();
       case _SelectMode.none:
         break;
     }

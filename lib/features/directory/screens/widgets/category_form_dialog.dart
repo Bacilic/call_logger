@@ -59,8 +59,12 @@ class _CategoryFormDialogState extends State<CategoryFormDialog>
   bool get _shouldConfirmDismiss =>
       _isEdit ? _isDirty : _createHasRequiredFields;
 
+  /// Αποθήκευση σε εξέλιξη: το κουμπί και το Enter σβήνουν, ώστε ένα δεύτερο
+  /// πάτημα όσο αργεί η βάση να μη στείλει δεύτερη εγγραφή.
+  bool _saving = false;
+
   /// Ενεργή αποθήκευση μόνο αν το πεδίο διαφέρει από το αρχικό και δεν είναι κενό (μετά το trim).
-  bool get _saveEnabled => _createHasRequiredFields && _isDirty;
+  bool get _saveEnabled => !_saving && _createHasRequiredFields && _isDirty;
 
   List<String> _changedFieldLabels() {
     if (_isDirty) return const ['Όνομα'];
@@ -140,6 +144,16 @@ class _CategoryFormDialogState extends State<CategoryFormDialog>
   }
 
   Future<void> _onSave() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await _save();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _save() async {
     final t = _controller.text.trim();
     if (t.isEmpty) {
       _showError('Συμπληρώστε όνομα κατηγορίας.');

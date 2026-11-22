@@ -11,22 +11,41 @@ import 'package:image/image.dart' as img;
 void main() {
   Uint8List png(img.Image image) => img.encodePng(image);
 
-  test('οι διαστάσεις δεν αλλάζουν — οι θέσεις των τμημάτων είναι ποσοστά '
-      'της εικόνας', () {
-    final source = img.Image(width: 37, height: 21);
+  test(
+    'κάτω από το όριο οι διαστάσεις δεν αλλάζουν και δεν βγαίνει μήνυμα',
+    () {
+      final source = img.Image(width: 37, height: 21);
+      img.fill(source, color: img.ColorRgb8(120, 120, 120));
+
+      final encoded = encodeFloorPlanImage(png(source));
+      final out = img.decodeJpg(encoded.bytes)!;
+
+      expect((out.width, out.height), (37, 21));
+      expect(encoded.shrinkNote, isNull);
+    },
+  );
+
+  test('πάνω από το όριο η μεγάλη πλευρά μικραίνει στο όριο, με τις ίδιες '
+      'αναλογίες, και ο χρήστης μαθαίνει από πόσο σε πόσο', () {
+    final source = img.Image(width: 50, height: kFloorPlanMaxSidePixels * 2);
     img.fill(source, color: img.ColorRgb8(120, 120, 120));
 
-    final out = img.decodeJpg(encodeFloorPlanImage(png(source)))!;
+    final encoded = encodeFloorPlanImage(png(source));
+    final out = img.decodeJpg(encoded.bytes)!;
 
-    expect(out.width, 37);
-    expect(out.height, 21);
+    expect((out.width, out.height), (25, kFloorPlanMaxSidePixels));
+    expect(
+      encoded.shrinkNote,
+      'Η κάτοψη μίκρυνε από 50×8.000 σε 25×4.000 εικονοστοιχεία, ώστε να '
+      'μη βαραίνει τη βάση.',
+    );
   });
 
   test('τα διάφανα σημεία γίνονται λευκά, όχι μαύρα', () {
     final source = img.Image(width: 8, height: 8, numChannels: 4);
     img.fill(source, color: img.ColorRgba8(0, 0, 0, 0));
 
-    final out = img.decodeJpg(encodeFloorPlanImage(png(source)))!;
+    final out = img.decodeJpg(encodeFloorPlanImage(png(source)).bytes)!;
     final pixel = out.getPixel(4, 4);
 
     expect(pixel.r, greaterThan(240));

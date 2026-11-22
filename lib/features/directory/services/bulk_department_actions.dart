@@ -1,4 +1,6 @@
+import '../../../core/database/department_repository.dart';
 import '../../../core/database/sqlite_types.dart';
+import '../../../core/utils/search_text_normalizer.dart';
 import '../models/department_model.dart';
 import 'bulk_action_undo_record.dart';
 
@@ -72,11 +74,12 @@ List<String> existingDepartmentGroups(Iterable<DepartmentModel> all) {
   for (final d in all) {
     final g = d.groupName?.trim();
     if (g == null || g.isEmpty) continue;
-    seen.putIfAbsent(g.toLowerCase(), () => g);
+    // Ο κοινός κανονικοποιητής: «Εργαστήρια» και «ΕΡΓΑΣΤΗΡΙΑ» (χωρίς τόνο,
+    // όπως γράφονται τα ελληνικά κεφαλαία) είναι η ίδια ομάδα.
+    seen.putIfAbsent(SearchTextNormalizer.normalizeForSearch(g), () => g);
   }
-  final list = seen.values.toList()
-    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  return list;
+  final entries = seen.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  return [for (final e in entries) e.value];
 }
 
 // ─────────────────────────── Σχέδιο καθαρισμού ───────────────────────────
@@ -151,14 +154,19 @@ Future<Map<String, Object?>?> _departmentSnapshotInTxn(
 
 /// Μαζική εγγραφή απλής στήλης τμήματος (κτίριο, χρώμα, ομάδα, σημειώσεις,
 /// απόκρυψη χάρτη) ΜΕΣΑ στο [txn].
+///
+/// Κάθε τμήμα γράφεται μέσω του αποθετηρίου, ώστε να πάρει τη δική του
+/// εγγραφή στο Ιστορικό, στην ίδια συναλλαγή.
 Future<BulkActionUndoRecord> applyBulkDepartmentFieldInTxn(
-  DatabaseExecutor txn, {
+  DatabaseExecutor txn,
+  Database db, {
   required List<DepartmentModel> departments,
   required String column,
   required Object? value,
   BulkDepartmentNotesMode? notesMode,
 }) async {
   if (departments.isEmpty) return const BulkActionUndoRecord();
+  final repository = DepartmentRepository(db);
   final fieldsBefore = <int, Map<String, Object?>>{};
 
   for (final d in departments) {
@@ -174,11 +182,11 @@ Future<BulkActionUndoRecord> applyBulkDepartmentFieldInTxn(
       final addition = (value as String?)?.trim() ?? '';
       next = before.isEmpty ? addition : '$before\n$addition';
     }
-    await txn.update(
-      'departments',
+    await repository.updateDepartment(
+      id,
       {column: next},
-      where: 'id = ?',
-      whereArgs: [id],
+      expected: null,
+      executor: txn,
     );
   }
 
@@ -188,11 +196,13 @@ Future<BulkActionUndoRecord> applyBulkDepartmentFieldInTxn(
 /// Μαζικός καθαρισμός πεδίου τμήματος ΜΕΣΑ στο [txn].
 Future<BulkActionUndoRecord> applyBulkDepartmentClearInTxn(
   DatabaseExecutor txn,
+  Database db,
   BulkDepartmentClearPlan plan,
 ) async {
   if (!plan.hasWork) return const BulkActionUndoRecord();
   return applyBulkDepartmentFieldInTxn(
     txn,
+    db,
     departments: plan.departments,
     column: bulkDepartmentClearColumn(plan.field),
     value: null,

@@ -20,6 +20,12 @@ String? floorPlanLayerOf(FloorPlanObjectView view) {
   return kind == null ? null : floorPlanKindLayer(kind);
 }
 
+/// Οι στρώσεις που έχουν σύμβολο στον όροφο — μόνο αυτές δείχνει το μενού
+/// «Στρώσεις» και η εξαγωγή.
+Set<String> floorPlanPresentLayers(Iterable<FloorPlanObjectView> views) => {
+  for (final v in views) ?floorPlanLayerOf(v),
+};
+
 /// Τα σύμβολα χωρίς όσα ανήκουν σε κρυμμένη στρώση. Το [keep] (π.χ. ό,τι
 /// βρήκε η αναζήτηση) φαίνεται πάντα.
 List<FloorPlanObjectView> visibleFloorPlanLayers(

@@ -285,5 +285,53 @@ void main() {
       expect(restoreAudits, hasLength(1));
       expect(restoreAudits.single['user_performing'], 'Admin Κατηγοριών');
     });
+
+    // Δύο αποθηκεύσεις μαζί (διπλό πάτημα, ή δύο σταθμοί): ο έλεγχος «υπάρχει
+    // ήδη;» και η εγγραφή γίνονται μονομιάς, άρα περνά μόνο η πρώτη.
+    test(
+      'insertCategoryAndGetId: δύο ταυτόχρονες προσθήκες δεν φτιάχνουν διπλή',
+      () async {
+        final results = await Future.wait([
+          repo
+              .insertCategoryAndGetId(
+                'Δίκτυο Σάρωσης',
+                rebuildSearchIndexInTxn: noopRebuild,
+              )
+              .then((_) => true, onError: (_) => false),
+          repo
+              .insertCategoryAndGetId(
+                'Δίκτυο Σάρωσης',
+                rebuildSearchIndexInTxn: noopRebuild,
+              )
+              .then((_) => true, onError: (_) => false),
+        ]);
+
+        expect(results.where((ok) => ok), hasLength(1));
+        expect(
+          await db.query(
+            'categories',
+            where: 'name = ? AND is_deleted = 0',
+            whereArgs: ['Δίκτυο Σάρωσης'],
+          ),
+          hasLength(1),
+        );
+      },
+    );
+
+    test('insertCategoryAndGetId: η νέα κατηγορία γράφεται στο Ιστορικό', () async {
+      final r = await repo.insertCategoryAndGetId(
+        'Δίκτυο Σάρωσης',
+        rebuildSearchIndexInTxn: noopRebuild,
+      );
+
+      final audits = await db.query(
+        'audit_log',
+        where: 'entity_type = ? AND entity_id = ?',
+        whereArgs: [AuditEntityTypes.category, r.id],
+      );
+      expect(audits, hasLength(1));
+      expect(audits.single['action'], 'ΔΗΜΙΟΥΡΓΙΑ ΚΑΤΗΓΟΡΙΑΣ');
+      expect(audits.single['entity_name'], 'Δίκτυο Σάρωσης');
+    });
   });
 }

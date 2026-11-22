@@ -69,8 +69,14 @@ class IntegrityService {
   }
 
   Future<void> softDeleteTask(int id) async {
+    await db.transaction((txn) => softDeleteTaskInTxn(txn, id));
+  }
+
+  /// Η διαγραφή μέσα σε συναλλαγή του καλούντα: ο έλεγχος «άλλαξε κάτι στο
+  /// μεταξύ;» και η διαγραφή γίνονται έτσι ατομικά, χωρίς παράθυρο ανάμεσα.
+  Future<void> softDeleteTaskInTxn(DatabaseExecutor txn, int id) async {
     final user = _support.auditPerformingUser();
-    await db.transaction((txn) async {
+    {
       final titleRows = await txn.query(
         'tasks',
         columns: ['title'],
@@ -102,7 +108,7 @@ class IntegrityService {
             ? taskTitle
             : null,
       );
-    });
+    }
   }
 
   Future<void> softDeletePhoneForIntegrity({
@@ -339,28 +345,31 @@ class IntegrityService {
     if (rows.isEmpty) return;
     final number = (rows.first['number'] as String?)?.trim() ?? '';
     if (number.isEmpty) return;
-    final existing = await _users.userPhoneNumbersOrdered(db, userId);
-    if (existing.contains(number)) return;
-    await _users.updateUser(
-      userId,
-      {
-        'phones': [...existing, number],
-      },
-      recordAudit: false,
-      expected: null,
-    );
-    final ap = _support.auditPerformingUser();
-    await AuditService.log(
-      db,
-      action: DatabaseHelper.auditActionIntegrityFix,
-      userPerforming: ap,
-      details: details,
-      entityType: AuditEntityTypes.phone,
-      entityId: phoneId,
-      entityName: number,
-      oldValues: oldValues,
-      newValues: newValues,
-    );
+    await db.transaction((txn) async {
+      final existing = await _users.userPhoneNumbersOrdered(txn, userId);
+      if (existing.contains(number)) return;
+      await _users.updateUser(
+        userId,
+        {
+          'phones': [...existing, number],
+        },
+        recordAudit: false,
+        expected: null,
+        executor: txn,
+      );
+      final ap = _support.auditPerformingUser();
+      await AuditService.log(
+        txn,
+        action: DatabaseHelper.auditActionIntegrityFix,
+        userPerforming: ap,
+        details: details,
+        entityType: AuditEntityTypes.phone,
+        entityId: phoneId,
+        entityName: number,
+        oldValues: oldValues,
+        newValues: newValues,
+      );
+    });
   }
 
   Future<void> fixDepartmentNameKeyForIntegrity({
@@ -398,20 +407,22 @@ class IntegrityService {
     Map<String, dynamic>? oldValues,
     Map<String, dynamic>? newValues,
   }) async {
-    await _users.deleteUsers([userId]);
-    final ap = _support.auditPerformingUser();
-    await AuditService.log(
-      db,
-      action: DatabaseHelper.auditActionIntegrityFix,
-      userPerforming: ap,
-      details: details,
-      entityType: AuditEntityTypes.user,
-      entityId: userId,
-      // Η διαγραφή είναι αναστρέψιμη — η γραμμή υπάρχει ακόμη και δίνει όνομα.
-      entityName: await _userNameById(db, userId),
-      oldValues: oldValues,
-      newValues: newValues,
-    );
+    await db.transaction((txn) async {
+      await _users.deleteUsers([userId], executor: txn);
+      final ap = _support.auditPerformingUser();
+      await AuditService.log(
+        txn,
+        action: DatabaseHelper.auditActionIntegrityFix,
+        userPerforming: ap,
+        details: details,
+        entityType: AuditEntityTypes.user,
+        entityId: userId,
+        // Η διαγραφή είναι αναστρέψιμη — η γραμμή υπάρχει ακόμη και δίνει όνομα.
+        entityName: await _userNameById(txn, userId),
+        oldValues: oldValues,
+        newValues: newValues,
+      );
+    });
   }
 
   Future<void> updateUserDepartmentForIntegrity({
@@ -421,24 +432,27 @@ class IntegrityService {
     Map<String, dynamic>? oldValues,
     Map<String, dynamic>? newValues,
   }) async {
-    await _users.updateUser(
-      userId,
-      {'department_id': departmentId},
-      recordAudit: false,
-      expected: null,
-    );
-    final ap = _support.auditPerformingUser();
-    await AuditService.log(
-      db,
-      action: DatabaseHelper.auditActionIntegrityFix,
-      userPerforming: ap,
-      details: details,
-      entityType: AuditEntityTypes.user,
-      entityId: userId,
-      entityName: await _userNameById(db, userId),
-      oldValues: oldValues,
-      newValues: newValues,
-    );
+    await db.transaction((txn) async {
+      await _users.updateUser(
+        userId,
+        {'department_id': departmentId},
+        recordAudit: false,
+        expected: null,
+        executor: txn,
+      );
+      final ap = _support.auditPerformingUser();
+      await AuditService.log(
+        txn,
+        action: DatabaseHelper.auditActionIntegrityFix,
+        userPerforming: ap,
+        details: details,
+        entityType: AuditEntityTypes.user,
+        entityId: userId,
+        entityName: await _userNameById(txn, userId),
+        oldValues: oldValues,
+        newValues: newValues,
+      );
+    });
   }
 
   Future<Map<String, dynamic>?> integrityUpdateTaskFk(

@@ -85,6 +85,7 @@ void main() {
         model(3, 'Γ', groupName: '  '),
         model(4, 'Δ'),
         model(5, 'Ε', groupName: 'κλινικές'),
+        model(6, 'Ζ', groupName: 'ΕΡΓΑΣΤΗΡΙΑ'),
       ]);
       expect(groups, ['Εργαστήρια', 'Κλινικές']);
     });
@@ -97,6 +98,7 @@ void main() {
       await db.transaction((txn) async {
         record = await applyBulkDepartmentFieldInTxn(
           txn,
+          db,
           departments: [model(a, 'Αιματολογικό'), model(b, 'Βιοχημικό')],
           column: 'group_name',
           value: 'Εργαστήρια',
@@ -119,6 +121,7 @@ void main() {
       await db.transaction((txn) async {
         record = await applyBulkDepartmentFieldInTxn(
           txn,
+          db,
           departments: [model(id, 'Γραμματεία', notes: 'παλιά')],
           column: 'notes',
           value: 'νέα γραμμή',
@@ -138,6 +141,7 @@ void main() {
       await db.transaction((txn) async {
         record = await applyBulkDepartmentFieldInTxn(
           txn,
+          db,
           departments: [model(id, 'Αιμοδοσία')],
           column: 'color',
           value: '#22AA33',
@@ -157,6 +161,7 @@ void main() {
       await db.transaction((txn) async {
         record = await applyBulkDepartmentFieldInTxn(
           txn,
+          db,
           departments: [model(id, 'Ακτινολογικό')],
           column: 'map_hidden',
           value: 1,
@@ -193,7 +198,7 @@ void main() {
 
       late BulkActionUndoRecord record;
       await db.transaction((txn) async {
-        record = await applyBulkDepartmentClearInTxn(txn, plan);
+        record = await applyBulkDepartmentClearInTxn(txn, db, plan);
       });
       expect((await departmentRow(id))['building'], isNull);
 
@@ -214,6 +219,42 @@ void main() {
         BulkDepartmentClearField.values.map((f) => f.name),
         isNot(anyElement(anyOf('users', 'equipment', 'phones', 'color'))),
       );
+    });
+  });
+
+  /// Οι εγγραφές Ιστορικού που αφορούν τα [ids] του τύπου [entityType].
+  Future<int> auditRowsFor(String entityType, List<int> ids) async {
+    final rows = await db.query(
+      'audit_log',
+      where:
+          'entity_type = ? AND entity_id IN (${List.filled(ids.length, '?').join(',')})',
+      whereArgs: [entityType, ...ids],
+    );
+    return rows.length;
+  }
+
+  group('Ιστορικό: μία εγγραφή ανά τμήμα', () {
+    test('μαζική αλλαγή πεδίου και η αναίρεσή της', () async {
+      final a = await insertDepartment('Ακτινολογικό');
+      final b = await insertDepartment('Καρδιολογικό');
+      await db.delete('audit_log');
+
+      late BulkActionUndoRecord record;
+      await db.transaction((txn) async {
+        record = await applyBulkDepartmentFieldInTxn(
+          txn,
+          db,
+          departments: [model(a, 'Ακτινολογικό'), model(b, 'Καρδιολογικό')],
+          column: 'group_name',
+          value: 'Κλινικές',
+        );
+      });
+      expect(await auditRowsFor('department', [a]), 1);
+      expect(await auditRowsFor('department', [b]), 1);
+
+      await applyBulkActionUndo(db, record);
+      expect(await auditRowsFor('department', [a]), 2);
+      expect(await auditRowsFor('department', [b]), 2);
     });
   });
 }

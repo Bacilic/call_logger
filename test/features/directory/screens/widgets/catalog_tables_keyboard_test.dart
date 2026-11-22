@@ -144,7 +144,7 @@ final _kinds = <_Kind>[
     (h, {required continuous}) => EquipmentDataTable(
       items: [
         for (var i = 1; i <= _rows; i++)
-          (EquipmentModel(id: i, code: 'PC-$i', type: 'Desktop'), null),
+          (EquipmentModel(id: i, code: 'PC-$i'), null),
       ],
       selectedIds: h.selected,
       sortColumn: null,

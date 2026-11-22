@@ -48,7 +48,6 @@ void main() {
         for (final item in network.items) item.label: item.value,
       };
       expect(byLabel, <String, String?>{
-        'Κόμβος': '710',
         'IP': '10.10.223.43',
         'VLAN': 'Οικονομικού',
         'MAC': '70B5E869B696',
@@ -95,6 +94,33 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+      'ο αριθμός εγγραφής της παλιάς βάσης (network_node) δεν εμφανίζεται '
+      'ούτε στην κάρτα ούτε στη φόρμα — μόνος του δεν φέρνει κάρτα Δίκτυο',
+      () {
+        final full = EquipmentViewModel.fromRow(rowWithNetwork());
+        final network = full.sections.singleWhere(
+          (s) => s.type == InfoSectionType.network,
+        );
+        expect(network.items.any((i) => i.value == '710'), isFalse);
+        expect(
+          network.editableFields.any((f) => f.fieldKey == 'network_node'),
+          isFalse,
+        );
+
+        final onlyNode = rowWithNetwork()
+          ..removeWhere(
+            (key, _) => key.startsWith('network_') && key != 'network_node',
+          )
+          ..remove('ip_address');
+        expect(
+          EquipmentViewModel.fromRow(onlyNode).sections
+              .any((s) => s.type == InfoSectionType.network),
+          isFalse,
+        );
+      },
+    );
 
     test('τίτλος και μετάδοση: το Δίκτυο δεν έχει μεταφορά στη νέα βάση', () {
       // Ο τίτλος της ενότητας και η μη-συμμετοχή στη μεταφορά.
@@ -185,14 +211,12 @@ void main() {
         '  F consumables=Toner 59A|Αναλώσιμα|text|2|false|null',
         '  F network_connectivity=1|Δικτύωση|code|1|false|null',
         'S network 1001 true',
-        '  I Κόμβος=710|1|null',
         '  I IP=10.0.0.5|1|✓ Αποδεκτό: διπλή IP γνωστή',
         '  I VLAN=V10|1|null',
         '  I MAC=AA:BB|1|null',
         '  I Hostname=PR1001|1|null',
         '  I Περιγραφή=Εκτυπωτής|2|null',
         '  I Σχόλια=Ενσύρματο|3|null',
-        '  F network_node=710|Κόμβος|text|1|false|null',
         '  F ip_address=10.0.0.5|IP|text|1|true|✓ Αποδεκτό: διπλή IP γνωστή',
         '  F network_vlan=V10|VLAN|text|1|false|null',
         '  F network_mac=AA:BB|MAC|text|1|false|null',

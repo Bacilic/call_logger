@@ -8,7 +8,6 @@ import 'dart:io';
 import 'package:call_logger/core/database/audit_service.dart';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/phone_repository.dart';
-import 'package:call_logger/core/database/user_repository.dart';
 import 'package:call_logger/core/utils/search_text_normalizer.dart';
 import 'package:call_logger/features/calls/models/equipment_model.dart';
 import 'package:call_logger/features/calls/models/user_model.dart';
@@ -582,46 +581,46 @@ void main() {
           ownerIds: [nakastsi, diakomopoulou],
         );
 
-        final plan = buildBulkUserTransferPlan(
-          selectedUsers: [
-            user(nakastsi, 'Μαρία', 'Νακαστσή', deptId: secretariat),
+      final plan = buildBulkUserTransferPlan(
+        selectedUsers: [
+          user(nakastsi, 'Μαρία', 'Νακαστσή', deptId: secretariat),
+        ],
+        target: SharedAssetTransferTarget.existing(leaves),
+        targetDisplayName: 'Άδειες',
+        targetKind: DepartmentKind.hospital,
+        phoneFate: BulkTransferAssetFate.follow,
+        equipmentFate: BulkTransferAssetFate.follow,
+        equipmentByUserId: {
+          nakastsi: [
+            EquipmentModel(id: eqId, code: '3140', departmentId: secretariat),
           ],
-          target: SharedAssetTransferTarget.existing(leaves),
-          targetDisplayName: 'Άδειες',
-          targetKind: DepartmentKind.hospital,
-          phoneFate: BulkTransferAssetFate.follow,
-          equipmentFate: BulkTransferAssetFate.follow,
-          equipmentByUserId: {
-            nakastsi: [
-              EquipmentModel(id: eqId, code: '3140', departmentId: secretariat),
-            ],
+        },
+        sharing: BulkAssetSharingInfo(
+          equipmentOtherUserNames: {
+            eqId: ['Διακομοπούλου'],
           },
-          sharing: BulkAssetSharingInfo(
-            equipmentOtherUserNames: {
-              eqId: ['Διακομοπούλου'],
-            },
-          ),
-          sharedEquipmentFate: SharedAssetFate.movesWithOwner,
-        );
+        ),
+        sharedEquipmentFate: SharedAssetFate.movesWithOwner,
+      );
 
-        late BulkActionUndoRecord record;
-        await db.transaction((txn) async {
-          record = await applyBulkUserTransferInTxn(txn, db, plan);
-        });
+      late BulkActionUndoRecord record;
+      await db.transaction((txn) async {
+        record = await applyBulkUserTransferInTxn(txn, db, plan);
+      });
 
-        Future<List<Object?>> owners() async => (await db.query(
-          'user_equipment',
-          where: 'equipment_id = ?',
-          whereArgs: [eqId],
-        )).map((r) => r['user_id']).toList();
-        Future<Object?> department() async => (await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [eqId],
-        )).single['department_id'];
+      Future<List<Object?>> owners() async => (await db.query(
+        'user_equipment',
+        where: 'equipment_id = ?',
+        whereArgs: [eqId],
+      )).map((r) => r['user_id']).toList();
+      Future<Object?> department() async => (await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [eqId],
+      )).single['department_id'];
 
-        expect(await owners(), [nakastsi]);
-        expect(await department(), leaves);
+      expect(await owners(), [nakastsi]);
+      expect(await department(), leaves);
 
         await applyBulkActionUndo(db, record);
         expect((await owners())..sort(), [nakastsi, diakomopoulou]..sort());
@@ -985,13 +984,46 @@ void main() {
   group(
     'Χαρακτηρισμός: η μαζική ενημέρωση πεδίων-ταυτότητας δεν υπάρχει πια',
     () {
-      test('ο UserRepository διατηρεί bulkUpdateUsers για άλλες χρήσεις', () {
-        // Ο νέος διάλογος δεν γράφει ποτέ Επώνυμο/Όνομα/Τηλέφωνο μαζικά — η
-        // υπηρεσία εκθέτει ΜΟΝΟ μεταφορά, σημειώσεις και καθαρισμό.
-        expect(UserRepository(db).bulkUpdateUsers, isNotNull);
+      test('η υπηρεσία εκθέτει μόνο μεταφορά, σημειώσεις και καθαρισμό', () {
+        // Ο νέος διάλογος δεν γράφει ποτέ Επώνυμο/Όνομα/Τηλέφωνο μαζικά.
         expect(BulkClearField.values, hasLength(3));
         expect(BulkTransferAssetFate.values, hasLength(2));
       });
     },
   );
+
+  group('Ιστορικό: η αναίρεση μαζικής ενέργειας αφήνει ίχνος', () {
+    test(
+      'αναίρεση μαζικών σημειώσεων γράφει μία εγγραφή ανά υπάλληλο',
+      () async {
+        final a = await insertUser(
+          firstName: 'Άννα',
+          lastName: 'Α',
+          notes: 'νέα',
+        );
+        final b = await insertUser(
+          firstName: 'Βάσω',
+          lastName: 'Β',
+          notes: 'νέα',
+        );
+        await db.delete('audit_log');
+
+        await applyBulkActionUndo(
+          db,
+          BulkActionUndoRecord(userNotesBefore: {a: 'παλιά', b: null}),
+        );
+
+        for (final id in [a, b]) {
+          expect(
+            await db.query(
+              'audit_log',
+              where: 'entity_type = ? AND entity_id = ?',
+              whereArgs: [AuditEntityTypes.user, id],
+            ),
+            hasLength(1),
+          );
+        }
+      },
+    );
+  });
 }

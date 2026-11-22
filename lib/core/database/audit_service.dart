@@ -315,6 +315,11 @@ class AuditService {
 
   static bool _valuesEqual(dynamic a, dynamic b) {
     if (a == null && b == null) return true;
+    // «Χωρίς τιμή» και κενό κείμενο είναι η ίδια τιμή («—»): οι φόρμες
+    // γράφουν κενό εκεί όπου μια εγγραφή φτιαγμένη αλλού δεν είχε τίποτα, και
+    // η μετάβαση δεν είναι αλλαγή.
+    bool blank(dynamic v) => v == null || (v is String && v.trim().isEmpty);
+    if (blank(a) && blank(b)) return true;
     if (a == null || b == null) return false;
     if (a is List || a is Map || b is List || b is Map) {
       try {
@@ -805,15 +810,6 @@ class AuditService {
     );
   }
 
-  /// Διαγραφή παλαιότερων από [cutoff] (ISO timestamp σύγκριση).
-  Future<int> deleteOlderThan(DateTime cutoff) async {
-    return _db.delete(
-      'audit_log',
-      where: 'timestamp < ?',
-      whereArgs: [cutoff.toIso8601String()],
-    );
-  }
-
   /// Πόσες γραμμές **μιας κλάσης** είναι παλαιότερες από [cutoff].
   ///
   /// Η προεπισκόπηση και η διαγραφή ρωτούν από το ίδιο σημείο: δύο χωριστά
@@ -832,28 +828,50 @@ class AuditService {
     return _firstCount(rows);
   }
 
-  /// Διαγραφή των παλαιότερων γραμμών **μιας κλάσης**.
+  /// Διαγραφή των [limit] πιο παλιών γραμμών **μιας κλάσης** που είναι
+  /// παλαιότερες από [cutoff].
+  ///
+  /// Το [limit] είναι υποχρεωτικό: είναι ο αριθμός που ενέκρινε ο χειριστής,
+  /// ήδη μειωμένος από το πάτωμα γραμμών. Χωρίς αυτόν θα έσβηνε ό,τι είναι
+  /// παλιό, και το πάτωμα δεν θα κρατούσε τίποτα.
   Future<int> deleteOlderThanInClass(
     AuditRetentionClass retentionClass,
-    DateTime cutoff,
-  ) async {
-    final clause = auditRetentionClassClause(retentionClass);
+    DateTime cutoff, {
+    required int limit,
+  }) async {
+    if (limit <= 0) return 0;
+    final oldest = _oldestInClass(retentionClass, cutoff, limit);
     return _db.rawDelete(
-      'DELETE FROM audit_log WHERE timestamp < ? AND (${clause.sql})',
-      [cutoff.toIso8601String(), ...clause.args],
+      'DELETE FROM audit_log WHERE id IN (SELECT id ${oldest.sql})',
+      oldest.args,
     );
   }
 
-  /// Επιστρέφει ολόκληρες τις γραμμές που θα σβηστούν — για την εξαγωγή.
+  /// Ολόκληρες οι γραμμές που θα σβήσει το [deleteOlderThanInClass] με τα
+  /// ίδια ορίσματα — για την εξαγωγή.
   Future<List<Map<String, Object?>>> rowsOlderThanInClass(
     AuditRetentionClass retentionClass,
+    DateTime cutoff, {
+    required int limit,
+  }) async {
+    if (limit <= 0) return const [];
+    final oldest = _oldestInClass(retentionClass, cutoff, limit);
+    return _db.rawQuery('SELECT * ${oldest.sql}', oldest.args);
+  }
+
+  /// Οι [limit] πιο παλιές γραμμές μιας κλάσης πριν από το [cutoff]: **μία**
+  /// επιλογή για τη διαγραφή και την εξαγωγή, ώστε να μην αποκλίνουν.
+  ({String sql, List<Object?> args}) _oldestInClass(
+    AuditRetentionClass retentionClass,
     DateTime cutoff,
-  ) async {
+    int limit,
+  ) {
     final clause = auditRetentionClassClause(retentionClass);
-    return _db.rawQuery(
-      'SELECT * FROM audit_log WHERE timestamp < ? AND (${clause.sql}) '
-      'ORDER BY timestamp ASC, id ASC',
-      [cutoff.toIso8601String(), ...clause.args],
+    return (
+      sql:
+          'FROM audit_log WHERE timestamp < ? AND (${clause.sql}) '
+          'ORDER BY timestamp ASC, id ASC LIMIT ?',
+      args: [cutoff.toIso8601String(), ...clause.args, limit],
     );
   }
 
@@ -992,6 +1010,7 @@ abstract final class AuditActions {
   static const String modifyEquipment = 'ΤΡΟΠΟΠΟΙΗΣΗ ΕΞΟΠΛΙΣΜΟΥ';
   static const String modifyPhone = 'ΤΡΟΠΟΠΟΙΗΣΗ ΤΗΛΕΦΩΝΟΥ';
   static const String modifyCategory = 'ΤΡΟΠΟΠΟΙΗΣΗ ΚΑΤΗΓΟΡΙΑΣ';
+  static const String createCategory = 'ΔΗΜΙΟΥΡΓΙΑ ΚΑΤΗΓΟΡΙΑΣ';
   static const String modifyCall = 'ΤΡΟΠΟΠΟΙΗΣΗ ΚΛΗΣΗΣ';
   static const String modifyTask = 'ΤΡΟΠΟΠΟΙΗΣΗ ΕΚΚΡΕΜΟΤΗΤΑΣ';
 

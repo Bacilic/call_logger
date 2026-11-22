@@ -60,12 +60,18 @@ class EquipmentDeleteUndoEntry {
     required this.equipmentSnapshot,
     this.ownerSnapshot,
     this.unlinkedUserId,
+    this.ownerIdsBefore = const [],
     required this.feedbackLine,
   });
 
   final int equipmentId;
   final EquipmentModel equipmentSnapshot;
   final UserModel? ownerSnapshot;
+
+  /// Όλοι οι κάτοχοι του μηχανήματος λίγο πριν σβηστεί — η διαγραφή σβήνει
+  /// τις συνδέσεις του, και η αναίρεση τις φέρνει πίσω από εδώ. Όλοι, όχι μόνο
+  /// ο [ownerSnapshot] που έδειχνε η γραμμή του πίνακα.
+  final List<int> ownerIdsBefore;
 
   /// Μη null όταν η ενέργεια ήταν μόνο αφαίρεση συσχέτισης (όχι soft delete εξοπλισμού).
   final int? unlinkedUserId;
@@ -434,9 +440,8 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
     final userRows = await getUserRows();
     if (!ref.mounted) return;
     final dbLoad = await DatabaseHelper.instance.database;
-    final linkRows = await EquipmentRepository(
-      dbLoad,
-    ).getAllUserEquipmentLinks();
+    final linkRows = await EquipmentRepository(dbLoad)
+        .getAllUserEquipmentLinks();
     if (!ref.mounted) return;
 
     final usersMap = <int, UserModel>{};
@@ -782,21 +787,27 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
     _settlePendingBulkUndo();
     final dbEq = await DatabaseHelper.instance.database;
     final equipment = EquipmentRepository(dbEq);
-    final id = await equipment.insertEquipmentFromMap(eq.toMap());
-    if (ownerUserId != null) {
-      await equipment.replaceEquipmentUsers(id, [ownerUserId]);
-    }
+    // Εξοπλισμός, Ιστορικό και κάτοχος μαζί ή καθόλου: διακοπή ανάμεσα θα
+    // άφηνε νέο μηχάνημα χωρίς κάτοχο και χωρίς καμία ειδοποίηση.
+    await dbEq.transaction((txn) async {
+      final id = await equipment.insertEquipmentFromMap(
+        eq.toMap(),
+        executor: txn,
+      );
+      if (ownerUserId != null) {
+        await equipment.replaceEquipmentUsers(id, [ownerUserId], executor: txn);
+      }
+    });
     await _afterEquipmentMutation();
   }
 
   /// Ό,τι γράφει η καρτέλα εξοπλισμού, σε ΜΙΑ διατύπωση.
   ///
   /// Η καρτέλα γράφεται ΟΛΟΚΛΗΡΗ: το `toMap` παραλείπει τα null κλειδιά, οπότε
-  /// χωρίς τη ρητή συμπλήρωση το άδειασμα Σημειώσεων ή ο Τύπος «Κανένας» δεν
-  /// έφτανε ποτέ στη βάση — η παλιά τιμή έμενε σιωπηλά.
-  static Map<String, dynamic> equipmentWriteMap(EquipmentModel eq) => eq.toMap()
-    ..['notes'] = eq.notes
-    ..['type'] = eq.type;
+  /// χωρίς τη ρητή συμπλήρωση το άδειασμα Σημειώσεων δεν έφτανε ποτέ στη
+  /// βάση — η παλιά τιμή έμενε σιωπηλά.
+  static Map<String, dynamic> equipmentWriteMap(EquipmentModel eq) =>
+      eq.toMap()..['notes'] = eq.notes;
 
   /// Οι κάτοχοι του μηχανήματος τη στιγμή που ανοίγει η καρτέλα — **όλοι**,
   /// όχι μόνο ο [shownOwnerId] που δείχνει. Χωρίς αυτούς, μηχάνημα με δύο
@@ -891,9 +902,8 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
     final id = expected.id;
     if (id == null) return null;
     final db = await DatabaseHelper.instance.database;
-    return EquipmentRepository(
-      db,
-    ).staleConflict(id, expected: _conflictBaseline(expected, ownersAtOpen));
+    return EquipmentRepository(db)
+        .staleConflict(id, expected: _conflictBaseline(expected, ownersAtOpen));
   }
 
   /// Η αφετηρία χτίζεται από την ΙΔΙΑ συνάρτηση με ό,τι γράφεται: έτσι τα
@@ -945,6 +955,7 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
         }
 
         if (linkCount > 1 && owner?.id == null) {
+          final ownersBefore = await equipment.ownerIdsOf(eid, executor: txn);
           await equipment.deleteEquipments([eid], executor: txn);
           final code = _equipmentCodeForMessage(eq);
           undo.add(
@@ -953,6 +964,7 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
               equipmentSnapshot: eq,
               ownerSnapshot: null,
               unlinkedUserId: null,
+              ownerIdsBefore: ownersBefore,
               feedbackLine:
                   'Διαγράφηκε ο εξοπλισμός: $code από τον οργανισμό σας',
             ),
@@ -981,6 +993,7 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
             ),
           );
         } else {
+          final ownersBefore = await equipment.ownerIdsOf(eid, executor: txn);
           await equipment.deleteEquipments([eid], executor: txn);
           undo.add(
             EquipmentDeleteUndoEntry(
@@ -988,6 +1001,7 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
               equipmentSnapshot: eq,
               ownerSnapshot: owner,
               unlinkedUserId: null,
+              ownerIdsBefore: ownersBefore,
               feedbackLine: _equipmentDeleteFeedbackLine(
                 unlinkOnly: false,
                 equipment: eq,
@@ -1014,13 +1028,28 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
     if (list == null || list.isEmpty) return;
     final dbUndo = await DatabaseHelper.instance.database;
     final equipment = EquipmentRepository(dbUndo);
-    for (final e in list.reversed) {
-      if (e.wasUnlinkOnly) {
-        await equipment.linkUserToEquipment(e.unlinkedUserId!, e.equipmentId);
-      } else {
-        await equipment.restoreEquipment([e.equipmentId]);
+    // Ο Κατάλογος ξανά όπως ήταν: μηχανήματα ΚΑΙ οι κάτοχοί τους, σε μία
+    // συναλλαγή — μισή αναίρεση θα άφηνε μηχάνημα «κανενός».
+    await dbUndo.transaction((txn) async {
+      for (final e in list.reversed) {
+        if (e.wasUnlinkOnly) {
+          await equipment.linkUserToEquipment(
+            e.unlinkedUserId!,
+            e.equipmentId,
+            executor: txn,
+          );
+          continue;
+        }
+        await equipment.restoreEquipments([e.equipmentId], executor: txn);
+        for (final ownerId in e.ownerIdsBefore) {
+          await equipment.linkUserToEquipment(
+            ownerId,
+            e.equipmentId,
+            executor: txn,
+          );
+        }
       }
-    }
+    });
     state = state.copyWith(clearLastDeleted: true);
     await _afterEquipmentMutation();
   }
@@ -1081,7 +1110,7 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
     );
   }
 
-  /// Μαζική εγγραφή απλής στήλης (τύπος, τοποθεσία, σημειώσεις, κύριο εργαλείο).
+  /// Μαζική εγγραφή απλής στήλης (τοποθεσία, σημειώσεις, κύριο εργαλείο).
   Future<void> applyBulkField({
     required List<EquipmentRow> rows,
     required String column,

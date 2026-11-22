@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/settings_provider.dart';
@@ -23,6 +24,10 @@ class LexiconSpellTextFormField extends ConsumerStatefulWidget {
     this.enabled,
     this.readOnly = false,
     this.style,
+    this.autofocus = false,
+    this.onFieldSubmitted,
+    this.keyboardType,
+    this.inputFormatters,
   }) : assert(
          !expands || (maxLines == null && minLines == null),
          'Το expands απαιτεί maxLines και minLines null — το ύψος το ορίζει ο γονέας.',
@@ -49,6 +54,13 @@ class LexiconSpellTextFormField extends ConsumerStatefulWidget {
 
   /// Στυλ του κειμένου — π.χ. αχνό γκρι για τιμή που κληρονομείται από αλλού.
   final TextStyle? style;
+
+  final bool autofocus;
+
+  /// Enter σε πεδίο μίας γραμμής (π.χ. αποθήκευση του διαλόγου).
+  final ValueChanged<String>? onFieldSubmitted;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   ConsumerState<LexiconSpellTextFormField> createState() =>
@@ -199,6 +211,10 @@ class _LexiconSpellTextFormFieldState
         enabled: widget.enabled,
         readOnly: widget.readOnly,
         style: widget.style,
+        autofocus: widget.autofocus,
+        onFieldSubmitted: widget.onFieldSubmitted,
+        keyboardType: widget.keyboardType,
+        inputFormatters: widget.inputFormatters,
         spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
         contextMenuBuilder: _contextMenuBuilder,
         onChanged: widget.onChanged,

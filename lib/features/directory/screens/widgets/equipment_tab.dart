@@ -7,17 +7,13 @@ import '../../../calls/layout/call_form_clear.dart';
 import '../../../calls/models/equipment_model.dart';
 import '../../../calls/provider/remote_paths_provider.dart';
 import '../../../../core/database/database_helper.dart';
-import '../../../../core/models/app_permission.dart';
 import '../../../../core/models/remote_tool.dart';
-import '../../../../core/services/permission_service.dart';
 import '../../../../core/providers/equipment_focus_intent_provider.dart';
 import '../../../../core/services/default_remote_tool_display.dart';
 import '../../../../core/utils/user_facing_error_messages.dart';
-import '../../../../core/widgets/app_asset_image.dart';
 import '../../../calls/models/user_model.dart';
 import '../../models/equipment_column.dart';
 import '../../providers/equipment_directory_provider.dart';
-import '../../providers/equipment_types_provider.dart';
 import '../../providers/catalog_continuous_scroll_provider.dart';
 import '../../providers/bulk_action_undo_provider.dart';
 import '../../../../core/database/equipment_deletion_summary_repository.dart';
@@ -32,7 +28,6 @@ import 'equipment_delete_countdown_snackbar.dart';
 import 'equipment_form_dialog.dart';
 import 'catalog_tab_lookup_reload_mixin.dart';
 import 'catalog_search_field_sync.dart';
-import 'equipment_settings_dialog.dart';
 import 'bulk_equipment_action_call_guard.dart';
 import '../../services/mass_deletion_guard.dart';
 import '../../services/mass_deletion_settings.dart';
@@ -126,7 +121,7 @@ class _EquipmentTabState extends ConsumerState<EquipmentTab>
                     onChanged: notifier.setSearchQuery,
                     decoration: InputDecoration(
                       labelText: 'Αναζήτηση',
-                      hintText: 'Κωδικός, τύπος, κάτοχος...',
+                      hintText: 'Κωδικός, κάτοχος...',
                       prefixIcon: const Icon(Icons.search),
                       border: const OutlineInputBorder(),
                       suffixIcon: state.searchQuery.isNotEmpty
@@ -149,38 +144,6 @@ class _EquipmentTabState extends ConsumerState<EquipmentTab>
                 icon: const Icon(Icons.add),
                 label: const Text('Προσθήκη'),
               ),
-              const SizedBox(width: 4),
-              // Οι τύποι εξοπλισμού είναι κοινός κατάλογος: ό,τι προστεθεί εδώ
-              // το βλέπουν όλοι και μένει. Η καταχώρηση εξοπλισμού με υπάρχοντα
-              // τύπο δεν αγγίζεται — μόνο η αλλαγή της ίδιας της λίστας.
-              if (PermissionService.instance.can(
-                AppPermission.manageEquipmentTypes,
-              ))
-                IconButton(
-                  tooltip: 'Ρυθμίσεις εξοπλισμού',
-                  onPressed: () async {
-                    final saved = await showEquipmentSettingsDialog(context);
-                    if (!context.mounted) return;
-                    if (saved) {
-                      // Η λίστα διαβάζεται μία φορά και κρατιέται· η ανανέωση
-                      // είναι ρητή, εδώ, ώστε η επόμενη φόρμα να δει τη νέα.
-                      ref.invalidate(equipmentTypesProvider);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Οι τύποι εξοπλισμού αποθηκεύτηκαν.'),
-                        ),
-                      );
-                    }
-                  },
-                  icon: AppAssetImage(
-                    assetPath: 'assets/equipment_settings_icon.png',
-                    width: 28,
-                    height: 28,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.medium,
-                    fallbackIcon: Icons.settings,
-                  ),
-                ),
             ],
           ),
         ),

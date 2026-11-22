@@ -168,15 +168,16 @@ Future<void> applyBulkActionUndo(
       );
     }
 
-    // Οι στήλες του εξοπλισμού γράφονται απευθείας: το πακέτο κρατά ΟΛΟΚΛΗΡΗ
-    // την προηγούμενη τιμή κάθε στήλης, οπότε η επαναφορά είναι αντιγραφή.
+    // Το πακέτο κρατά ΟΛΟΚΛΗΡΗ την προηγούμενη τιμή κάθε στήλης· η επαναφορά
+    // περνά από το αποθετήριο, ώστε κάθε μηχάνημα να γράψει στο Ιστορικό του
+    // ό,τι πραγματικά άλλαξε.
     for (final entry in record.equipmentFieldsBefore.entries) {
       if (entry.value.isEmpty) continue;
-      await txn.update(
-        'equipment',
+      await equipment.updateEquipment(
+        entry.key,
         entry.value,
-        where: 'id = ?',
-        whereArgs: [entry.key],
+        expected: null,
+        executor: txn,
       );
     }
 
@@ -190,11 +191,11 @@ Future<void> applyBulkActionUndo(
 
     for (final entry in record.departmentFieldsBefore.entries) {
       if (entry.value.isEmpty) continue;
-      await txn.update(
-        'departments',
+      await departments.updateDepartment(
+        entry.key,
         entry.value,
-        where: 'id = ?',
-        whereArgs: [entry.key],
+        expected: null,
+        executor: txn,
       );
     }
 
@@ -233,27 +234,25 @@ Future<void> applyBulkActionUndo(
       );
     }
 
-    for (final entry in record.userPhonesBefore.entries) {
-      await users.replaceUserPhones(entry.key, entry.value, executor: txn);
-    }
-
-    for (final entry in record.userDepartmentBefore.entries) {
+    // Τηλέφωνα και τμήμα του ίδιου υπαλλήλου σε ΜΙΑ ενημέρωση: το Ιστορικό
+    // του γράφει μαζί ό,τι επανήλθε.
+    final userIds = <int>{
+      ...record.userPhonesBefore.keys,
+      ...record.userDepartmentBefore.keys,
+      ...record.userNotesBefore.keys,
+    };
+    for (final userId in userIds) {
       await users.updateUser(
-        entry.key,
-        {'department_id': entry.value},
+        userId,
+        {
+          if (record.userDepartmentBefore.containsKey(userId))
+            'department_id': record.userDepartmentBefore[userId],
+          if (record.userPhonesBefore.containsKey(userId))
+            'phones': record.userPhonesBefore[userId],
+          if (record.userNotesBefore.containsKey(userId))
+            'notes': record.userNotesBefore[userId],
+        },
         executor: txn,
-        recordAudit: false,
-        skipPhonePolicyValidation: true,
-        expected: null,
-      );
-    }
-
-    for (final entry in record.userNotesBefore.entries) {
-      await users.updateUser(
-        entry.key,
-        {'notes': entry.value},
-        executor: txn,
-        recordAudit: false,
         skipPhonePolicyValidation: true,
         expected: null,
       );

@@ -162,21 +162,23 @@ class DatabaseMaintenanceService {
       );
     }
     final db = await DatabaseHelper.instance.database;
-    final n = await DatabaseMaintenanceRepository(db).deleteAllRows(tableName);
-    if (tableName != 'audit_log') {
-      try {
-        final user = AuditService.performingUser();
+    // Εκκαθάριση και ίχνος σε μία συναλλαγή: αν το Ιστορικό δεν γράφεται,
+    // δεν σβήνεται τίποτα (απόφαση Διευθυντή 22/11/2026).
+    return db.transaction((txn) async {
+      final n = await DatabaseMaintenanceRepository(db)
+          .deleteAllRows(tableName, executor: txn);
+      if (tableName != 'audit_log') {
         await AuditService.log(
-          db,
+          txn,
           action: 'ΠΛΗΡΗΣ ΕΚΚΑΘΑΡΙΣΗ ΠΙΝΑΚΑ',
-          userPerforming: user,
+          userPerforming: AuditService.performingUser(),
           entityType: AuditEntityTypes.maintenance,
           details: 'table=$tableName',
           newValues: {'table': tableName, 'rows_deleted': n},
         );
-      } catch (_) {}
-    }
-    return n;
+      }
+      return n;
+    });
   }
 
   /// Διαγραφή εγγραφών audit με `timestamp` (ISO) παλαιότερες από [cutoff].
@@ -186,20 +188,19 @@ class DatabaseMaintenanceService {
     }
     final db = await DatabaseHelper.instance.database;
     final iso = cutoff.toIso8601String();
-    final n = await DatabaseMaintenanceRepository(db)
-        .deleteAuditLogRowsBefore(iso);
-    try {
-      final user = AuditService.performingUser();
+    return db.transaction((txn) async {
+      final n = await DatabaseMaintenanceRepository(db)
+          .deleteAuditLogRowsBefore(iso, executor: txn);
       await AuditService.log(
-        db,
+        txn,
         action: 'ΕΚΚΑΘΑΡΙΣΗ ΠΑΛΑΙΩΝ ΕΓΓΡΑΦΩΝ AUDIT',
-        userPerforming: user,
+        userPerforming: AuditService.performingUser(),
         entityType: AuditEntityTypes.maintenance,
         details: 'deleteAuditLogOlderThan',
         newValues: {'removed': n, 'cutoff': iso},
       );
-    } catch (_) {}
-    return n;
+      return n;
+    });
   }
 
   /// Διαγραφή μόνο κλειστών εκκρεμοτήτων με `updated_at` πριν το [cutoff].
@@ -210,22 +211,24 @@ class DatabaseMaintenanceService {
     final db = await DatabaseHelper.instance.database;
     final closed = TaskStatus.closed.toDbValue;
     final iso = cutoff.toIso8601String();
-    final n = await DatabaseMaintenanceRepository(db)
-        .deleteClosedTasksBefore(closedStatus: closed, isoCutoff: iso);
-    if (n > 0) {
-      try {
-        final user = AuditService.performingUser();
+    return db.transaction((txn) async {
+      final n = await DatabaseMaintenanceRepository(db).deleteClosedTasksBefore(
+        closedStatus: closed,
+        isoCutoff: iso,
+        executor: txn,
+      );
+      if (n > 0) {
         await AuditService.log(
-          db,
+          txn,
           action: 'ΔΙΑΓΡΑΦΗ ΠΑΛΑΙΩΝ ΚΛΕΙΣΤΩΝ ΕΚΚΡΕΜΟΤΗΤΩΝ',
-          userPerforming: user,
+          userPerforming: AuditService.performingUser(),
           entityType: AuditEntityTypes.maintenance,
           details: 'deleteClosedTasksOlderThan',
           newValues: {'removed': n, 'cutoff': iso},
         );
-      } catch (_) {}
-    }
-    return n;
+      }
+      return n;
+    });
   }
 
   /// Αφαίρεση ημερολογιακών μηνών (π.χ. audit «παλαιότερα από N μήνες»).

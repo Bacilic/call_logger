@@ -365,7 +365,6 @@ class OmnisearchService {
       SELECT
         e.id AS id,
         e.code_equipment AS code_equipment,
-        e.type AS type,
         e.notes AS notes,
         e.department_id AS department_id,
         d.name AS department_name
@@ -373,7 +372,7 @@ class OmnisearchService {
       LEFT JOIN departments d ON d.id = e.department_id
       WHERE COALESCE(e.is_deleted, 0) = 0
     '''),
-      (r) => [r['code_equipment'] as String?, r['type'] as String?],
+      (r) => [r['code_equipment'] as String?],
     );
 
     // Κάτοχοι εξοπλισμού (M2M) με το τμήμα τους: «ποιος και πού» για τον χάρτη,
@@ -631,19 +630,16 @@ class OmnisearchService {
       final id = row['id'] as int?;
       if (id == null) continue;
       final code = (row['code_equipment'] as String?)?.trim() ?? '';
-      final type = (row['type'] as String?)?.trim() ?? '';
       final notes = (row['notes'] as String?)?.trim() ?? '';
       final deptName = (row['department_name'] as String?)?.trim() ?? '';
-      final searchableText = '$code $type $notes $deptName'.trim();
+      final searchableText = '$code $notes $deptName'.trim();
       if (!SearchTextNormalizer.matchesNormalizedQuery(
         searchableText,
         normalized,
       )) {
         continue;
       }
-      final title = code.isNotEmpty
-          ? code
-          : (type.isNotEmpty ? type : '(Χωρίς κωδικό)');
+      final title = code.isNotEmpty ? code : '(Χωρίς κωδικό)';
       final owners = ownersByEquipmentId[id] ?? const [];
       final ownerNames = [
         for (final o in owners)
@@ -659,7 +655,6 @@ class OmnisearchService {
           ? deptName
           : ownerDeptNames.join(' / ');
       final subtitleParts = <String>[];
-      if (type.isNotEmpty && type != title) subtitleParts.add(type);
       if (ownerNames.isNotEmpty) subtitleParts.add(ownerNames.join(', '));
       if (deptDisplay.isNotEmpty) subtitleParts.add(deptDisplay);
       final equipmentDepartmentId = row['department_id'] as int?;
@@ -679,7 +674,7 @@ class OmnisearchService {
       }
       final rank = _omnisearchRank(
         query: normalized,
-        fields: [title, type, notes, deptName],
+        fields: [title, notes, deptName],
       );
       await addPlaced(
         type: FloorPlanPlacementType.equipment,

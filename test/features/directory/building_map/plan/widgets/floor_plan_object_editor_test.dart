@@ -4,10 +4,13 @@
 //
 //   flutter test test/features/directory/building_map/plan/widgets/floor_plan_object_editor_test.dart
 
+import 'package:call_logger/core/widgets/lexicon_spell_text_form_field.dart';
 import 'package:call_logger/features/directory/building_map/plan/widgets/floor_plan_object_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../../helpers/spell_check_test_overrides.dart';
 
 const FloorPlanObjectDetails _empty = (
   name: '',
@@ -36,6 +39,7 @@ void main() {
   }) async {
     await tester.pumpWidget(
       ProviderScope(
+        overrides: spellCheckTestOverrides(),
         child: MaterialApp(
           home: Scaffold(
             body: FloorPlanObjectEditor(
@@ -79,6 +83,20 @@ void main() {
     await tester.pump();
 
     expect(saved.single.ip, '10.10.30.1');
+  });
+
+  testWidgets('οι σημειώσεις έχουν τον ορθογράφο του Λεξικού, τα ονόματα '
+      'και οι κωδικοί όχι', (tester) async {
+    await pumpEditor(tester);
+
+    Finder spell(String label) => find.widgetWithText(
+      LexiconSpellTextFormField,
+      label,
+      skipOffstage: false,
+    );
+    expect(spell('Σημειώσεις'), findsOneWidget);
+    expect(spell('Όνομα'), findsNothing);
+    expect(spell('IP'), findsNothing);
   });
 
   testWidgets('είδος χωρίς δίκτυο: δεν υπάρχουν IP και Lansweeper', (

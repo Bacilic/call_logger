@@ -181,21 +181,19 @@ void main() {
       const equipmentCode = 'PC-MERGE';
 
       Future<int> seedExistingEquipment({
-        String? type,
         String? notes,
         String? location,
       }) async {
         final db = await DatabaseHelper.instance.database;
         return db.insert('equipment', {
           'code_equipment': equipmentCode,
-          'type': type,
           'notes': notes,
           'location': location,
           'is_deleted': 0,
         });
       }
 
-      test('fills empty type/notes/location from Lamp when updating', () async {
+      test('fills empty notes from Lamp when updating', () async {
         await seedExistingEquipment();
 
         final draft = await service.buildDraft(
@@ -209,21 +207,28 @@ void main() {
         );
 
         expect(draft.selectedCandidateId, isNotNull);
-        expect(draft.formValues['type'], 'Laptop Dell');
+        expect(
+          draft.formValues.containsKey('type'),
+          isFalse,
+          reason: 'η περιγραφή της Λάμπας δεν μεταφέρεται πια πουθενά',
+        );
         expect(draft.formValues['notes'], 'Σημείωση Λάμπας');
         expect(draft.formValues['code_equipment'], equipmentCode);
       });
 
-      test('keeps non-empty destination type over Lamp', () async {
-        await seedExistingEquipment(type: 'Desktop HP');
+      test('keeps non-empty destination notes over Lamp', () async {
+        await seedExistingEquipment(notes: 'Σημείωση Καταλόγου');
 
         final draft = await service.buildDraft(
           target: LampTransferTarget.equipment,
-          sourceRow: {'code': equipmentCode, 'description': 'Laptop Dell'},
+          sourceRow: {
+            'code': equipmentCode,
+            'equipment_comments': 'Σημείωση Λάμπας',
+          },
         );
 
         expect(draft.selectedCandidateId, isNotNull);
-        expect(draft.formValues['type'], 'Desktop HP');
+        expect(draft.formValues['notes'], 'Σημείωση Καταλόγου');
       });
     });
 

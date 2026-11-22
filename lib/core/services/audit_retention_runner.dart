@@ -206,6 +206,7 @@ class AuditRetentionRunner {
       deleted += await svc.deleteOlderThanInClass(
         classPlan.retentionClass,
         cutoff,
+        limit: classPlan.rowsToDelete,
       );
     }
 
@@ -255,7 +256,11 @@ class AuditRetentionRunner {
       final cutoff = classPlan.cutoff;
       if (cutoff == null || classPlan.rowsToDelete <= 0) continue;
       rows.addAll(
-        await svc.rowsOlderThanInClass(classPlan.retentionClass, cutoff),
+        await svc.rowsOlderThanInClass(
+          classPlan.retentionClass,
+          cutoff,
+          limit: classPlan.rowsToDelete,
+        ),
       );
     }
 

@@ -19,12 +19,8 @@ class UserEquipmentCodes {
     return equipment.map(codeLabel).where((v) => v.isNotEmpty).join(', ');
   }
 
-  /// Ο κωδικός του εξοπλισμού· όταν λείπει, η ετικέτα εμφάνισής του.
-  static String codeLabel(EquipmentModel equipment) {
-    final code = equipment.code?.trim();
-    if (code != null && code.isNotEmpty) return code;
-    return equipment.displayLabel.trim();
-  }
+  /// Ο κωδικός του εξοπλισμού, χωρίς τα κενά γύρω του.
+  static String codeLabel(EquipmentModel equipment) => equipment.displayLabel;
 
   /// Το κείμενο της στήλης για τον υπάλληλο [userId].
   static String textForUser(int? userId) => joinCodes(forUser(userId));

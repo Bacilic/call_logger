@@ -269,13 +269,20 @@ class SmartEntitySelectorNotifier extends Notifier<SmartEntitySelectorState> {
 
   Future<String?> undoLastQuickAdd() => association.undoLastQuickAdd();
 
+  /// Το «+». Ό,τι κι αν έγραψε, η φόρμα άλλαξε (καλών, τμήμα, συνδέσεις)
+  /// χωρίς να αλλάξει πεδίο — άρα οι δείκτες σύγκρουσης ξαναϋπολογίζονται
+  /// εδώ, αλλιώς μένουν κόκκινα «!» για σχέσεις που μόλις φτιάχτηκαν.
   Future<String?> associateCurrentIfNeeded({
     bool updatePrimaryDepartment = false,
     BuildContext? context,
-  }) => association.associateCurrentIfNeeded(
-    updatePrimaryDepartment: updatePrimaryDepartment,
-    context: context,
-  );
+  }) async {
+    final message = await association.associateCurrentIfNeeded(
+      updatePrimaryDepartment: updatePrimaryDepartment,
+      context: context,
+    );
+    if (ref.mounted) _refreshConflictsWithoutAnchor();
+    return message;
+  }
 
   bool computeHasAnyContent({
     String? phoneText,

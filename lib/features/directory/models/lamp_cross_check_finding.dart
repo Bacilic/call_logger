@@ -14,7 +14,6 @@ enum LampCrossCheckKind {
   departmentPhoneOnlyInCatalog,
   equipmentMissing,
   equipmentRetired,
-  equipmentType,
   equipmentOwner,
   equipmentDepartment,
 }

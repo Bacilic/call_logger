@@ -23,6 +23,15 @@ class TaskConflictSummary {
   /// Τι χάνεται αν ο χρήστης γράψει τη δική του εικόνα από πάνω.
   final String overwriteWarning;
 
+  /// Τι χάνεται αν ο χρήστης διαγράψει εκκρεμότητα που άλλος άλλαξε στο
+  /// μεταξύ: η λύση, αν γράφτηκε, αλλιώς η ίδια η ξένη αλλαγή.
+  static String deleteWarning(Task fresh) {
+    final solution = fresh.solutionNotes?.trim();
+    return solution != null && solution.isNotEmpty
+        ? 'Αν τη διαγράψετε, θα χαθεί και η λύση που γράφτηκε.'
+        : 'Αν τη διαγράψετε, θα χαθεί και η αλλαγή που έγινε.';
+  }
+
   /// Η λύση που υπάρχει **τώρα** στη βάση, αν υπάρχει.
   final String? freshSolution;
 

@@ -1218,9 +1218,48 @@ class TasksRepository {
   }
 
   /// Soft delete εγγραφής βάσει ID (audit στο [IntegrityService]).
-  Future<void> deleteTask(int id) async {
-    final dbDel = await DatabaseHelper.instance.database;
-    await IntegrityService(dbDel).softDeleteTask(id);
+  ///
+  /// Το [expected] είναι η εκκρεμότητα **όπως τη διάβασε η οθόνη**. Αν άλλος
+  /// σταθμός την άλλαξε στο μεταξύ (π.χ. την έκλεισε με λύση), η διαγραφή
+  /// δεν γίνεται σιωπηλά: πετά [TaskStaleException] και ο χρήστης αποφασίζει·
+  /// με [force] διαγράφεται εν γνώσει του. Χωρίς [expected] (ροές χωρίς
+  /// οθόνη, π.χ. αναίρεση γρήγορης καταχώρησης) δεν υπάρχει αφετηρία και η
+  /// διαγραφή περνά. Ήδη διαγραμμένη: τίποτα δεν αλλάζει — το ζητούμενο ισχύει.
+  Future<void> deleteTask(int id, {Task? expected, bool force = false}) async {
+    final db = await _db;
+    try {
+      await db.transaction((txn) async {
+        final rows = await txn.query(
+          'tasks',
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        final row = rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
+        if (row == null || row['is_deleted'] == 1) return;
+        // Η διαγραφή σβήνει ΟΛΑ τα πεδία, άρα κρίνεται κάθε πεδίο.
+        if (!force &&
+            expected != null &&
+            _isStaleWrite(oldRow: row, expectedUpdatedAt: expected.updatedAt) &&
+            _overwritesForeignWork(
+              expected: expected,
+              freshRow: row,
+              attempted: row,
+            )) {
+          final actor = await _lastAuditActor(txn, id);
+          throw TaskStaleException(
+            fresh: Task.fromMap(row),
+            attempted: expected,
+            changedBy: actor.who,
+            changedAt: actor.at,
+          );
+        }
+        await IntegrityService(db).softDeleteTaskInTxn(txn, id);
+      });
+    } catch (e) {
+      if (e is TaskSaveException) rethrow;
+      throw TaskSaveException('Η εκκρεμότητα δεν διαγράφηκε. Δοκιμάστε ξανά.');
+    }
   }
 
   /// Επαναδόμηση `search_index` για μία εκκρεμότητα (integrity fix).
@@ -1285,15 +1324,21 @@ class TasksRepository {
   ///
   /// Ενημέρωση και audit σε ΜΙΑ συναλλαγή: αποτυχία audit = καμία αλλαγή,
   /// με ειλικρινές σφάλμα αντί για σιωπηλό κλείσιμο χωρίς ίχνος.
-  /// Το [expectedUpdatedAt] είναι η σφραγίδα της εγγραφής **όπως τη διάβασε η
-  /// οθόνη**. Χωρίς αυτήν ο φρουρός δεν έχει αφετηρία και η εγγραφή περνά — γι'
-  /// αυτό οι καλούντες οφείλουν να τη δίνουν πάντα.
+  /// Το [expected] είναι η εκκρεμότητα **όπως τη διάβασε η οθόνη**. Χωρίς
+  /// αυτήν ο φρουρός δεν έχει αφετηρία και η εγγραφή περνά — γι' αυτό οι
+  /// καλούντες οφείλουν να τη δίνουν πάντα.
+  ///
+  /// Διένεξη υπάρχει μόνο αν άλλος άλλαξε στο μεταξύ **κατάσταση ή λύση** —
+  /// τα πεδία που γράφει το κλείσιμο. Μια άσχετη αλλαγή (προτεραιότητα,
+  /// ανάθεση) δεν χάνεται, άρα δεν ρωτά κανέναν. Διαγραμμένη από άλλον σταθμό
+  /// δεν κλείνει ποτέ: [TaskDeletedElsewhereException], ακόμη και με [force].
   Future<void> closeTask(
     int id,
     String solutionNotes, {
-    String? expectedUpdatedAt,
+    Task? expected,
     bool force = false,
   }) async {
+    final expectedUpdatedAt = expected?.updatedAt;
     final db = await _db;
     final now = DateTime.now().toIso8601String();
     try {
@@ -1308,13 +1353,21 @@ class TasksRepository {
             ? null
             : Map<String, dynamic>.from(oldRows.first);
         final oldStatus = oldRow?['status'] as String?;
+        if (oldRow != null && oldRow['is_deleted'] == 1) {
+          throw TaskDeletedElsewhereException();
+        }
         if (!force &&
             _isStaleWrite(
               oldRow: oldRow,
               expectedUpdatedAt: expectedUpdatedAt,
+            ) &&
+            _overwritesForeignWork(
+              expected: expected,
+              freshRow: oldRow!,
+              attempted: const {'status': null, 'solution_notes': null},
             )) {
           final actor = await _lastAuditActor(txn, id);
-          final fresh = Task.fromMap(oldRow!);
+          final fresh = Task.fromMap(oldRow);
           throw TaskStaleException(
             fresh: fresh,
             // Η πρόθεση του χρήστη: κλείσιμο με ΑΥΤΟ το κείμενο λύσης. Ο

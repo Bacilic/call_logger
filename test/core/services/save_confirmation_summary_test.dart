@@ -5,6 +5,28 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('buildSaveConfirmationMessage', () {
+    test('πεδίο χωρίς τιμή που γίνεται κενό κείμενο δεν είναι αλλαγή', () {
+      // Ο «Δοκιμή Νεοφύτου», φτιαγμένος από το «+», δεν έχει τιμή στο
+      // Lansweeper· η φόρμα το γράφει ως κενό κείμενο.
+      final message = buildSaveConfirmationMessage(
+        entityType: 'user',
+        entityLabel: 'Νεοφύτου Δοκιμή',
+        oldMap: const {
+          'last_name': 'Νεοφύτου',
+          'linked_phone_numbers': ['2855'],
+        },
+        newMap: const {
+          'last_name': 'Νεοφύτου',
+          'lansweeper_username': '',
+          'linked_phone_numbers': ['2251', '2855'],
+        },
+        isNew: false,
+      );
+
+      expect(message, isNot(contains('Lansweeper')));
+      expect(message, contains('2251'));
+    });
+
     test('νέα εγγραφή τμήματος', () {
       final message = buildSaveConfirmationMessage(
         entityType: 'department',

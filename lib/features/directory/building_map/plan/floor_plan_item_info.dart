@@ -151,7 +151,11 @@ class FloorPlanInfoSources {
           kinds[object?.kindId]?.symbol == FloorPlanSymbol.patchPanel;
       final other = cables.otherEnd(port.id, kFloorPlanCableFront);
       final link = byPatchPort[port.id];
-      if (other == null && link == null) return null;
+      // Πίσω χωρίς πρίζα: η σύνδεση με καμπίνα άλλου ορόφου.
+      final trunk = isPanel && link == null
+          ? cables.otherEnd(port.id, kFloorPlanCableBack)
+          : null;
+      if (other == null && link == null && trunk == null) return null;
       final otherName = other == null ? null : floorPlanCableEndName(other);
       final frontType = cables.typeAt(port.id, kFloorPlanCableFront);
       if (isPanel || otherName == null) {
@@ -167,6 +171,12 @@ class FloorPlanInfoSources {
               ),
               ?backType,
             ].join(' · '),
+          if (trunk != null)
+            [
+              'Πίσω: ${floorPlanCableEndName(trunk)}',
+              if (trunk.floorId != object?.floorId) _floorName(trunk.floorId),
+              ?backType,
+            ].join(' · '),
           if (otherName != null) 'Μπροστά: $otherName · $frontType',
         ].join('\n');
       }
@@ -180,16 +190,23 @@ class FloorPlanInfoSources {
   /// ορόφου, και τα αντικείμενα που φωτίζονται. Για patch panel σε άλλον όροφο
   /// η γραμμή σταματά στην πλησιέστερη σκάλα ή στον αγωγό, αν έχει σχεδιαστεί,
   /// και το σήμα λέει πού συνεχίζει.
-  FloorPlanOutletRoute outletRoute(int outletId) {
+  FloorPlanCableRoute outletRoute(int outletId) {
     final outlet = objects[outletId];
-    if (outlet == null) return const FloorPlanOutletRoute();
+    if (outlet == null) return const FloorPlanCableRoute();
     final targets = <int, FloorPlanObject>{};
     final others = <int, FloorPlanOtherFloorTarget>{};
+    final cables = FloorPlanPortCables(cableLines);
+    final fiberTargets = <int>{};
+    var fiberUpstairs = false;
     for (final port in ports) {
       if (port.objectId != outletId) continue;
+      final fiber = floorPlanCableIsFiber(
+        cables.lineAt(port.id, kFloorPlanCableFront)?.type,
+      );
       for (final link in portLinks) {
         if (link.outletPortId != port.id) continue;
         if (link.panelFloorId != outlet.floorId) {
+          if (fiber) fiberUpstairs = true;
           final targetId = link.cabinetId ?? link.panelId;
           final name = link.cabinetId == null
               ? link.panelName
@@ -212,14 +229,73 @@ class FloorPlanInfoSources {
         final target = panel == null
             ? null
             : (objects[panel.cabinetId] ?? panel);
-        if (target != null) targets[target.id] = target;
+        if (target != null) {
+          targets[target.id] = target;
+          if (fiber) fiberTargets.add(target.id);
+        }
       }
     }
-    return FloorPlanOutletRoute(
+    final riser = others.isEmpty ? null : _nearestRiser(outlet.center);
+    return FloorPlanCableRoute(
       from: outlet.center,
       targets: targets.values.toList(),
       otherFloors: others.values.toList(),
-      riser: others.isEmpty ? null : _nearestRiser(outlet.center),
+      riser: riser,
+      fiberIds: {...fiberTargets, if (fiberUpstairs && riser != null) riser.id},
+    );
+  }
+
+  /// Η διαδρομή του αντικειμένου [objectId] όταν επιλεγεί: της πρίζας ως το
+  /// patch panel, της καμπίνας (ή συσκευής της) ως τις καμπίνες άλλων ορόφων.
+  FloorPlanCableRoute routeOf(int objectId) {
+    final object = objects[objectId];
+    if (object == null) return const FloorPlanCableRoute();
+    final symbol = kinds[object.kindId]?.symbol;
+    return (symbol?.isOutlet ?? false)
+        ? outletRoute(objectId)
+        : cabinetRoute(objectId);
+  }
+
+  /// Πού συνεχίζει η καμπίνα του [objectId] (ή η ίδια συσκευή, αν δεν είναι
+  /// σε καμπίνα) σε άλλους ορόφους: η ευθεία ως την πλησιέστερη σκάλα ή τον
+  /// αγωγό, και ένα σήμα ανά καμπίνα του άλλου ορόφου. Κενή όταν δεν ενώνεται
+  /// με άλλον όροφο.
+  FloorPlanCableRoute cabinetRoute(int objectId) {
+    final object = objects[objectId];
+    if (object == null) return const FloorPlanCableRoute();
+    final base = objects[object.cabinetId] ?? object;
+    final members = {
+      base.id,
+      for (final o in floorPlanCabinetContents(base.id, objects.values)) o.id,
+    };
+    final others = <int, FloorPlanOtherFloorTarget>{};
+    var fiber = false;
+    for (final line in cableLines) {
+      for (final (here, there) in [(line.a, line.b), (line.b, line.a)]) {
+        if (!members.contains(here.objectId)) continue;
+        if (there.floorId == base.floorId) continue;
+        final targetId = there.cabinetId ?? there.objectId;
+        final cabinet = there.cabinetName?.trim() ?? '';
+        others[targetId] = FloorPlanOtherFloorTarget(
+          floorId: there.floorId,
+          objectId: targetId,
+          badge: floorPlanOtherFloorBadge(
+            target: cabinet.isNotEmpty ? cabinet : floorPlanCableEndName(there),
+            floorLabel: _floorName(there.floorId),
+            hereLevel: floorLevel?.call(base.floorId),
+            thereLevel: floorLevel?.call(there.floorId),
+          ),
+        );
+        if (floorPlanCableIsFiber(line.type)) fiber = true;
+      }
+    }
+    if (others.isEmpty) return const FloorPlanCableRoute();
+    final riser = _nearestRiser(base.center);
+    return FloorPlanCableRoute(
+      from: base.center,
+      otherFloors: others.values.toList(),
+      riser: riser,
+      fiberIds: {if (fiber && riser != null) riser.id},
     );
   }
 
@@ -255,13 +331,14 @@ class FloorPlanOtherFloorTarget {
   final String badge;
 }
 
-/// Η διαδρομή μιας πρίζας πάνω στον χάρτη.
-class FloorPlanOutletRoute {
-  const FloorPlanOutletRoute({
+/// Η διαδρομή μιας πρίζας ή μιας καμπίνας πάνω στον χάρτη.
+class FloorPlanCableRoute {
+  const FloorPlanCableRoute({
     this.from,
     this.targets = const [],
     this.otherFloors = const [],
     this.riser,
+    this.fiberIds = const {},
   });
 
   final Offset? from;
@@ -277,9 +354,14 @@ class FloorPlanOutletRoute {
   /// σχεδιαστεί.
   final FloorPlanObject? riser;
 
+  /// Οι στόχοι (καμπίνες ή σκάλα/αγωγός) όπου φτάνει οπτική ίνα — η ευθεία
+  /// τους ζωγραφίζεται με το χρώμα της ίνας.
+  final Set<int> fiberIds;
+
   bool get isEmpty => targets.isEmpty && otherFloors.isEmpty;
 
-  /// Πού κάθεται το σήμα του άλλου ορόφου: στη σκάλα, αλλιώς δίπλα στην πρίζα.
+  /// Πού κάθεται το σήμα του άλλου ορόφου: στη σκάλα, αλλιώς δίπλα στην πρίζα
+  /// ή στην καμπίνα.
   Offset? get badgeAnchor => riser?.center ?? from;
 }
 

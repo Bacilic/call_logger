@@ -552,7 +552,6 @@ String bulkEquipmentClearResultMessage(BulkEquipmentClearPlan plan) {
 // ─────────────────────── Βοηθητικά ανάγνωσης σε txn ───────────────────────
 
 const _kEquipmentUndoColumns = [
-  'type',
   'notes',
   'location',
   'remote_params',
@@ -658,11 +657,11 @@ Future<BulkActionUndoRecord> applyBulkEquipmentTransferInTxn(
       ownersBefore[eqId] = await _equipmentOwnerIdsInTxn(txn, eqId);
       await equipment.replaceEquipmentUsers(eqId, const [], executor: txn);
     }
-    await txn.update(
-      'equipment',
+    await equipment.updateEquipment(
+      eqId,
       {'department_id': targetId},
-      where: 'id = ?',
-      whereArgs: [eqId],
+      expected: null,
+      executor: txn,
     );
   }
 
@@ -707,11 +706,11 @@ Future<BulkActionUndoRecord> applyBulkEquipmentOwnerInTxn(
 
     await equipment.replaceEquipmentUsers(eqId, [ownerId], executor: txn);
     if (ownerDeptId != null) {
-      await txn.update(
-        'equipment',
+      await equipment.updateEquipment(
+        eqId,
         {'department_id': ownerDeptId},
-        where: 'id = ?',
-        whereArgs: [eqId],
+        expected: null,
+        executor: txn,
       );
     }
   }
@@ -732,6 +731,7 @@ Future<BulkActionUndoRecord> applyBulkEquipmentFieldInTxn(
   BulkEquipmentNotesMode? notesMode,
 }) async {
   if (rows.isEmpty) return const BulkActionUndoRecord();
+  final equipment = EquipmentRepository(db);
   final fieldsBefore = <int, Map<String, Object?>>{};
 
   for (final row in rows) {
@@ -747,11 +747,11 @@ Future<BulkActionUndoRecord> applyBulkEquipmentFieldInTxn(
       final addition = (value as String?)?.trim() ?? '';
       next = before.isEmpty ? addition : '$before\n$addition';
     }
-    await txn.update(
-      'equipment',
+    await equipment.updateEquipment(
+      eqId,
       {column: next},
-      where: 'id = ?',
-      whereArgs: [eqId],
+      expected: null,
+      executor: txn,
     );
   }
 
@@ -801,11 +801,11 @@ Future<BulkActionUndoRecord> applyBulkEquipmentClearInTxn(
         final destination =
             transferTargetId ?? plan.departmentFallbackByEquipmentId[eqId];
         if (destination != null) {
-          await txn.update(
-            'equipment',
+          await equipment.updateEquipment(
+            eqId,
             {'department_id': destination},
-            where: 'id = ?',
-            whereArgs: [eqId],
+            expected: null,
+            executor: txn,
           );
         }
 
@@ -814,11 +814,11 @@ Future<BulkActionUndoRecord> applyBulkEquipmentClearInTxn(
         final snapshot = await _equipmentSnapshotInTxn(txn, eqId);
         if (snapshot == null) continue;
         fieldsBefore[eqId] = snapshot;
-        await txn.update(
-          'equipment',
+        await equipment.updateEquipment(
+          eqId,
           {'notes': null},
-          where: 'id = ?',
-          whereArgs: [eqId],
+          expected: null,
+          executor: txn,
         );
 
       case BulkEquipmentClearField.location:
@@ -826,11 +826,11 @@ Future<BulkActionUndoRecord> applyBulkEquipmentClearInTxn(
         final snapshot = await _equipmentSnapshotInTxn(txn, eqId);
         if (snapshot == null) continue;
         fieldsBefore[eqId] = snapshot;
-        await txn.update(
-          'equipment',
+        await equipment.updateEquipment(
+          eqId,
           {'location': null},
-          where: 'id = ?',
-          whereArgs: [eqId],
+          expected: null,
+          executor: txn,
         );
 
       case BulkEquipmentClearField.remoteParams:
@@ -841,11 +841,11 @@ Future<BulkActionUndoRecord> applyBulkEquipmentClearInTxn(
         final snapshot = await _equipmentSnapshotInTxn(txn, eqId);
         if (snapshot == null) continue;
         fieldsBefore[eqId] = snapshot;
-        await txn.update(
-          'equipment',
+        await equipment.updateEquipment(
+          eqId,
           {'remote_params': null, 'default_remote_tool': null},
-          where: 'id = ?',
-          whereArgs: [eqId],
+          expected: null,
+          executor: txn,
         );
     }
   }

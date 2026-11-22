@@ -287,6 +287,90 @@ void main() {
       expect(route.riser!.id, 21);
       expect(route.badgeAnchor, const Offset(100, 0));
     });
+
+    test('καμπίνα με οπτική ίνα προς άλλον όροφο: η καμπίνα και η συσκευή '
+        'της δείχνουν τη γραμμή ως τη σκάλα, με χρώμα ίνας, και σήμα', () {
+      const there = FloorPlanCableEnd(
+        portId: 70,
+        side: kFloorPlanCableBack,
+        number: 1,
+        objectId: 80,
+        floorId: 2,
+        cabinetId: 81,
+        cabinetName: 'RC1',
+      );
+      const here = FloorPlanCableEnd(
+        portId: 60,
+        side: kFloorPlanCableBack,
+        number: 1,
+        objectId: 31,
+        floorId: 1,
+      );
+      final sources = FloorPlanInfoSources(
+        objects: const {
+          30: FloorPlanObject(
+            id: 30,
+            floorId: 1,
+            kindId: 10,
+            center: Offset(500, 0),
+          ),
+          31: FloorPlanObject(
+            id: 31,
+            floorId: 1,
+            kindId: 11,
+            center: Offset(500, 0),
+            cabinetId: 30,
+          ),
+          21: FloorPlanObject(
+            id: 21,
+            floorId: 1,
+            kindId: 7,
+            center: Offset(100, 0),
+          ),
+        },
+        kinds: const {
+          7: FloorPlanObjectKind(
+            id: 7,
+            name: 'Σκάλα',
+            symbol: FloorPlanSymbol.riser,
+          ),
+          10: FloorPlanObjectKind(
+            id: 10,
+            name: 'Καμπίνα',
+            symbol: FloorPlanSymbol.cabinet,
+          ),
+          11: FloorPlanObjectKind(
+            id: 11,
+            name: 'Patch',
+            symbol: FloorPlanSymbol.patchPanel,
+          ),
+        },
+        catalog: const {},
+        placements: const {},
+        departmentName: (_) => null,
+        roomAt: (_) => null,
+        cableLines: const [
+          FloorPlanCableLine(
+            cableId: 1,
+            a: here,
+            b: there,
+            type: kFloorPlanFiberCableType,
+          ),
+        ],
+        floorLabel: (id) => {1: 'Ισόγειο', 2: '1ος'}[id],
+        floorLevel: (id) => {1: 0, 2: 1}[id],
+      );
+
+      for (final selected in [30, 31]) {
+        final route = sources.routeOf(selected);
+        expect(route.from, const Offset(500, 0));
+        expect(route.riser!.id, 21);
+        expect(route.fiberIds, {21});
+        expect(route.otherFloors.single.badge, '↑ RC1 · 1ος');
+        expect(route.otherFloors.single.objectId, 81);
+        expect(route.otherFloors.single.floorId, 2);
+      }
+    });
   });
 
   test('η θύρα 3 του switch δείχνει τη θύρα 12 του patch panel και, σε '

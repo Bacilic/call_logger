@@ -193,6 +193,8 @@ class FloorPlanPainter extends CustomPainter {
     this.objects = const [],
     this.selectedObjectIds = const {},
     this.selectedPlacementIds = const {},
+    this.inWallObjectIds = const {},
+    this.inWallPlacementIds = const {},
     this.labelCache,
   });
 
@@ -222,6 +224,17 @@ class FloorPlanPainter extends CustomPainter {
 
   /// Οι θέσεις του Καταλόγου που είναι επιλεγμένες.
   final Set<int> selectedPlacementIds;
+
+  /// Όσα σύρονται και κάθονται τώρα σε τοίχο: η επιλογή τους ζωγραφίζεται
+  /// κόκκινη, γιατί εκεί δεν θα μείνουν.
+  final Set<int> inWallObjectIds;
+  final Set<int> inWallPlacementIds;
+
+  bool _isInWall(FloorPlanObjectView o) =>
+      (o.source == FloorPlanItemSource.object
+              ? inWallObjectIds
+              : inWallPlacementIds)
+          .contains(o.id);
 
   bool _isSelected(FloorPlanObjectView o) =>
       (o.source == FloorPlanItemSource.object
@@ -373,7 +386,7 @@ class FloorPlanPainter extends CustomPainter {
     canvas.drawPath(
       Path()..addPolygon(o.corners, true),
       Paint()
-        ..color = colors.primary
+        ..color = _isInWall(o) ? colors.error : colors.primary
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5 * pixel,
     );

@@ -435,6 +435,33 @@ abstract final class ProfileSettingKeys {
     legacySource: ProfileSettingLegacySource.bornPersonal,
   );
 
+  /// Οι κρυμμένες στρώσεις χωριστά σε κάθε όροφο («1»), αντί για μία επιλογή
+  /// για όλους (απόφαση Διευθυντή 04/11/2026· προεπιλογή: όλοι μαζί).
+  ///
+  /// **Προσωπική εξαρχής**, όπως οι υπόλοιπες «Ρυθμίσεις χάρτη».
+  static const ProfileSettingKey floorPlanLayersPerFloor = ProfileSettingKey(
+    'floor_plan_layers_per_floor_v1',
+    legacySource: ProfileSettingLegacySource.bornPersonal,
+  );
+
+  /// Οι κρυμμένες στρώσεις κάθε ορόφου, όταν το [floorPlanLayersPerFloor]
+  /// είναι ανοιχτό· όροφος χωρίς δική του επιλογή ξεκινά από το
+  /// [floorPlanHiddenLayers].
+  static const ProfileSettingKey floorPlanHiddenLayersByFloor =
+      ProfileSettingKey(
+        'floor_plan_hidden_layers_by_floor_v1',
+        legacySource: ProfileSettingLegacySource.bornPersonal,
+      );
+
+  /// Το ανώτατο μήκος τοίχου/επίπλου του χάρτη, σε μέτρα· πάνω από αυτό η
+  /// σχεδίαση ζητά επιβεβαίωση (απόφαση Διευθυντή 04/11/2026).
+  ///
+  /// **Προσωπική εξαρχής**, όπως οι υπόλοιπες «Ρυθμίσεις χάρτη».
+  static const ProfileSettingKey floorPlanMaxLengthMeters = ProfileSettingKey(
+    'floor_plan_max_length_m_v1',
+    legacySource: ProfileSettingLegacySource.bornPersonal,
+  );
+
   /// Το τελευταίο μόνιμο εργαλείο της σχεδίασης χάρτη — ένα για όλους τους
   /// ορόφους. **Προσωπικό εξαρχής**.
   static const ProfileSettingKey floorPlanLastTool = ProfileSettingKey(
@@ -531,6 +558,9 @@ abstract final class ProfileSettingKeys {
     dashboardPalette,
     floorPlanHiddenLayers,
     floorPlanDrawingAidsOff,
+    floorPlanMaxLengthMeters,
+    floorPlanLayersPerFloor,
+    floorPlanHiddenLayersByFloor,
     floorPlanLastTool,
     buildingMapLastFloor,
     floorPlanCabinetPanelLayout,

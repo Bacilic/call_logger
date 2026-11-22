@@ -240,6 +240,13 @@ class _CallEditDialogState extends ConsumerState<_CallEditDialog>
       );
       return;
     }
+    final durationProblem = duration == null
+        ? null
+        : callDurationProblem(duration);
+    if (durationProblem != null) {
+      showDialogSnackBar(SnackBar(content: Text(durationProblem)));
+      return;
+    }
 
     final selector = ref.read(historyEditSmartEntityProvider);
     final callerId = selector.selectedCaller?.id;

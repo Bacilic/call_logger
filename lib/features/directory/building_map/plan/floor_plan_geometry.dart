@@ -606,6 +606,12 @@ double? parseMetersToCm(String text) {
   return meters * 100;
 }
 
+/// Θέλει επιβεβαίωση ένα μήκος [cm] τοίχου ή πλευράς επίπλου; Ναι, όταν
+/// ξεπερνά το ανώτατο μήκος [maxMeters] των «Ρυθμίσεων χάρτη» — π.χ. το
+/// «420» χωρίς κόμμα (απόφαση Διευθυντή 04/11/2026: ερώτηση, όχι απόρριψη).
+bool floorPlanLengthNeedsConfirm(double cm, double maxMeters) =>
+    cm > maxMeters * 100;
+
 /// Μήκος για προβολή: «4,20 μ.» — ελληνική υποδιαστολή, δύο δεκαδικά.
 String formatCmAsMeters(double cm) =>
     '${(cm / 100).toStringAsFixed(2).replaceAll('.', ',')} μ.';

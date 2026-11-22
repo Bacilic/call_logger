@@ -1,5 +1,6 @@
-// Το γρανάζι της σχεδίασης: οι βοήθειες ξεκινούν ανοιχτές, αποθηκεύονται όσες
-// έκλεισε ο χρήστης, και κάθε κουτάκι αλλάζει μόνο τη δική του βοήθεια.
+// Το γρανάζι «Ρυθμίσεις χάρτη»: οι βοήθειες ξεκινούν ανοιχτές, αποθηκεύονται
+// όσες έκλεισε ο χρήστης, κάθε κουτάκι αλλάζει μόνο τη δική του βοήθεια, και
+// το ανώτατο μήκος τοίχου/επίπλου αλλάζει από το ίδιο μενού.
 //
 //   flutter test test/features/directory/building_map/plan/widgets/floor_plan_drawing_settings_button_test.dart
 
@@ -26,24 +27,36 @@ void main() {
     expect((aids.guides, aids.angles), (true, true));
   });
 
-  testWidgets('το κουτάκι «Γραμμές-οδηγοί» κλείνει μόνο τους οδηγούς', (
-    tester,
-  ) async {
-    final changes = <FloorPlanDrawingAids>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: FloorPlanDrawingSettingsButton(
-              aids: const FloorPlanDrawingAids(),
-              onChanged: changes.add,
-            ),
+  final changes = <FloorPlanDrawingAids>[];
+  final maxLengths = <double>[];
+  setUp(() {
+    changes.clear();
+    maxLengths.clear();
+  });
+
+  Future<void> pumpGear(WidgetTester tester) => tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: FloorPlanDrawingSettingsButton(
+            aids: const FloorPlanDrawingAids(),
+            onChanged: changes.add,
+            maxLengthMeters: kFloorPlanDefaultMaxLengthMeters,
+            onMaxLengthChanged: maxLengths.add,
+            layersPerFloor: false,
+            onLayersPerFloorChanged: (_) {},
           ),
         ),
       ),
-    );
+    ),
+  );
 
-    await tester.tap(find.byTooltip('Ρυθμίσεις σχεδίασης'));
+  testWidgets('το κουτάκι «Γραμμές-οδηγοί» κλείνει μόνο τους οδηγούς', (
+    tester,
+  ) async {
+    await pumpGear(tester);
+
+    await tester.tap(find.byTooltip('Ρυθμίσεις χάρτη'));
     await tester.pumpAndSettle();
     expect(find.text('Μοίρες τομής'), findsOneWidget);
 
@@ -52,5 +65,26 @@ void main() {
 
     expect(changes, hasLength(1));
     expect((changes.single.guides, changes.single.angles), (false, true));
+  });
+
+  testWidgets('ανώτατο μήκος: λάθος τιμή δεν αποθηκεύεται, τα «200» ναι', (
+    tester,
+  ) async {
+    await pumpGear(tester);
+    await tester.tap(find.byTooltip('Ρυθμίσεις χάρτη'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Ανώτατο μήκος τοίχου/επίπλου:'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'πολύ');
+    await tester.tap(find.text('Αποθήκευση'));
+    await tester.pumpAndSettle();
+    expect(maxLengths, isEmpty);
+    expect(find.textContaining('Γράψτε μήκος σε μέτρα'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '200');
+    await tester.tap(find.text('Αποθήκευση'));
+    await tester.pumpAndSettle();
+    expect(maxLengths, [200]);
   });
 }

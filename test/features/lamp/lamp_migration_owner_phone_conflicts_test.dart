@@ -343,5 +343,40 @@ void main() {
       );
       expect(equipmentConflicts.first.currentOwners, ['Πέτρος Νικολάου']);
     });
+
+    // Σενάριο του roadmap: η Λάμπα γράφει «pc1», ο Κατάλογος έχει «PC1»
+    // χρεωμένο στον Χ. Η σύνδεση τα θεωρεί ίδιο μηχάνημα — ο έλεγχος
+    // διένεξης οφείλει να κρίνει με τον ίδιο κανόνα, αλλιώς το μηχάνημα
+    // αποκτά σιωπηλά δεύτερο κάτοχο.
+    test('κωδικός με άλλα κεφαλαία/πεζά: η διένεξη βγαίνει κανονικά', () async {
+      final db = await DatabaseHelper.instance.database;
+      final deptId = await insertDepartment('Τμήμα IT');
+      final ownerId = await db.insert('users', {
+        'first_name': 'Χάρης',
+        'last_name': 'Κάτοχος',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      final equipmentId = await db.insert('equipment', {
+        'code_equipment': 'PC1',
+        'is_deleted': 0,
+      });
+      await db.insert('user_equipment', {
+        'user_id': ownerId,
+        'equipment_id': equipmentId,
+      });
+      await reloadLookup();
+
+      final conflicts = await service.detectOwnerConflicts(
+        formValues: ownerForm(phones: '', equipmentCodes: 'pc1'),
+        selectedCandidateId: null,
+      );
+
+      final equipmentConflicts = conflicts
+          .where((c) => c.kind == LampOwnerConflictKind.equipment)
+          .toList();
+      expect(equipmentConflicts, hasLength(1));
+      expect(equipmentConflicts.first.currentOwners, ['Χάρης Κάτοχος']);
+    });
   });
 }

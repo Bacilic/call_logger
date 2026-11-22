@@ -96,7 +96,7 @@ UserModel _u({
 }
 
 EquipmentModel _e({required int id, required String code}) {
-  return EquipmentModel(id: id, code: code, type: 'PC');
+  return EquipmentModel(id: id, code: code);
 }
 
 Future<ProviderContainer> _containerWithCatalog({
@@ -399,7 +399,7 @@ void main() {
         () async {
           final container = await _containerWithCatalog(
             users: [],
-            equipment: [EquipmentModel(id: 946, code: '946', type: 'PC')],
+            equipment: [EquipmentModel(id: 946, code: '946')],
             departments: [],
           );
           addTearDown(container.dispose);
@@ -460,7 +460,7 @@ void main() {
               _u(id: 1, first: 'Α', last: 'Ένα', phone: '2345'),
               _u(id: 2, first: 'Β', last: 'Δύο', phone: '2345-999'),
             ],
-            equipment: [EquipmentModel(id: 946, code: '946', type: 'PC')],
+            equipment: [EquipmentModel(id: 946, code: '946')],
             departments: [],
           );
           addTearDown(container.dispose);
@@ -1617,7 +1617,6 @@ void main() {
               EquipmentModel(
                 id: 946,
                 code: '946',
-                type: 'PC',
                 departmentId: deptId,
               ),
             ],
@@ -1672,7 +1671,6 @@ void main() {
                 EquipmentModel(
                   id: 946,
                   code: '946',
-                  type: 'PC',
                   departmentId: deptId,
                 ),
               ],
@@ -1728,7 +1726,6 @@ void main() {
                 EquipmentModel(
                   id: 946,
                   code: '946',
-                  type: 'PC',
                   departmentId: deptId,
                 ),
               ],
@@ -3300,7 +3297,7 @@ void main() {
           departmentId: biochemistry,
         ),
       ],
-      equipment: [EquipmentModel(id: 263, code: '2263', type: 'PC')],
+      equipment: [EquipmentModel(id: 263, code: '2263')],
       departments: [
         DepartmentModel(id: leaves, name: 'Άδειες'),
         DepartmentModel(id: biochemistry, name: 'Βιοχημικό'),

@@ -1,4 +1,4 @@
-// Ρυθμιζόμενες λίστες με κόμματα (τύποι εξοπλισμού, κατηγορίες λεξικού) ζουν σε
+// Ρυθμιζόμενες λίστες με κόμματα (π.χ. κατηγορίες λεξικού) ζουν σε
 // ΕΝΑ κλειδί και γράφονται ολόκληρες. Ο χρήστης επεξεργάζεται ελεύθερο κείμενο,
 // οπότε δεν υπάρχει σιωπηλή συγχώνευση που να ξέρει αν ένα στοιχείο που λείπει
 // σβήστηκε επίτηδες — ο φρουρός σταματά και ρωτά (απόφαση Διευθυντή 25/08/2026).
@@ -45,70 +45,70 @@ void main() {
 
     test('το σβήσιμο δεν περνά πάνω από την προσθήκη του άλλου', () async {
       // Η οθόνη μου φόρτωσε αυτή τη λίστα.
-      const asScreenSawIt = 'Υπολογιστής, Εκτυπωτής, Φαξ';
-      await settings.catalogs.setEquipmentTypes(asScreenSawIt, expected: null);
+      const asScreenSawIt = 'Γενική, Όνομα, Ιατρικός Όρος';
+      await settings.catalogs.setLexiconCategories(asScreenSawIt, expected: null);
 
-      // Ο συνάδελφος προσθέτει «Σαρωτής» από το άλλο μηχάνημα.
-      await settings.catalogs.setEquipmentTypes(
-        'Υπολογιστής, Εκτυπωτής, Φαξ, Σαρωτής',
+      // Ο συνάδελφος προσθέτει «Συντομογραφία» από το άλλο μηχάνημα.
+      await settings.catalogs.setLexiconCategories(
+        'Γενική, Όνομα, Ιατρικός Όρος, Συντομογραφία',
         expected: asScreenSawIt,
       );
 
-      // Εγώ σβήνω το «Φαξ» πάνω στην παλιά μου εικόνα.
+      // Εγώ σβήνω το «Ιατρικός Όρος» πάνω στην παλιά μου εικόνα.
       await expectLater(
-        () => settings.catalogs.setEquipmentTypes(
-          'Υπολογιστής, Εκτυπωτής',
+        () => settings.catalogs.setLexiconCategories(
+          'Γενική, Όνομα',
           expected: asScreenSawIt,
         ),
         throwsA(isA<SettingsListStaleException>()),
       );
 
       expect(
-        await settings.catalogs.getEquipmentTypesRaw(),
-        'Υπολογιστής, Εκτυπωτής, Φαξ, Σαρωτής',
+        await settings.catalogs.getLexiconCategoriesRaw(),
+        'Γενική, Όνομα, Ιατρικός Όρος, Συντομογραφία',
         reason: 'η λίστα του συναδέλφου μένει άθικτη',
       );
     });
 
     test('η διένεξη λέει τι προστέθηκε και τι θα χαθεί', () async {
-      const asScreenSawIt = 'Υπολογιστής, Εκτυπωτής, Φαξ';
-      await settings.catalogs.setEquipmentTypes(asScreenSawIt, expected: null);
-      await settings.catalogs.setEquipmentTypes(
-        'Υπολογιστής, Εκτυπωτής, Φαξ, Σαρωτής',
+      const asScreenSawIt = 'Γενική, Όνομα, Ιατρικός Όρος';
+      await settings.catalogs.setLexiconCategories(asScreenSawIt, expected: null);
+      await settings.catalogs.setLexiconCategories(
+        'Γενική, Όνομα, Ιατρικός Όρος, Συντομογραφία',
         expected: asScreenSawIt,
       );
 
       try {
-        await settings.catalogs.setEquipmentTypes(
-          'Υπολογιστής, Εκτυπωτής',
+        await settings.catalogs.setLexiconCategories(
+          'Γενική, Όνομα',
           expected: asScreenSawIt,
         );
         fail('Έπρεπε να απορριφθεί η μπαγιάτικη εγγραφή');
       } on SettingsListStaleException catch (e) {
-        expect(e.conflict.addedByOther, ['Σαρωτής']);
+        expect(e.conflict.addedByOther, ['Συντομογραφία']);
         expect(e.conflict.removedByOther, isEmpty);
-        expect(e.conflict.changeLines, ['Προστέθηκε: Σαρωτής']);
-        expect(e.conflict.lostIfIOverwrite, ['Σαρωτής']);
-        expect(e.conflict.overwriteWarning, contains('Σαρωτής'));
+        expect(e.conflict.changeLines, ['Προστέθηκε: Συντομογραφία']);
+        expect(e.conflict.lostIfIOverwrite, ['Συντομογραφία']);
+        expect(e.conflict.overwriteWarning, contains('Συντομογραφία'));
       }
     });
 
     test('«κράτα τη δική μου» γράφει χωρίς αφετηρία', () async {
-      const asScreenSawIt = 'Υπολογιστής, Εκτυπωτής, Φαξ';
-      await settings.catalogs.setEquipmentTypes(asScreenSawIt, expected: null);
-      await settings.catalogs.setEquipmentTypes(
-        'Υπολογιστής, Εκτυπωτής, Φαξ, Σαρωτής',
+      const asScreenSawIt = 'Γενική, Όνομα, Ιατρικός Όρος';
+      await settings.catalogs.setLexiconCategories(asScreenSawIt, expected: null);
+      await settings.catalogs.setLexiconCategories(
+        'Γενική, Όνομα, Ιατρικός Όρος, Συντομογραφία',
         expected: asScreenSawIt,
       );
 
-      await settings.catalogs.setEquipmentTypes(
-        'Υπολογιστής, Εκτυπωτής',
+      await settings.catalogs.setLexiconCategories(
+        'Γενική, Όνομα',
         expected: null,
       );
 
       expect(
-        await settings.catalogs.getEquipmentTypesRaw(),
-        'Υπολογιστής, Εκτυπωτής',
+        await settings.catalogs.getLexiconCategoriesRaw(),
+        'Γενική, Όνομα',
       );
     });
 
@@ -116,15 +116,15 @@ void main() {
       // Καμία αποθηκευμένη τιμή: η οθόνη δείχνει τις προεπιλογές, και αυτές
       // είναι η αφετηρία της. Χωρίς την κανονικοποίηση, η σύγκριση με το κενό
       // θα έβγαζε διένεξη σε κάθε νέα βάση.
-      final shown = await settings.catalogs.getEquipmentTypesRaw();
-      await settings.catalogs.setEquipmentTypes(
-        '$shown, Σαρωτής',
+      final shown = await settings.catalogs.getLexiconCategoriesRaw();
+      await settings.catalogs.setLexiconCategories(
+        '$shown, Συντομογραφία',
         expected: shown,
       );
 
       expect(
-        await settings.catalogs.getEquipmentTypesRaw(),
-        'Υπολογιστής, Εκτυπωτής, Σαρωτής',
+        await settings.catalogs.getLexiconCategoriesRaw(),
+        'Γενική, Τεχνικός Όρος, Όνομα, Συντομογραφία',
       );
     });
 

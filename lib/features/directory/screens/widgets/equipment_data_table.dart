@@ -35,7 +35,6 @@ const _defaultWidthsByKey = <String, double>{
   'selection': 52.0,
   'id': 56.0,
   'code': 120.0,
-  'type': 120.0,
   'owner': 140.0,
   'location': 120.0,
   'phone': 120.0,

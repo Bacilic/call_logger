@@ -80,3 +80,21 @@ int? _asWholeSeconds(Object? value) {
   if (text.isEmpty) return null;
   return int.tryParse(text) ?? double.tryParse(text)?.round();
 }
+
+/// Το ανώτατο όριο διάρκειας μιας κλήσης: μία βάρδια (8 ώρες).
+const int kMaxCallDurationSeconds = 8 * 60 * 60;
+
+/// Το μήνυμα όταν η διάρκεια ξεπερνά τη βάρδια.
+const String kCallDurationExceedsShiftMessage =
+    'Δεν μπορείτε να ορίσετε διάρκεια μεγαλύτερη από μία βάρδια (8 ώρες).';
+
+/// Ο κανόνας διάρκειας κλήσης, ένας για κάθε σημείο που τη γράφει (απόφαση
+/// Διευθυντή 04/11/2026): όχι αρνητική, όχι πάνω από μία βάρδια. Επιστρέφει
+/// το μήνυμα προς τον χρήστη, ή `null` όταν η διάρκεια γίνεται δεκτή.
+String? callDurationProblem(int seconds) {
+  if (seconds < 0) return 'Η διάρκεια δεν μπορεί να είναι αρνητική.';
+  if (seconds > kMaxCallDurationSeconds) {
+    return kCallDurationExceedsShiftMessage;
+  }
+  return null;
+}

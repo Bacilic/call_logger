@@ -34,7 +34,7 @@ void main() {
     final state = EquipmentDirectoryState(
       visibleColumnKeys: {
         EquipmentColumn.code.key,
-        EquipmentColumn.type.key,
+        EquipmentColumn.id.key,
         EquipmentColumn.owner.key,
       },
     );
@@ -52,18 +52,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(Chip, 'Κωδικός'), findsOneWidget);
-    expect(find.widgetWithText(Chip, 'Τύπος'), findsOneWidget);
+    expect(find.widgetWithText(Chip, 'ID'), findsOneWidget);
     expect(find.widgetWithText(Chip, 'Κάτοχος'), findsOneWidget);
     expect(find.byType(ReorderableListView), findsOneWidget);
   });
 
-  // Διαγραφή chip «Τύπος», προσθήκη «Τοποθεσία» από μενού στηλών (κοντά στην κορυφή της λίστας).
+  // Διαγραφή chip «Κάτοχος», προσθήκη «Τοποθεσία» από μενού στηλών (κοντά στην κορυφή της λίστας).
   //   flutter test test/features/directory/screens/widgets/equipment_tab_test.dart --plain-name "EquipmentTab αφαιρεί στήλη με delete και προσθέτει από popup"
   testWidgets('EquipmentTab αφαιρεί στήλη με delete και προσθέτει από popup', (
     tester,
   ) async {
     final state = EquipmentDirectoryState(
-      visibleColumnKeys: {EquipmentColumn.code.key, EquipmentColumn.type.key},
+      visibleColumnKeys: {EquipmentColumn.code.key, EquipmentColumn.owner.key},
     );
 
     await tester.pumpWidget(
@@ -78,17 +78,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Αφαίρεση της στήλης "Τύπος" από το chip delete.
-    final typeChip = find.widgetWithText(Chip, 'Τύπος');
-    expect(typeChip, findsOneWidget);
-    final typeDeleteIcon = find.descendant(
-      of: typeChip,
+    // Αφαίρεση της στήλης "Κάτοχος" από το chip delete.
+    final ownerChip = find.widgetWithText(Chip, 'Κάτοχος');
+    expect(ownerChip, findsOneWidget);
+    final ownerDeleteIcon = find.descendant(
+      of: ownerChip,
       matching: find.byIcon(Icons.close),
     );
-    expect(typeDeleteIcon, findsOneWidget);
-    await tester.tap(typeDeleteIcon);
+    expect(ownerDeleteIcon, findsOneWidget);
+    await tester.tap(ownerDeleteIcon);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(Chip, 'Τύπος'), findsNothing);
+    expect(find.widgetWithText(Chip, 'Κάτοχος'), findsNothing);
 
     // Προσθήκη "Σημειώσεις" από popup στηλών (όχι το FilledButton «Προσθήκη»).
     await tester.tap(find.byTooltip('Προσθήκη / αφαίρεση στηλών'));
@@ -120,7 +120,7 @@ void main() {
     final state = EquipmentDirectoryState(
       visibleColumnKeys: {
         EquipmentColumn.code.key,
-        EquipmentColumn.type.key,
+        EquipmentColumn.id.key,
         EquipmentColumn.owner.key,
       },
     );
@@ -154,8 +154,8 @@ void main() {
     expect(
       newOrder,
       orderedEquals([
-        EquipmentColumn.type,
         EquipmentColumn.code,
+        EquipmentColumn.id,
         EquipmentColumn.owner,
       ]),
     );

@@ -77,4 +77,17 @@ void main() {
 
     expect(summary.overwriteWarning, contains('ανάθεση'));
   });
+
+  test('διαγραφή μετά από ξένο κλείσιμο: λέει ότι χάνεται η λύση', () {
+    expect(
+      TaskConflictSummary.deleteWarning(
+        task(status: 'closed', solution: 'Αντικαταστάθηκε το καλώδιο.'),
+      ),
+      contains('η λύση που γράφτηκε'),
+    );
+    expect(
+      TaskConflictSummary.deleteWarning(task(status: 'snoozed')),
+      contains('η αλλαγή που έγινε'),
+    );
+  });
 }

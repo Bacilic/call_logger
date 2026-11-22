@@ -14,7 +14,6 @@ import '../../features/directory/providers/category_directory_provider.dart';
 import '../../features/directory/providers/department_directory_provider.dart';
 import '../../features/directory/providers/directory_provider.dart';
 import '../../features/directory/providers/equipment_directory_provider.dart';
-import '../../features/directory/providers/equipment_types_provider.dart';
 import '../../features/tasks/providers/task_service_provider.dart';
 import '../../features/tasks/providers/tasks_provider.dart';
 import '../database/active_database_generation.dart';
@@ -72,7 +71,6 @@ void invalidateDatabaseScopedCaches(WidgetRef ref) {
     ref.invalidate(categoryDirectoryProvider);
     // Οι κοινοί κατάλογοι (τύποι εξοπλισμού, κτίρια) ζουν στο app_settings
     // της βάσης — η νέα βάση έχει τους δικούς της.
-    ref.invalidate(equipmentTypesProvider);
     ref.invalidate(buildingCatalogProvider);
     ref.invalidate(departmentGroupCatalogProvider);
     ref.invalidate(departmentGroupUsageProvider);

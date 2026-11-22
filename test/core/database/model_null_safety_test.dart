@@ -255,8 +255,6 @@ void _expectModelFieldNull(dynamic model, String table, String column) {
       switch (column) {
         case 'code_equipment':
           expect(m.code, isNull);
-        case 'type':
-          expect(m.type, isNull);
         case 'notes':
           expect(m.notes, isNull);
         case 'remote_params':

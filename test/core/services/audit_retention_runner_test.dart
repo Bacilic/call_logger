@@ -3,6 +3,7 @@
 //
 //   flutter test test/core/services/audit_retention_runner_test.dart
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:call_logger/core/config/audit_retention_config.dart';
@@ -111,5 +112,62 @@ void main() {
 
     expect(outcome.deleted, 20);
     expect(await rows(), 2);
+  });
+
+  group('το πάτωμα γραμμών μένει πάντα', () {
+    // 10 γραμμές 200 ημερών και 10 γραμμές 100 ημερών· όλες πέρα από το
+    // όριο των 90. Το πάτωμα κρατά 10.
+    const floorConfig = AuditRetentionConfig(
+      volatileMaxAgeDays: 90,
+      minimumRowsFloor: 10,
+      exportBeforePurge: true,
+    );
+
+    test(
+      'σβήνονται ακριβώς όσες έδειξε το σχέδιο, οι πιο παλιές πρώτες',
+      () async {
+        await insertCalls(10, daysAgo: 200);
+        await insertCalls(10, daysAgo: 100);
+        final dir = await Directory.systemTemp.createTemp('audit_floor_');
+
+        final plan = await AuditRetentionRunner.buildPlan(
+          floorConfig,
+          now: realNow,
+        );
+        expect(plan.totalRowsToDelete, 10);
+        final outcome = await AuditRetentionRunner.executePlan(
+          plan,
+          floorConfig,
+          exportDirectory: dir.path,
+        );
+
+        expect(outcome.deleted, 10);
+        expect(await rows(), 10);
+        final left = await db.query('audit_log', columns: ['timestamp']);
+        expect(left.map((r) => r['timestamp']).toSet(), {
+          realNow.subtract(const Duration(days: 100)).toIso8601String(),
+        }, reason: 'έμειναν οι νεότερες');
+      },
+    );
+
+    test('η εξαγωγή γράφει μόνο όσες σβήνονται', () async {
+      await insertCalls(10, daysAgo: 200);
+      await insertCalls(10, daysAgo: 100);
+      final dir = await Directory.systemTemp.createTemp('audit_floor_');
+
+      final plan = await AuditRetentionRunner.buildPlan(
+        floorConfig,
+        now: realNow,
+      );
+      final outcome = await AuditRetentionRunner.executePlan(
+        plan,
+        floorConfig,
+        exportDirectory: dir.path,
+      );
+
+      final exported =
+          jsonDecode(await File(outcome.exportPath!).readAsString()) as List;
+      expect(exported, hasLength(10));
+    });
   });
 }

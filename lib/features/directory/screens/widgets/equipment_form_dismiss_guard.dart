@@ -31,8 +31,6 @@ class EquipmentFormDismissGuard {
     final sb = StringBuffer()
       ..write(host.codeController.text)
       ..write('\u001e')
-      ..write(host.selectedType ?? '')
-      ..write('\u001e')
       ..write(host.notesController.text)
       ..write('\u001e')
       ..write(host.selectedUserId ?? '')
@@ -69,11 +67,11 @@ class EquipmentFormDismissGuard {
   }
 
   String _signatureExclusiveSegment(List<String> parts) =>
-      parts.length > 10 ? parts.last : '';
+      parts.length > 9 ? parts.last : '';
 
   String _signatureRemoteTail(List<String> parts) {
-    if (parts.length <= 11) return '';
-    return parts.sublist(10, parts.length - 1).join('\u001e');
+    if (parts.length <= 10) return '';
+    return parts.sublist(9, parts.length - 1).join('\u001e');
   }
 
   void tryCaptureFormBaseline() {
@@ -96,21 +94,20 @@ class EquipmentFormDismissGuard {
 
     final labels = <String>[];
     if (host.codeController.text != initAt(0)) labels.add('Κωδικός');
-    if ((host.selectedType ?? '') != initAt(1)) labels.add('Τύπος');
-    if (host.notesController.text != initAt(2)) labels.add('Σημειώσεις');
-    if ('${host.selectedUserId ?? ''}' != initAt(3) ||
-        host.ownerController.text != initAt(4)) {
+    if (host.notesController.text != initAt(1)) labels.add('Σημειώσεις');
+    if ('${host.selectedUserId ?? ''}' != initAt(2) ||
+        host.ownerController.text != initAt(3)) {
       labels.add('Κάτοχος');
     }
-    if (host.departmentController.text != initAt(5)) labels.add('Τμήμα');
-    if (host.locationController.text != initAt(6)) labels.add('Τοποθεσία');
-    if (host.lansweeperAssetNameController.text != initAt(7)) {
+    if (host.departmentController.text != initAt(4)) labels.add('Τμήμα');
+    if (host.locationController.text != initAt(5)) labels.add('Τοποθεσία');
+    if (host.lansweeperAssetNameController.text != initAt(6)) {
       labels.add('Αναγνωριστικό Lansweeper');
     }
-    if ('${host.defaultRemoteToolId ?? ''}' != initAt(8)) {
+    if ('${host.defaultRemoteToolId ?? ''}' != initAt(7)) {
       labels.add('Προεπιλεγμένο εργαλείο');
     }
-    if (host.lansweeperAssetIdController.text != initAt(9)) {
+    if (host.lansweeperAssetIdController.text != initAt(8)) {
       labels.add('Σελίδα Lansweeper');
     }
     final curParts = formStateSignature().split('\u001e');

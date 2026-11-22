@@ -4,7 +4,6 @@ import 'package:sqflite_common/sqlite_api.dart';
 
 import '../../features/operators/avatars/operator_avatar_assignment.dart';
 import '../database/database_unique_id.dart';
-import '../database/operator_audit.dart';
 import '../database/operator_presence_repository.dart';
 import '../database/operator_repository.dart';
 import '../models/operator.dart';
@@ -200,36 +199,44 @@ class OperatorIdentity {
 
     final existing = await repository.getAll();
 
-    final created = await repository.insert(
-      Operator(
-        displayName: displayName.trim(),
-        windowsAccount: account,
-        // Το εικονίδιο δίνεται και εδώ, όχι μόνο από την οθόνη «Χρήστες»: αυτή
-        // είναι η πύλη από την οποία περνά ο πρώτος κάθε βάσης και όποιος
-        // συστήνεται σε ξένο υπολογιστή. Αν έλειπε, τα μισά προφίλ θα
-        // γεννιούνταν χωρίς πρόσωπο.
-        avatarKey: pickAvatarKey(takenAvatarKeys(existing)),
-        // Ο πρώτος που στήνει τη βάση είναι ο διαχειριστής της. Όσο κανένα
-        // δικαίωμα δεν επιβάλλεται η σήμανση δεν αλλάζει τίποτα στη χρήση —
-        // διορθώνεται από την οθόνη «Χρήστες».
-        //
-        // Κριτήριο είναι τα **χρησιμοποιήσιμα** προφίλ, όχι όλα όσα υπάρχουν:
-        // βάση όπου έχουν απενεργοποιηθεί τα πάντα δεν έχει κανέναν να ρωτηθεί
-        // «ποιος είναι ο διαχειριστής;», οπότε αυτός που συστήνεται τώρα είναι
-        // η μόνη διέξοδος. Όταν υπάρχουν ενεργά προφίλ, η σήμανση ΔΕΝ δίνεται
-        // σιωπηλά: την αναλαμβάνει η ρητή ερώτηση στο άνοιγμα της βάσης.
-        isAdmin: existing.where((profile) => profile.isActive).isEmpty,
-        createdAt: now ?? DateTime.now(),
-      ),
-    );
-    // Πρώτα η ταυτότητα, μετά η καταγραφή: αλλιώς η πρώτη εγγραφή της βάσης θα
-    // έγραφε «—» στο «ποιος το έκανε» — τη μόνη εγγραφή για την οποία ξέρουμε
-    // με βεβαιότητα ποιος ήταν.
-    CurrentOperator.activate(created);
+    final previous = CurrentOperator.active;
+    final Operator created;
+    try {
+      created = await repository.insertRecorded(
+        Operator(
+          displayName: displayName.trim(),
+          windowsAccount: account,
+          // Το εικονίδιο δίνεται και εδώ, όχι μόνο από την οθόνη «Χρήστες»: αυτή
+          // είναι η πύλη από την οποία περνά ο πρώτος κάθε βάσης και όποιος
+          // συστήνεται σε ξένο υπολογιστή. Αν έλειπε, τα μισά προφίλ θα
+          // γεννιούνταν χωρίς πρόσωπο.
+          avatarKey: pickAvatarKey(takenAvatarKeys(existing)),
+          // Ο πρώτος που στήνει τη βάση είναι ο διαχειριστής της. Όσο κανένα
+          // δικαίωμα δεν επιβάλλεται η σήμανση δεν αλλάζει τίποτα στη χρήση —
+          // διορθώνεται από την οθόνη «Χρήστες».
+          //
+          // Κριτήριο είναι τα **χρησιμοποιήσιμα** προφίλ, όχι όλα όσα υπάρχουν:
+          // βάση όπου έχουν απενεργοποιηθεί τα πάντα δεν έχει κανέναν να ρωτηθεί
+          // «ποιος είναι ο διαχειριστής;», οπότε αυτός που συστήνεται τώρα είναι
+          // η μόνη διέξοδος. Όταν υπάρχουν ενεργά προφίλ, η σήμανση ΔΕΝ δίνεται
+          // σιωπηλά: την αναλαμβάνει η ρητή ερώτηση στο άνοιγμα της βάσης.
+          isAdmin: existing.where((profile) => profile.isActive).isEmpty,
+          createdAt: now ?? DateTime.now(),
+        ),
+        // Πρώτα η ταυτότητα, μετά η καταγραφή: αλλιώς η πρώτη εγγραφή της
+        // βάσης θα έγραφε «—» στο «ποιος το έκανε» — τη μόνη εγγραφή για την
+        // οποία ξέρουμε με βεβαιότητα ποιος ήταν.
+        beforeAudit: CurrentOperator.activate,
+      );
+    } catch (_) {
+      // Το προφίλ δεν γράφτηκε: ο σταθμός δεν μένει «συνδεδεμένος» ως κάποιος
+      // που δεν υπάρχει στη βάση.
+      CurrentOperator.activate(previous);
+      rethrow;
+    }
     // Η δημιουργία είναι κι αυτή ρητή επιλογή: ο σταθμός πρέπει να τη θυμάται
     // όπως θυμάται κάθε άλλη.
     await WorkstationOperators.remember(created.displayName);
-    await OperatorAudit.logCreated(db, created);
     return created;
   }
 

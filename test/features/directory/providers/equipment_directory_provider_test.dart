@@ -141,8 +141,8 @@ void main() {
     //   flutter test test/features/directory/providers/equipment_directory_provider_test.dart --plain-name "reorderColumn μετακινεί σωστά στήλη με Flutter index semantics"
     test('reorderColumn μετακινεί σωστά στήλη με Flutter index semantics', () {
       final initialVisible = [
+        EquipmentColumn.id,
         EquipmentColumn.code,
-        EquipmentColumn.type,
         EquipmentColumn.owner,
         EquipmentColumn.remoteParams,
       ];
@@ -166,9 +166,9 @@ void main() {
       expect(
         state.orderedVisibleColumns,
         orderedEquals([
-          EquipmentColumn.type,
-          EquipmentColumn.owner,
           EquipmentColumn.code,
+          EquipmentColumn.owner,
+          EquipmentColumn.id,
           EquipmentColumn.remoteParams,
         ]),
       );

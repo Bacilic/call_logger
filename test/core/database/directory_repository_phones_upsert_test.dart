@@ -92,6 +92,37 @@ void main() {
     );
 
     test(
+      'τηλέφωνο υπαλλήλου με αριθμό που είχε διαγραφεί: το τηλέφωνο '
+      'επανέρχεται ενεργό',
+      () async {
+        const number = '2310500003';
+        await db.insert('phones', {'number': number, 'is_deleted': 1});
+        final userId = await db.insert('users', {
+          'first_name': 'Επαναφορά',
+          'last_name': 'Τηλεφώνου',
+          'is_deleted': 0,
+        });
+
+        await users.replaceUserPhones(userId, [number]);
+
+        final row = (await db.query(
+          'phones',
+          where: 'number = ?',
+          whereArgs: [number],
+        )).single;
+        expect(row['is_deleted'], 0);
+        expect(
+          await db.query(
+            'user_phones',
+            where: 'user_id = ?',
+            whereArgs: [userId],
+          ),
+          hasLength(1),
+        );
+      },
+    );
+
+    test(
       'addDepartmentDirectPhone: department_id, is_deleted=0, department_phones',
       () async {
         const phoneNumber = '2310888801';

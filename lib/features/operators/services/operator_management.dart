@@ -107,7 +107,7 @@ class OperatorManagement {
       return OperatorActionResult.blocked(avatarProblem);
     }
 
-    final created = await _repository.insert(
+    final created = await _repository.insertRecorded(
       Operator(
         displayName: name,
         windowsAccount: account,
@@ -118,7 +118,6 @@ class OperatorManagement {
         createdAt: now ?? DateTime.now(),
       ),
     );
-    await OperatorAudit.logCreated(_repository.db, created);
     return OperatorActionResult.ok(created);
   }
 
@@ -217,15 +216,10 @@ class OperatorManagement {
     try {
       // Ο φρουρός του repository ξανατρέχει εδώ ως δίχτυ — φθηνός, και πιάνει
       // την κούρσα που άνοιξε όσο έτρεχαν οι υπόλοιποι έλεγχοι.
-      await _repository.update(updated, expected: original, force: force);
+      await _repository.updateRecorded(updated, before: original, force: force);
     } on OperatorStaleException catch (e) {
       return _conflictResult(e.conflict, id);
     }
-    await OperatorAudit.logUpdated(
-      _repository.db,
-      before: original,
-      after: updated,
-    );
     _refreshActiveIdentity(updated);
     return OperatorActionResult.ok(updated);
   }

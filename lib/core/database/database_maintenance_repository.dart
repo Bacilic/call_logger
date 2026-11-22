@@ -20,11 +20,18 @@ class DatabaseMaintenanceRepository {
   Future<void> reindex() => db.execute('REINDEX');
 
   /// `DELETE FROM` χωρίς όρους — άδειασμα ολόκληρου πίνακα.
-  Future<int> deleteAllRows(String tableName) => db.delete(tableName);
+  ///
+  /// Με [executor] γράφει μέσα στη συναλλαγή του καλούντα — εκεί όπου γράφεται
+  /// και το ίχνος της εκκαθάρισης στο Ιστορικό.
+  Future<int> deleteAllRows(String tableName, {DatabaseExecutor? executor}) =>
+      (executor ?? db).delete(tableName);
 
   /// Εγγραφές audit με `timestamp` (ISO) πριν το [isoCutoff].
-  Future<int> deleteAuditLogRowsBefore(String isoCutoff) {
-    return db.delete(
+  Future<int> deleteAuditLogRowsBefore(
+    String isoCutoff, {
+    DatabaseExecutor? executor,
+  }) {
+    return (executor ?? db).delete(
       'audit_log',
       where: 'timestamp < ?',
       whereArgs: [isoCutoff],
@@ -36,8 +43,9 @@ class DatabaseMaintenanceRepository {
   Future<int> deleteClosedTasksBefore({
     required String closedStatus,
     required String isoCutoff,
+    DatabaseExecutor? executor,
   }) {
-    return db.delete(
+    return (executor ?? db).delete(
       'tasks',
       where:
           'status = ? AND COALESCE(is_deleted, 0) = 0 AND COALESCE(updated_at, created_at) IS NOT NULL '

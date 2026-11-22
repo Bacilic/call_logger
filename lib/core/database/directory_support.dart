@@ -470,6 +470,12 @@ class DirectorySupport {
     entityType: AuditEntityTypes.equipment,
   );
 
+  /// Το id του τηλεφώνου [number] για **σύνδεση** — σε υπάλληλο ή σε τμήμα·
+  /// δημιουργείται αν δεν υπάρχει.
+  ///
+  /// Αριθμός που είχε διαγραφεί επανέρχεται ενεργός: όποιος τον συνδέει τον
+  /// χρησιμοποιεί, και μια σύνδεση με διαγραμμένο τηλέφωνο θα ήταν «ορφανή»
+  /// για τον Έλεγχο ακεραιότητας.
   Future<int?> upsertPhoneIdByNumber(
     DatabaseExecutor txn,
     String number,
@@ -481,13 +487,22 @@ class DirectorySupport {
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
     final r = await txn.query(
       'phones',
-      columns: ['id'],
+      columns: ['id', 'is_deleted'],
       where: 'number = ?',
       whereArgs: [t],
       limit: 1,
     );
     if (r.isEmpty) return null;
-    return r.first['id'] as int;
+    final id = r.first['id'] as int;
+    if ((r.first['is_deleted'] as int? ?? 0) != 0) {
+      await txn.update(
+        'phones',
+        {'is_deleted': 0},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    }
+    return id;
   }
 
   Future<void> replaceUserPhonesInTxn(

@@ -168,13 +168,9 @@ class CallStatusBar extends ConsumerWidget {
   }
 
   /// Μέγιστη χειροκίνητη διάρκεια: μία βάρδια (8 ώρες).
-  static const int _maxManualDurationSeconds = 8 * 60 * 60;
 
   static const String _invalidDurationMessage =
       'Η τιμή δεν είναι έγκυρη. Διορθώστε ή πατήστε: Ακύρωση.';
-
-  static const String _exceedsShiftMessage =
-      'Δεν μπορείτε να ορίσετε διάρκεια μεγαλύτερη από μία βάρδια (8 ώρες).';
 
   /// Επιστρέφει λεπτά ως [double] ή null αν η μορφή δεν επιτρέπει ασφαλή ανάλυση.
   static double? _parseMinutesInput(String raw) {
@@ -247,8 +243,9 @@ class CallStatusBar extends ConsumerWidget {
                       return;
                     }
                     final seconds = (minutes * 60).round();
-                    if (seconds > _maxManualDurationSeconds) {
-                      setDialogState(() => errorText = _exceedsShiftMessage);
+                    final problem = callDurationProblem(seconds);
+                    if (problem != null) {
+                      setDialogState(() => errorText = problem);
                       return;
                     }
                     if (seconds == 0) {

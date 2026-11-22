@@ -227,8 +227,15 @@ class FloorPlanPortCables {
 
   final List<FloorPlanCableLine> lines;
 
-  /// Θύρες με καλώδιο στην πίσω πλευρά (μόνο patch panel, προς πρίζα).
+  /// Θύρες με καλώδιο στην πίσω πλευρά (μόνο patch panel: προς πρίζα, ή προς
+  /// καμπίνα άλλου ορόφου).
   final Set<int> back = {};
+
+  /// Θύρες που έχουν, από οποιαδήποτε πλευρά, καλώδιο οπτικής ίνας.
+  late final Set<int> fiber = {
+    for (final l in lines)
+      if (floorPlanCableIsFiber(l.type)) ...[l.a.portId, l.b.portId],
+  };
 
   /// Θύρες με καλώδιο στην μπροστινή πλευρά.
   final Set<int> front = {};

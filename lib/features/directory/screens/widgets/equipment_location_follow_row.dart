@@ -20,8 +20,9 @@ class EquipmentLocationFollowRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: EdgeInsets.zero,
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Transform.scale(
             scale: 0.85,
@@ -32,13 +33,11 @@ class EquipmentLocationFollowRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          Flexible(
-            child: InkWell(
-              onTap: () => onChanged(!followsOwner),
-              child: Text(
-                'Ακολουθεί τη θέση του κατόχου',
-                style: theme.textTheme.bodySmall,
-              ),
+          InkWell(
+            onTap: () => onChanged(!followsOwner),
+            child: Text(
+              'Ακολουθεί τη θέση του κατόχου',
+              style: theme.textTheme.bodySmall,
             ),
           ),
         ],

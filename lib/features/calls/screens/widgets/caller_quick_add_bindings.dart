@@ -148,9 +148,10 @@ class CallerQuickAddDialogPrompts implements CallerQuickAddPrompts {
           onUndo: () async {
             final summary = await notifier.undoLastQuickAdd();
             if (summary == null) return;
-            messenger
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(summary)));
+            messenger.hideCurrentSnackBar();
+            // Αποτυχημένη αναίρεση δεν σβήνει τίποτα και κρατά την προσφορά:
+            // το μήνυμα ξαναβγαίνει με το κουμπί «Αναίρεση».
+            announce(summary);
           },
           onDismiss: messenger.hideCurrentSnackBar,
         ),

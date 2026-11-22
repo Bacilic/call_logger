@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/models/floor_plan_object_kind.dart';
 import '../../../../../core/models/floor_plan_port.dart';
 import '../floor_plan_ports.dart';
+import 'floor_plan_route_painter.dart' show kFloorPlanFiberColor;
 
 /// Η **πρόσοψη** ενός patch panel, switch, router ή POE: κάθε θύρα στη θέση
 /// της, γεμάτη όταν έχει καλώδιο, άδεια όταν είναι ελεύθερη.
@@ -25,6 +26,7 @@ class FloorPlanPortFacade extends StatelessWidget {
     this.pendingPortId,
     this.backOccupied = const {},
     this.frontOccupied = const {},
+    this.fiberPortIds = const {},
   });
 
   /// Π.χ. «Switch SW-2».
@@ -52,6 +54,9 @@ class FloorPlanPortFacade extends StatelessWidget {
   /// πίσω, το πάνω με καλώδιο μπροστά.
   final Set<int> backOccupied;
   final Set<int> frontOccupied;
+
+  /// Θύρες με οπτική ίνα: σχεδιάζονται με το χρώμα της ίνας.
+  final Set<int> fiberPortIds;
 
   _PortFill _fillOf(FloorPlanPort port) {
     if (symbol != FloorPlanSymbol.patchPanel) {
@@ -185,6 +190,7 @@ class FloorPlanPortFacade extends StatelessWidget {
     name: autoName(port),
     detail: detailOf?.call(port),
     pending: pendingPortId == port.id,
+    fiber: fiberPortIds.contains(port.id),
     hasFrontCable: symbol == FloorPlanSymbol.patchPanel
         ? frontOccupied.contains(port.id)
         : occupied.contains(port.id),
@@ -206,6 +212,7 @@ class _PortBox extends StatelessWidget {
     required this.name,
     required this.pending,
     required this.hasFrontCable,
+    this.fiber = false,
     this.detail,
     this.onTap,
     this.onSecondaryTap,
@@ -216,6 +223,7 @@ class _PortBox extends StatelessWidget {
   final String name;
   final bool pending;
   final bool hasFrontCable;
+  final bool fiber;
   final String? detail;
   final void Function(Offset globalPosition)? onTap;
   final VoidCallback? onSecondaryTap;
@@ -223,7 +231,7 @@ class _PortBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ink = theme.colorScheme.onSurface;
+    final ink = fiber ? kFloorPlanFiberColor : theme.colorScheme.onSurface;
     final written = port.writtenName;
     final tooltip = [
       name,

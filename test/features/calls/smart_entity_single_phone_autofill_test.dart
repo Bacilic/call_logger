@@ -75,25 +75,21 @@ Future<ProviderContainer> _container() async {
     EquipmentModel(
       id: 4501,
       code: _kEleniEquipmentCode,
-      type: 'PC',
       departmentId: _kBiochemId,
     ),
     EquipmentModel(
       id: 4502,
       code: _kGiorgosEquipmentCode,
-      type: 'PC',
       departmentId: _kSurgeryId,
     ),
     EquipmentModel(
       id: 3974,
       code: _kOrphanEquipmentCode,
-      type: 'Εκτυπωτής',
       departmentId: _kRadiologyId,
     ),
     EquipmentModel(
       id: 3676,
       code: _kMicroEquipmentCode,
-      type: 'Εκτυπωτής',
       departmentId: _kMicroId,
     ),
   ];
@@ -241,7 +237,6 @@ Future<ProviderContainer> _containerOwnerWithTwoPhones() async {
       EquipmentModel(
         id: 50,
         code: _kTwoPhoneOwnerEquipment,
-        type: 'PC',
         departmentId: deptId,
       ),
     ],
@@ -316,19 +311,16 @@ Future<ProviderContainer> _containerDepartmentWins() async {
       EquipmentModel(
         id: 7111,
         code: _kMariaEquipmentCode,
-        type: 'PC',
         departmentId: _kFinanceId,
       ),
       EquipmentModel(
         id: 7799,
         code: _kFinanceSharedEquipmentCode,
-        type: 'Εκτυπωτής',
         departmentId: _kFinanceId,
       ),
       EquipmentModel(
         id: 7140,
         code: _kMixedOwnersEquipmentCode,
-        type: 'PC',
         departmentId: _kPathologyId,
       ),
     ],

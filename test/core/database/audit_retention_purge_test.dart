@@ -96,6 +96,7 @@ void main() {
       final removed = await svc.deleteOlderThanInClass(
         AuditRetentionClass.volatile,
         now.subtract(const Duration(days: 90)),
+        limit: 1000,
       );
 
       expect(removed, 5, reason: 'μόνο οι πέντε παλιές κλήσεις');
@@ -112,16 +113,39 @@ void main() {
       final removed = await svc.deleteOlderThanInClass(
         AuditRetentionClass.operational,
         now.subtract(const Duration(days: 90)),
+        limit: 1000,
       );
 
       expect(removed, 3);
       expect(await countWhere("WHERE entity_type = 'call'"), 6);
     });
 
+    test('σβήνει μόνο όσες λέει ο αριθμός, πρώτα τις πιο παλιές', () async {
+      final cutoff = now.subtract(const Duration(days: 90));
+      final removed = await svc.deleteOlderThanInClass(
+        AuditRetentionClass.volatile,
+        cutoff,
+        limit: 2,
+      );
+
+      expect(removed, 2);
+      final left = await db.rawQuery(
+        "SELECT timestamp FROM audit_log WHERE entity_type = 'call' "
+        'AND timestamp < ? ORDER BY timestamp ASC',
+        [cutoff.toIso8601String()],
+      );
+      expect(
+        left.first['timestamp'],
+        now.subtract(const Duration(days: 402)).toIso8601String(),
+        reason: 'έφυγαν οι δύο των 404 και 403 ημερών',
+      );
+    });
+
     test('καμία κλάση δεν σβήνει πρόσφατες εγγραφές', () async {
       await svc.deleteOlderThanInClass(
         AuditRetentionClass.volatile,
         now.subtract(const Duration(days: 90)),
+        limit: 1000,
       );
       expect(
         await countWhere("WHERE entity_type = 'call'"),
@@ -231,6 +255,7 @@ void main() {
       final actual = await svc.deleteOlderThanInClass(
         AuditRetentionClass.volatile,
         cutoff,
+        limit: predicted,
       );
       expect(actual, predicted);
     });

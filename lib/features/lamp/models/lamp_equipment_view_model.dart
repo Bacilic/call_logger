@@ -339,15 +339,13 @@ class EquipmentViewModel {
     // Δίκτυο: εμπλουτισμός από την παλιά βάση δικτύου — αποθηκεύεται στον
     // πίνακα equipment, γι' αυτό recordId = code. Χωρίς κουμπί μεταφοράς
     // στη νέα βάση (μόνο ανάγνωση/επεξεργασία).
+    // Το `network_node` δεν εμφανίζεται: είναι ο αύξων αριθμός της εγγραφής
+    // στον πίνακα θέσεων δικτύου της παλιάς MySQL, όχι κόμβος δικτύου. Η τιμή
+    // μένει στη βάση· η αποθήκευση της φόρμας δεν την αγγίζει.
     final network = InfoSectionData(
       type: InfoSectionType.network,
       recordId: _parseIntLike(row['code']),
       editableFields: <EditableInfoField>[
-        EditableInfoField(
-          label: 'Κόμβος',
-          fieldKey: 'network_node',
-          value: _text(row['network_node']),
-        ),
         EditableInfoField(
           label: 'IP',
           fieldKey: 'ip_address',
@@ -385,7 +383,6 @@ class EquipmentViewModel {
         ),
       ],
       items: _items(<InfoItem>[
-        InfoItem(label: 'Κόμβος', value: _text(row['network_node'])),
         InfoItem(
           label: 'IP',
           value: _text(row['ip_address']),

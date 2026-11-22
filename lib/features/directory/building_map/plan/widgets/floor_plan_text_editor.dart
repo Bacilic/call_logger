@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../../core/widgets/lexicon_spell_text_form_field.dart';
+import '../../../../../core/widgets/spell_check_controller.dart';
+
 /// Μέγεθος γραμμάτων κειμένου στον χάρτη, σε εκατοστά πραγματικού χώρου.
 const double kFloorPlanTextSizeMinCm = 10;
 const double kFloorPlanTextSizeMaxCm = 300;
@@ -84,9 +87,9 @@ class FloorPlanTextEditor extends StatefulWidget {
 }
 
 class FloorPlanTextEditorState extends State<FloorPlanTextEditor> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.initialText,
-  )..selection = TextSelection.collapsed(offset: widget.initialText.length);
+  late final SpellCheckController _text = SpellCheckController()
+    ..text = widget.initialText
+    ..selection = TextSelection.collapsed(offset: widget.initialText.length);
   late double _sizeCm = widget.initialSizeCm.clamp(
     kFloorPlanTextSizeMinCm,
     kFloorPlanTextSizeMaxCm,
@@ -184,7 +187,7 @@ class FloorPlanTextEditorState extends State<FloorPlanTextEditor> {
                   ),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: TextField(
+                child: LexiconSpellTextFormField(
                   controller: _text,
                   autofocus: true,
                   keyboardType: TextInputType.multiline,

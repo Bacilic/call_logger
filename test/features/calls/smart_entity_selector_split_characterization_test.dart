@@ -30,7 +30,7 @@ UserModel _u({
 }
 
 EquipmentModel _e({required int id, required String code}) {
-  return EquipmentModel(id: id, code: code, type: 'PC');
+  return EquipmentModel(id: id, code: code);
 }
 
 Future<ProviderContainer> _containerWithCatalog({

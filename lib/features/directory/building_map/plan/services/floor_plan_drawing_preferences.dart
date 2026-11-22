@@ -66,3 +66,33 @@ class FloorPlanDrawingPreferences {
     ).write(_key, jsonEncode(aids.off.toList()..sort()));
   }
 }
+
+/// Το ανώτατο μήκος τοίχου/επίπλου όταν ο χρήστης δεν έχει ορίσει άλλο.
+const double kFloorPlanDefaultMaxLengthMeters = 150;
+
+/// Το ανώτατο μήκος τοίχου/επίπλου του ενεργού χρήστη, σε μέτρα — μέρος των
+/// «Ρυθμίσεων χάρτη». Πάνω από αυτό η σχεδίαση ζητά επιβεβαίωση.
+class FloorPlanMaxLengthPreference {
+  const FloorPlanMaxLengthPreference._();
+
+  static const _key = ProfileSettingKeys.floorPlanMaxLengthMeters;
+
+  /// Η προεπιλογή όταν δεν έχει οριστεί ή δεν διαβάζεται.
+  static Future<double> read() async {
+    try {
+      final db = await DatabaseHelper.instance.database;
+      final raw = await ProfileSettings(db, setting: _key).read(_key);
+      final meters = double.tryParse(raw ?? '');
+      return meters != null && meters > 0
+          ? meters
+          : kFloorPlanDefaultMaxLengthMeters;
+    } catch (_) {
+      return kFloorPlanDefaultMaxLengthMeters;
+    }
+  }
+
+  static Future<void> write(double meters) async {
+    final db = await DatabaseHelper.instance.database;
+    await ProfileSettings(db, setting: _key).write(_key, '$meters');
+  }
+}

@@ -20,7 +20,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -296,13 +295,17 @@ class BuildingMapController {
   }
 
   /// Ενημέρωση χρώματος γεμίσματος περιοχής στο χάρτη + cache ανάθεσης χρωμάτων.
-  Future<void> applyDepartmentMapFillColor({
+  ///
+  /// Με [announce] `false` το μήνυμα το δίνει ο καλών (το ✓ του προσχεδίου
+  /// ονομάζει μαζί ό,τι αποθηκεύτηκε). Επιστρέφει `true` όταν γράφτηκε.
+  Future<bool> applyDepartmentMapFillColor({
     required BuildContext context,
     required DepartmentModel dept,
     required int floorId,
     required Color newColor,
+    bool announce = true,
   }) async {
-    if (dept.id == null) return;
+    if (dept.id == null) return false;
     final old = tryParseDepartmentHex(dept.color);
     final hex = colorToDepartmentHex(newColor);
     if (!await _beforeMapWrite(
@@ -310,7 +313,7 @@ class BuildingMapController {
       [dept.id!],
       const ['color', 'floor_id'],
     )) {
-      return;
+      return false;
     }
     final db = await DatabaseHelper.instance.database;
     await DepartmentRepository(db)
@@ -321,13 +324,14 @@ class BuildingMapController {
       replaceUsed: old,
     );
     await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
-    if (context.mounted) {
+    if (announce && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Ενημερώθηκε το χρώμα περιοχής στο χάρτη.'),
         ),
       );
     }
+    return true;
   }
 
   /// Ερώτηση πριν από μετακόμιση σε άλλο φύλλο. Η μετακίνηση μέσα στο ίδιο
@@ -369,12 +373,14 @@ class BuildingMapController {
     required int floorId,
     required List<BuildingMapFloor> floors,
     required String? editedMapName,
+    String? editedColor,
   }) async {
     final plan = planDraftConfirm(
       dept: dept,
       draft: draft,
       sheetStr: floorId.toString(),
       editedMapName: editedMapName,
+      editedColor: editedColor,
     );
     MapDisplayNameSaved? nameSaved;
     if (plan.saveName) {
@@ -396,10 +402,30 @@ class BuildingMapController {
         floorId: floorId,
         floors: floors,
       );
-    } else if (nameSaved != null) {
+    }
+    // Το χρώμα του προσχεδίου γράφεται με το ✓ — και μόνο αν δεν ακυρώθηκε
+    // η θέση στη διαδρομή, ώστε να μη μείνει μισή αποθήκευση.
+    var colorSaved = false;
+    final pickedColor = editedColor == null
+        ? null
+        : tryParseDepartmentHex(editedColor);
+    if (plan.saveColor &&
+        pickedColor != null &&
+        (placementSaved || !plan.savePlacement) &&
+        context.mounted) {
+      colorSaved = await applyDepartmentMapFillColor(
+        context: context,
+        dept: dept,
+        floorId: floorId,
+        newColor: pickedColor,
+        announce: false,
+      );
+    }
+    if (!plan.savePlacement && (nameSaved != null || colorSaved)) {
       _finishDraftEditing();
     }
-    if (!context.mounted || (!placementSaved && nameSaved == null)) {
+    if (!context.mounted ||
+        (!placementSaved && nameSaved == null && !colorSaved)) {
       return nameSaved;
     }
     ScaffoldMessenger.of(context).showSnackBar(
@@ -408,6 +434,7 @@ class BuildingMapController {
           draftConfirmMessage(
             placementSaved: placementSaved,
             nameSaved: nameSaved,
+            colorSaved: colorSaved,
           ),
         ),
       ),
@@ -952,14 +979,14 @@ class BuildingMapController {
   ///
   /// Η μετατροπή γίνεται σε δικό της νήμα: μια μεγάλη κάτοψη θέλει
   /// δευτερόλεπτα, και η οθόνη δεν πρέπει να παγώσει όσο κρατά.
-  static Future<Uint8List> _encodeFloorPlanFile(File file) async {
+  static Future<FloorPlanEncodedImage> _encodeFloorPlanFile(File file) async {
     final source = await file.readAsBytes();
     return Isolate.run(() => encodeFloorPlanImage(source));
   }
 
   /// Όπως το [_encodeFloorPlanFile], με μήνυμα στον χρήστη αν η εικόνα δεν
   /// διαβάζεται· `null` τότε.
-  Future<Uint8List?> _encodePickedImage(
+  Future<FloorPlanEncodedImage?> _encodePickedImage(
     BuildContext context,
     String srcPath,
   ) async {
@@ -994,7 +1021,10 @@ class BuildingMapController {
       floorGroup: result.floorGroup,
       rotationDegrees: 0,
     );
-    await maps.saveFloorImage(id, image);
+    await maps.saveFloorImage(id, image.bytes);
+    if (image.shrinkNote case final note? when context.mounted) {
+      _showMapSnack(context, note);
+    }
     // Ο νέος όροφος είναι επιλογή του χρήστη: η επαναφόρτωση της λίστας δεν
     // τον αντικαθιστά με τον τελευταίο που θυμόταν.
     _floorPickSeq++;
@@ -1040,7 +1070,7 @@ class BuildingMapController {
     );
     if (result == null || !context.mounted) return;
 
-    Uint8List? image;
+    FloorPlanEncodedImage? image;
     if (result.pickedSrcPath != null) {
       image = await _encodePickedImage(context, result.pickedSrcPath!);
       if (image == null) return;
@@ -1054,14 +1084,17 @@ class BuildingMapController {
       floorGroup: result.floorGroupRaw,
     );
     if (image != null) {
-      await maps.saveFloorImage(floor.id, image);
+      await maps.saveFloorImage(floor.id, image.bytes);
     }
     _ref.read(buildingMapFloorReloadSeqProvider.notifier).bump();
     if (image != null && context.mounted) {
       _showMapSnack(
         context,
-        'Η κάτοψη ενημερώθηκε για όλους τους σταθμούς. Η προηγούμενη '
-        'επανέρχεται με «Επαναφορά προηγούμενης κάτοψης».',
+        [
+          'Η κάτοψη ενημερώθηκε για όλους τους σταθμούς. Η προηγούμενη '
+              'επανέρχεται με «Επαναφορά προηγούμενης κάτοψης».',
+          ?image.shrinkNote,
+        ].join(' '),
       );
     }
   }
@@ -1117,8 +1150,9 @@ class BuildingMapController {
         continue;
       }
       try {
-        await maps.saveFloorImage(floor.id, await _encodeFloorPlanFile(file));
-        uploaded.add(label);
+        final image = await _encodeFloorPlanFile(file);
+        await maps.saveFloorImage(floor.id, image.bytes);
+        uploaded.add(image.shrunk ? '$label (μίκρυνε)' : label);
       } on FloorPlanImageUnreadable {
         unreadable.add(label);
       } on FileSystemException {

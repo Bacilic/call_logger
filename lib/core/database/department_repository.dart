@@ -207,11 +207,16 @@ class DepartmentRepository {
     return rows.isEmpty ? null : rows.first;
   }
 
+  /// Χωρίς [executor] ανοίγει δική της συναλλαγή: το τμήμα και το
+  /// «ΔΗΜΙΟΥΡΓΙΑ ΤΜΗΜΑΤΟΣ» γράφονται μαζί ή καθόλου.
   Future<int> insertDepartment(
     Map<String, dynamic> row, {
     DatabaseExecutor? executor,
   }) async {
-    final e = executor ?? db;
+    if (executor == null) {
+      return db.transaction((txn) => insertDepartment(row, executor: txn));
+    }
+    final e = executor;
     final map = Map<String, dynamic>.from(row);
     map.remove('id');
     map['is_deleted'] = map['is_deleted'] ?? 0;
@@ -567,31 +572,6 @@ class DepartmentRepository {
 
     if (executor != null) return run(executor);
     return db.transaction(run);
-  }
-
-  Future<void> bulkUpdateDepartments(
-    List<int> ids,
-    Map<String, dynamic> changes,
-  ) async {
-    if (ids.isEmpty || changes.isEmpty) return;
-    final map = Map<String, dynamic>.from(changes);
-    map.remove('id');
-    if (map.isEmpty) return;
-    await db.transaction((txn) async {
-      for (final id in ids) {
-        await txn.update('departments', map, where: 'id = ?', whereArgs: [id]);
-      }
-      final user = _support.auditPerformingUser();
-      await AuditService.logBulk(
-        txn,
-        action: 'ΜΑΖΙΚΗ ΕΝΗΜΕΡΩΣΗ',
-        userPerforming: user,
-        entityType: AuditEntityTypes.bulkDepartments,
-        affectedIds: ids,
-        appliedFields: map,
-        details: 'bulkUpdateDepartments ids=${ids.length}',
-      );
-    });
   }
 
   // ───────────────────────── Κατάλογος κτιρίων ─────────────────────────

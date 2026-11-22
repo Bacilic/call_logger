@@ -125,19 +125,26 @@ class EquipmentFormRemoteParams {
     }
   }
 
-  Widget buildSection(
+  /// Οι δύο κάρτες της φόρμας που ζουν από τα ίδια δεδομένα: ποια εργαλεία
+  /// εμφανίζονται στην κλήση (Ζώνη Α) και οι παράμετροι του καθενός (Ζώνη Β).
+  /// Υπολογίζονται μαζί, ώστε η προειδοποίηση της Α και το κρύψιμο της Β να
+  /// βγαίνουν από την ίδια επιλογή. `params` = `null` όταν δεν υπάρχει κανένα
+  /// ενεργό εργαλείο.
+  ({Widget visibility, Widget? params}) buildSections(
     List<RemoteToolFormPair> pairs,
     List<RemoteTool> catalog,
     CatalogValidationService? validation,
   ) {
     final theme = Theme.of(host.context);
     if (pairs.isEmpty) {
-      return Text(
+      final none = Text(
         'Δεν υπάρχουν ενεργά εργαλεία απομακρυσμένης σύνδεσης.',
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
       );
+      // Χωρίς εργαλεία δεν υπάρχουν παράμετροι: το μήνυμα λέγεται μία φορά.
+      return (visibility: none, params: null);
     }
     // Σειρά προτεραιότητας: τα `pairs` έρχονται ήδη ταξινομημένα (sort_order).
     // Αποδίδουμε απευθείας από τα `pairs` ώστε τα πεδία/επιλογές να υπάρχουν και
@@ -205,14 +212,17 @@ class EquipmentFormRemoteParams {
       }
     }
 
-    return Column(
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final visibility = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Εμφάνιση στην κλήση: Επιλέξτε «Όλα» ή ένα μόνο εργαλείο για αυτόν τον εξοπλισμό.',
-          style: theme.textTheme.titleSmall,
+          'Επιλέξτε «Όλα» ή ένα μόνο εργαλείο για αυτόν τον εξοπλισμό.',
+          style: muted,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         DropdownButtonFormField<int?>(
           key: ValueKey('zoneA-${zoneAValue ?? 'all'}'),
           initialValue: zoneAValue,
@@ -238,22 +248,23 @@ class EquipmentFormRemoteParams {
           const SizedBox(height: 8),
           _buildRemoteWarning(theme, warning),
         ],
-        const SizedBox(height: 16),
-        Text('Παράμετροι ανά εργαλείο', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 4),
+      ],
+    );
+    final params = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Text(
           'Εμφανίζονται με σειρά προτεραιότητας. Αφήστε κενό για απενεργοποίηση — το VNC κρατά τον προεπιλεγμένο στόχο (PC + κωδικός).',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: muted,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         for (var i = 0; i < rows.length; i++) ...[
           if (i > 0) const SizedBox(height: 10),
           rows[i],
         ],
       ],
     );
+    return (visibility: visibility, params: params);
   }
 
   Widget _buildRemoteWarning(ThemeData theme, String message) {

@@ -23,9 +23,11 @@ import 'package:call_logger/features/directory/building_map/plan/widgets/floor_p
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../../helpers/spell_check_test_overrides.dart';
 import '../../../../test_setup.dart';
 
 /// Κατάλογος με σταθερά τμήματα· θυμάται κάθε μεταφορά ορόφου.
@@ -97,22 +99,27 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
+      // Η εφαρμογή ανοίγει την οθόνη πάντα μέσα σε ProviderScope: τα πεδία
+      // με ορθογράφο (κείμενα, σημειώσεις) το χρειάζονται.
       await tester.pumpWidget(
-        MaterialApp(
-          home: FloorPlanEditorScreen(
-            floor: BuildingMapFloor(
-              id: 1,
-              sortOrder: 0,
-              label: '2ος',
-              imagePath: '',
-              rotationDegrees: 0,
-              imageHash: floorImageHash,
+        ProviderScope(
+          overrides: spellCheckTestOverrides(),
+          child: MaterialApp(
+            home: FloorPlanEditorScreen(
+              floor: BuildingMapFloor(
+                id: 1,
+                sortOrder: 0,
+                label: '2ος',
+                imagePath: '',
+                rotationDegrees: 0,
+                imageHash: floorImageHash,
+              ),
+              repository: repo,
+              objectsRepository: objects,
+              placementsRepository: placements,
+              catalog: catalog,
+              readFloorPlanImage: () async => null,
             ),
-            repository: repo,
-            objectsRepository: objects,
-            placementsRepository: placements,
-            catalog: catalog,
-            readFloorPlanImage: () async => null,
           ),
         ),
       );
@@ -158,6 +165,38 @@ void main() {
     // Μετά το Esc, ένα κλικ ξεκινά νέο τοίχο — δεν γράφει τίποτα.
     await click(tester, canvasPoint(tester, 0.2, 0.8));
     expect(await tester.runAsync(() => repo.listElements(1)), hasLength(2));
+  });
+
+  testWidgets('«420» αντί για «4,20»: ο τοίχος ρωτά πριν γραφτεί· «Όχι» δεν '
+      'γράφει τίποτα και κρατά τον αριθμό, «Ναι» γράφει', (tester) async {
+    await pumpEditor(tester);
+    await click(tester, canvasPoint(tester, 0.3, 0.3));
+    for (final key in [
+      LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit0,
+    ]) {
+      await tester.sendKeyEvent(key);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Πολύ μακρύς τοίχος'), findsOneWidget);
+    await tester.tap(find.text('Όχι'));
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(() => repo.listElements(1)), isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Ναι, ο τοίχος'));
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    });
+    await tester.pumpAndSettle();
+
+    final walls = (await tester.runAsync(() => repo.listElements(1)))!;
+    final wall = walls.single;
+    expect((wall.points.last - wall.points.first).distance, closeTo(42000, 1));
   });
 
   testWidgets('Ctrl+Z σβήνει τον τελευταίο τοίχο από τη βάση', (tester) async {

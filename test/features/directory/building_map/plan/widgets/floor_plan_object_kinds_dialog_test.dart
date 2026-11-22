@@ -6,11 +6,14 @@
 import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/floor_plan_objects_repository.dart';
 import 'package:call_logger/core/models/floor_plan_object_kind.dart';
+import 'package:call_logger/core/widgets/lexicon_spell_text_form_field.dart';
 import 'package:call_logger/features/directory/building_map/plan/widgets/floor_plan_object_kinds_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../../../helpers/spell_check_test_overrides.dart';
 import '../../../../../test_setup.dart';
 
 void main() {
@@ -52,11 +55,14 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: FloorPlanObjectKindsDialog(
-            repository: repo,
-            floorLabel: (id) => id == 1 ? 'Ισόγειο' : '1ος',
+      ProviderScope(
+        overrides: spellCheckTestOverrides(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: FloorPlanObjectKindsDialog(
+              repository: repo,
+              floorLabel: (id) => id == 1 ? 'Ισόγειο' : '1ος',
+            ),
           ),
         ),
       ),
@@ -73,6 +79,17 @@ void main() {
     await tester.tap(find.text('Αποθήκευση'));
     await settle(tester);
   }
+
+  testWidgets('το όνομα είδους έχει τον ορθογράφο του Λεξικού', (tester) async {
+    await pumpDialog(tester);
+    await tester.tap(find.text('Νέο είδος'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(LexiconSpellTextFormField, 'Όνομα'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('νέο είδος γράφεται στη βάση και εμφανίζεται στη λίστα', (
     tester,

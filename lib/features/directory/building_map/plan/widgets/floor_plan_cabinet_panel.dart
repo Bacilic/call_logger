@@ -99,6 +99,7 @@ class FloorPlanCabinetPanel extends StatefulWidget {
     this.portDetail,
     this.backOccupied = const {},
     this.frontOccupied = const {},
+    this.fiberPortIds = const {},
     this.revealDeviceId,
     this.revealPortId,
     this.where,
@@ -137,6 +138,9 @@ class FloorPlanCabinetPanel extends StatefulWidget {
   /// Οι δύο πλευρές των θυρών patch panel.
   final Set<int> backOccupied;
   final Set<int> frontOccupied;
+
+  /// Θύρες με οπτική ίνα.
+  final Set<int> fiberPortIds;
 
   /// Ό,τι ζήτησε η αναζήτηση: η συσκευή της οποίας η πρόσοψη πρέπει να φανεί,
   /// και η θύρα που σημειώνεται. Δεν αλλάζει τις αποθηκευμένες επιλογές.
@@ -463,6 +467,7 @@ class _FloorPlanCabinetPanelState extends State<FloorPlanCabinetPanel> {
       detailOf: widget.portDetail,
       backOccupied: widget.backOccupied,
       frontOccupied: widget.frontOccupied,
+      fiberPortIds: widget.fiberPortIds,
       pendingPortId: actions?.pendingPortId ?? widget.revealPortId,
       onPortTap: actions?.onPortTap == null
           ? null

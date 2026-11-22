@@ -405,16 +405,6 @@ void main() {
       activateTestOperator('Admin Standalone Dept');
 
       await db.delete('audit_log');
-      await repo.bulkUpdateDepartments([id], {'building': 'Κτίριο Α'});
-
-      final bulkAudit = await db.query(
-        'audit_log',
-        where: 'entity_type = ?',
-        whereArgs: [AuditEntityTypes.bulkDepartments],
-      );
-      expect(bulkAudit, hasLength(1));
-
-      await db.delete('audit_log');
       await repo.softDeleteDepartments([id]);
 
       final deleted = await db.query(
@@ -522,19 +512,6 @@ void main() {
 
         await equipment.linkUserToEquipment(userId, eqId);
         expect(await equipment.countUsersLinkedToEquipment(eqId), 1);
-
-        await db.delete('audit_log');
-        await equipment.bulkUpdateEquipments(
-          [eqId],
-          {'notes': 'Bulk standalone'},
-        );
-
-        final bulkAudit = await db.query(
-          'audit_log',
-          where: 'entity_type = ?',
-          whereArgs: [AuditEntityTypes.bulkEquipment],
-        );
-        expect(bulkAudit, hasLength(1));
 
         await db.delete('audit_log');
         await equipment.deleteEquipments([eqId]);

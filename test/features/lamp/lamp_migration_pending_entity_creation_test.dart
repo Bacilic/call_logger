@@ -50,7 +50,6 @@ void main() {
       return {
         'code_equipment': 'PC-PENDING',
         'owner_name': ownerName,
-        'type': 'Desktop',
         'department_name': '',
         'location': '',
         'notes': '',
@@ -177,6 +176,50 @@ void main() {
           whereArgs: [userId],
         );
         expect(links, hasLength(1));
+      },
+    );
+
+    // Σενάριο του roadmap: υπάλληλος της «Πληροφορικής» με κωδικό που δεν
+    // υπάρχει στον Κατάλογο. Το νέο μηχάνημα παίρνει το τμήμα του — ο
+    // εξοπλισμός δεν μένει ποτέ χωρίς τμήμα.
+    test(
+      'νέο μηχάνημα από άγνωστο κωδικό παίρνει το τμήμα του υπαλλήλου',
+      () async {
+        final db = await DatabaseHelper.instance.database;
+        final deptId = await db.insert('departments', {
+          'name': 'Πληροφορική',
+          'name_key': 'πληροφορικη',
+          'is_deleted': 0,
+        });
+        final userId = await db.insert('users', {
+          'first_name': 'Νίκος',
+          'last_name': 'Τεχνικός',
+          'department_id': deptId,
+          'is_deleted': 0,
+        });
+
+        await service.save(
+          target: LampTransferTarget.owner,
+          formValues: {
+            'first_name': 'Νίκος',
+            'last_name': 'Τεχνικός',
+            'phones': '',
+            'equipment_codes': 'PC-NEO-9',
+            'department_name': 'Πληροφορική',
+            'location': '',
+            'notes': '',
+          },
+          selectedCandidateId: userId,
+          confirmEntityCreations: true,
+        );
+
+        final rows = await db.query(
+          'equipment',
+          columns: ['department_id'],
+          where: 'code_equipment = ?',
+          whereArgs: ['PC-NEO-9'],
+        );
+        expect(rows.single['department_id'], deptId);
       },
     );
 

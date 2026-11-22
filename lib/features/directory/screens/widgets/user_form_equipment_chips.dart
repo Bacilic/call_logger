@@ -72,20 +72,15 @@ class UserFormEquipmentChips extends StatelessWidget {
   }
 }
 
-/// Η υπόδειξη του chip: «Υπολογιστής — 1ος - Γραφεία», με τη γραμμή του
+/// Η υπόδειξη του chip: η τοποθεσία («1ος - Γραφεία»), με τη γραμμή του
 /// κοινόχρηστου όταν τον εξοπλισμό τον κρατούν περισσότεροι από ένας.
 ///
 /// `null` όταν δεν υπάρχει τίποτα πέρα από τον κωδικό — αυτόν τον γράφει ήδη
 /// το ίδιο το chip, και υπόδειξη που τον επαναλαμβάνει δεν λέει τίποτα.
 String? userEquipmentChipTooltip(UserEquipmentChipEntry entry) {
-  final equipment = entry.equipment;
-  final parts = <String>[];
-  final type = equipment.type?.trim();
-  if (type != null && type.isNotEmpty) parts.add(type);
-  final location = equipment.location?.trim();
-  if (location != null && location.isNotEmpty) parts.add(location);
+  final location = entry.equipment.location?.trim() ?? '';
   final lines = <String>[
-    if (parts.isNotEmpty) parts.join(' — '),
+    if (location.isNotEmpty) location,
     if (entry.ownerCount > 1)
       'Κοινόχρηστος: τον κρατούν ${entry.ownerCount} υπάλληλοι.',
   ];

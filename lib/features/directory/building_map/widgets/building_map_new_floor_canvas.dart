@@ -55,33 +55,42 @@ class _BuildingMapNewFloorCanvasState
     extends ConsumerState<BuildingMapNewFloorCanvas> {
   bool _measuring = false;
 
-  /// Οι στρώσεις που ο χρήστης έχει κρύψει.
-  Set<String> _hidden = const {};
+  /// Οι κρυμμένες στρώσεις του χρήστη, για όλους τους ορόφους ή ανά όροφο.
+  FloorPlanHiddenLayers _layers = const FloorPlanHiddenLayers();
+
+  /// Ό,τι είναι κρυμμένο σε αυτόν τον όροφο.
+  Set<String> get _hidden => _layers.hiddenFor(widget.floor.id);
 
   final GlobalKey _snapshotKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    FloorPlanLayersPreference.read().then((hidden) {
-      if (mounted) setState(() => _hidden = hidden);
+    FloorPlanLayersPreference.read().then((layers) {
+      if (mounted) setState(() => _layers = layers);
     });
   }
 
   void _setHidden(Set<String> hidden) {
-    setState(() => _hidden = hidden);
-    FloorPlanLayersPreference.write(hidden);
+    final next = _layers.withHidden(widget.floor.id, hidden);
+    setState(() => _layers = next);
+    FloorPlanLayersPreference.write(next).catchError((_) {});
   }
+
+  /// Τα ονόματα όσων στρώσεων του ορόφου είναι κρυμμένες, για την εκτύπωση
+  /// και την εξαγωγή — όχι όσων αφορούν άλλους ορόφους.
+  List<String> _hiddenLayerNames(FloorPlanFloorItems? items) =>
+      floorPlanHiddenLayerNames(
+        _hidden.intersection(floorPlanPresentLayers(items?.views ?? const [])),
+        items?.kinds.values ?? const [],
+      );
 
   Future<void> _print(FloorPlanFloorItems? items) async {
     final scope = await showFloorPlanOutputDialog(
       context: context,
       title: 'Εκτύπωση χάρτη',
       confirmLabel: 'Εκτύπωση…',
-      hiddenLayerNames: floorPlanHiddenLayerNames(
-        _hidden,
-        items?.kinds.values ?? const [],
-      ),
+      hiddenLayerNames: _hiddenLayerNames(items),
     );
     if (scope == null || !mounted) return;
     await printFloorPlan(
@@ -99,10 +108,7 @@ class _BuildingMapNewFloorCanvasState
       context: context,
       title: 'Εξαγωγή χάρτη',
       confirmLabel: 'Εξαγωγή…',
-      hiddenLayerNames: floorPlanHiddenLayerNames(
-        _hidden,
-        items?.kinds.values ?? const [],
-      ),
+      hiddenLayerNames: _hiddenLayerNames(items),
     );
     if (scope == null || !mounted) return;
     await exportFloorPlanToImageFile(
@@ -292,6 +298,7 @@ class _BuildingMapNewFloorCanvasState
                 color: Theme.of(context).colorScheme.secondaryContainer,
                 child: FloorPlanLayersButton(
                   kinds: items?.kinds.values.toList() ?? const [],
+                  present: floorPlanPresentLayers(items?.views ?? const []),
                   hidden: _hidden,
                   onChanged: _setHidden,
                 ),

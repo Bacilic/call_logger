@@ -19,7 +19,8 @@ import '../../test_setup.dart';
 
 typedef _Seeded = ({ProviderContainer container, int koika});
 
-/// Κόικα στις Άδειες με προσωπικό 2519· το 2858 είναι κοινό του Χρηματικού.
+/// Κόικα στις Άδειες με προσωπικό 2519· το 2858 και το 5067 είναι κοινά του
+/// Χρηματικού.
 Future<_Seeded> _seed() async {
   await AssociationTwoStepRunner.resetCatalog();
   final db = await DatabaseHelper.instance.database;
@@ -29,9 +30,17 @@ Future<_Seeded> _seed() async {
     'is_deleted': 0,
   });
   final leaves = await department('Άδειες');
-  await department('Βιοχημικό');
+  final biochemistry = await department('Βιοχημικό');
+  // 2700: κοινό τηλέφωνο του Βιοχημικού — τρίτο τμήμα στις μετακινήσεις.
+  await db.insert('phones', {'number': '2700', 'department_id': biochemistry});
   final treasury = await department('Χρηματικό');
   await db.insert('phones', {'number': '2858', 'department_id': treasury});
+  // 5067: κοινόχρηστος εξοπλισμός του Χρηματικού.
+  await db.insert('equipment', {
+    'code_equipment': '5067',
+    'department_id': treasury,
+    'is_deleted': 0,
+  });
   final koika = await db.insert('users', {
     'first_name': 'Βασιλική',
     'last_name': 'Κόικα',
@@ -428,4 +437,190 @@ void main() {
       seeded.container.dispose();
     },
   );
+
+  testWidgets('νέος καλών στο Χρηματικό: το κοινό 2858 και ο κοινόχρηστος '
+      '5067 μένουν μόνο του τμήματος', (tester) async {
+    final seeded = (await tester.runAsync(_seed))!;
+    final notifier = seeded.container.read(callSmartEntityProvider.notifier);
+    final lookup = LookupService.instance;
+    notifier.updateCallerDisplayText('Νέα Υπάλληλος');
+    notifier.checkContent(callerText: 'Νέα Υπάλληλος');
+    notifier.selectDepartment(lookup.findDepartmentByName('Χρηματικό')!);
+    notifier.updatePhone('2858');
+    notifier.checkContent(phoneText: '2858');
+    notifier.checkContent(equipmentText: '5067');
+
+    String? message;
+    await tester.runAsync(() async {
+      message = await notifier.associateCurrentIfNeeded();
+    });
+
+    expect(message, contains('Δημιουργήθηκε νέος χρήστης'));
+    await tester.runAsync(() async {
+      final db = await DatabaseHelper.instance.database;
+      final user = (await db.query(
+        'users',
+        where: "first_name = 'Νέα' OR last_name = 'Νέα'",
+      )).single;
+      expect(
+        await db.query(
+          'user_phones',
+          where: 'user_id = ?',
+          whereArgs: [user['id']],
+        ),
+        isEmpty,
+        reason: 'Το 2858 είναι ήδη δικό της μέσω του τμήματος',
+      );
+      expect(await _equipmentOf(user['id']! as int), isEmpty);
+      final treasury = lookup.findDepartmentByName('Χρηματικό')!.id;
+      expect(
+        (await db.query(
+          'phones',
+          where: "number = '2858'",
+        )).single['department_id'],
+        treasury,
+      );
+      expect(
+        (await db.query(
+          'equipment',
+          where: "code_equipment = '5067'",
+        )).single['department_id'],
+        treasury,
+      );
+    });
+    seeded.container.dispose();
+  });
+
+  testWidgets('μετακίνηση στο Χρηματικό με «+»: το κοινό 2858 και ο '
+      'κοινόχρηστος 5067 μένουν μόνο του τμήματος', (tester) async {
+    final seeded = (await tester.runAsync(_seed))!;
+    final notifier = seeded.container.read(callSmartEntityProvider.notifier);
+    final lookup = LookupService.instance;
+    notifier.setCaller(lookup.findUserById(seeded.koika));
+    notifier.selectDepartment(lookup.findDepartmentByName('Χρηματικό')!);
+    notifier.updatePhone('2858');
+    notifier.checkContent(phoneText: '2858');
+    notifier.checkContent(equipmentText: '5067');
+
+    await _associateAndAnswer(
+      tester,
+      seeded,
+      answer: (tester) async {
+        await tester.tap(find.textContaining('Μένει στο'));
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 500)),
+        );
+        await tester.pump();
+        expect(
+          find.text('Σύγκρουση τοποθεσίας τηλεφώνου'),
+          findsNothing,
+          reason: 'Το 2858 είναι κοινό του τμήματος όπου πηγαίνει',
+        );
+      },
+      updatePrimaryDepartment: true,
+    );
+
+    await tester.runAsync(() async {
+      final db = await DatabaseHelper.instance.database;
+      final treasury = lookup.findDepartmentByName('Χρηματικό')!.id;
+      expect(
+        (await db.query(
+          'users',
+          where: 'id = ?',
+          whereArgs: [seeded.koika],
+        )).single['department_id'],
+        treasury,
+        reason: 'Η μετακίνηση έγινε',
+      );
+      expect(
+        await db.rawQuery(
+          'SELECT 1 FROM user_phones up JOIN phones p ON p.id = up.phone_id '
+          "WHERE up.user_id = ? AND p.number = '2858'",
+          [seeded.koika],
+        ),
+        isEmpty,
+        reason: 'Το 2858 το έχει ήδη μέσω του νέου της τμήματος',
+      );
+      expect(await _equipmentOf(seeded.koika), isEmpty);
+    });
+    expect(
+      seeded.container.read(callSmartEntityProvider).conflicts,
+      isEmpty,
+      reason: 'Μετά το «+» η φόρμα δεν κρατά μπαγιάτικα κόκκινα «!»',
+    );
+    seeded.container.dispose();
+  });
+
+  testWidgets('μετακίνηση στο Χρηματικό με τηλέφωνο τρίτου τμήματος: η '
+      'ερώτηση και η μεταφορά λογαριάζουν το Χρηματικό', (tester) async {
+    final seeded = (await tester.runAsync(_seed))!;
+    final notifier = seeded.container.read(callSmartEntityProvider.notifier);
+    final lookup = LookupService.instance;
+    notifier.updatePhone('2700');
+    notifier.checkContent(phoneText: '2700');
+    notifier.setCaller(lookup.findUserById(seeded.koika));
+    notifier.selectDepartment(lookup.findDepartmentByName('Χρηματικό')!);
+    expect(
+      seeded.container.read(callSmartEntityProvider).selectedCaller?.id,
+      seeded.koika,
+    );
+
+    await _associateAndAnswer(
+      tester,
+      seeded,
+      answer: (tester) async {
+        // «Μένει στο τμήμα»: το 2519 αποδεσμεύεται — και αυτό δεν πρέπει
+        // να σβήσει το 2700 που συνδέεται στο ίδιο «+».
+        await tester.tap(find.textContaining('Μένει στο'));
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 500)),
+        );
+        await tester.pump();
+        expect(
+          find.textContaining('Το τμήμα του υπαλλήλου είναι «Χρηματικό»'),
+          findsOneWidget,
+          reason: 'Η ερώτηση λέει το τμήμα όπου πηγαίνει, όχι τις Άδειες',
+        );
+        final options = find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byWidgetPredicate((w) => w is RadioListTile),
+        );
+        await tester.tap(options.last);
+        await tester.pump();
+        await tester.tap(find.text('Επιβεβαίωση'));
+      },
+      updatePrimaryDepartment: true,
+    );
+
+    await tester.runAsync(() async {
+      final db = await DatabaseHelper.instance.database;
+      final treasury = lookup.findDepartmentByName('Χρηματικό')!.id;
+      final phone = (await db.query('phones', where: "number = '2700'")).single;
+      expect(
+        phone['department_id'],
+        treasury,
+        reason: 'Η μεταφορά πάει στο τμήμα όπου πηγαίνει, όχι στις Άδειες',
+      );
+      expect(
+        await db.query(
+          'user_phones',
+          where: 'user_id = ? AND phone_id = ?',
+          whereArgs: [seeded.koika, phone['id']],
+        ),
+        hasLength(1),
+      );
+      expect(
+        await db.rawQuery(
+          'SELECT 1 FROM user_phones up JOIN phones p ON p.id = up.phone_id '
+          "WHERE up.user_id = ? AND p.number = '2519'",
+          [seeded.koika],
+        ),
+        isEmpty,
+        reason: 'Το 2519 έμεινε στις Άδειες',
+      );
+    });
+    seeded.container.dispose();
+  });
 }

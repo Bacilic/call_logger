@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/utils/run_after_next_frame.dart';
 import '../models/task.dart';
 import '../models/task_filter.dart';
@@ -188,9 +189,11 @@ class TasksNotifier extends AsyncNotifier<List<Task>> {
     await refresh();
   }
 
-  Future<void> deleteTask(int id) async {
+  /// Με [expected] (την εικόνα της οθόνης) ο φρουρός ρωτά αν άλλος την άλλαξε
+  /// στο μεταξύ· με [force] η διαγραφή γίνεται εν γνώσει του χρήστη.
+  Future<void> deleteTask(int id, {Task? expected, bool force = false}) async {
     final service = ref.read(taskServiceProvider);
-    await service.deleteTask(id);
+    await service.deleteTask(id, expected: expected, force: force);
     _afterTasksMutated(refreshAnalytics: true);
     await refresh();
   }
@@ -208,12 +211,7 @@ class TasksNotifier extends AsyncNotifier<List<Task>> {
     final id = task.id;
     if (id == null) return;
     final service = ref.read(taskServiceProvider);
-    await service.closeTask(
-      id,
-      solutionNotes,
-      expectedUpdatedAt: task.updatedAt,
-      force: force,
-    );
+    await service.closeTask(id, solutionNotes, expected: task, force: force);
     _afterTasksMutated(refreshAnalytics: true);
     await refresh();
   }

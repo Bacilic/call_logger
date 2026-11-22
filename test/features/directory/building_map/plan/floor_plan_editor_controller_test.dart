@@ -5,6 +5,7 @@
 //   flutter test test/features/directory/building_map/plan/floor_plan_editor_controller_test.dart
 
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:call_logger/features/directory/building_map/plan/services/floor_plan_pattern_cache.dart';
@@ -256,6 +257,26 @@ void main() {
     expect((stored.fontSize, stored.labelOffset), (45, null));
   });
 
+  test('σύρσιμο άκρης τοίχου: το μήκος που θα κριθεί από το ανώτατο όριο '
+      'είναι το νέο, και η ακύρωση δεν γράφει τίποτα', () async {
+    await controller.addWall(Offset.zero, const Offset(500, 0));
+    final wall = controller.elements.single;
+    expect(controller.previewLongestCm, 0);
+
+    controller.previewWallEnd(
+      wall.id,
+      1,
+      const Offset(42000, 0),
+      toleranceCm: 0,
+      magnetOff: true,
+    );
+    expect(controller.previewLongestCm, closeTo(42000, 1));
+
+    controller.cancelPreview();
+    final stored = (await repo.listElements(1)).single;
+    expect(stored.points.last, const Offset(500, 0));
+  });
+
   test('αλλαγή μήκους τοίχου από την αρχή του: τοίχος και πόρτα γράφονται ως '
       'μία κίνηση, και η αναίρεση τα φέρνει πίσω και τα δύο', () async {
     await controller.addWall(Offset.zero, const Offset(500, 0));
@@ -455,7 +476,7 @@ void main() {
     test('κλειδωμένο σχέδιο: το αντικείμενο επιλέγεται και κινείται, ο '
         'τοίχος όχι', () async {
       await editor.addWall(Offset.zero, const Offset(400, 0));
-      final printer = await editor.addObject(printerKind, Offset.zero);
+      final printer = await editor.addObject(printerKind, const Offset(50, 50));
       final wall = (await repo.listElements(1)).single;
       editor.toggleLock();
 
@@ -464,7 +485,10 @@ void main() {
       expect(editor.selectedObjectIds, {printer.id});
 
       await editor.nudgeSelected(const Offset(10, 0));
-      expect((await objects.listObjects(1)).single.center, const Offset(10, 0));
+      expect(
+        (await objects.listObjects(1)).single.center,
+        const Offset(60, 50),
+      );
       expect((await repo.listElements(1)).single.points.first, Offset.zero);
     });
 
@@ -522,6 +546,151 @@ void main() {
         expect((await objects.listObjects(1)).single.size, const Size(160, 80));
       },
     );
+
+    group('Κανένα αντικείμενο μέσα σε τοίχο', () {
+      // Οριζόντιος τοίχος πάχους 15 πάνω στον άξονα: πιάνει y από -7,5 ως 7,5.
+      Future<FloorPlanElement> wall() async {
+        await editor.addWall(Offset.zero, const Offset(400, 0));
+        return (await repo.listElements(1)).single;
+      }
+
+      Future<FloorPlanObject> desk(Offset center) async => (await editor
+          .addObject(deskKind, center, size: const Size(100, 60)))!;
+
+      Future<FloorPlanObject> stored(int id) async =>
+          (await objects.listObjects(1)).firstWhere((o) => o.id == id);
+
+      test('γραφείο που αφήνεται πάνω σε τοίχο σπρώχνεται έξω μαζί με ό,τι '
+          'έχει επάνω, ως μία κίνηση', () async {
+        await wall();
+        final table = await desk(const Offset(200, 100));
+        final printer = await editor.addObject(
+          printerKind,
+          const Offset(220, 110),
+        );
+        editor.selectMany(const {}, objects: {table.id, printer!.id});
+
+        editor.previewMove(const Offset(0, -80));
+        expect(editor.previewInWalls.objects, contains(table.id));
+        await editor.commitPreview();
+
+        // Το γραφείο (y από -10) βγαίνει 17,5 εκ.· ο εκτυπωτής ακολουθεί.
+        expect((await stored(table.id)).center, const Offset(200, 37.5));
+        expect((await stored(printer.id)).center, const Offset(220, 47.5));
+
+        await editor.undo();
+        expect((await stored(table.id)).center, const Offset(200, 100));
+        expect((await stored(printer.id)).center, const Offset(220, 110));
+      });
+
+      test('μεταφορά σε άλλο δωμάτιο: το σύρσιμο περνά από τον τοίχο και '
+          'το γραφείο μένει εκεί που αφέθηκε', () async {
+        await wall();
+        final table = await desk(const Offset(200, 100));
+        editor.selectObject(table.id);
+
+        editor.previewMove(const Offset(0, -200));
+        await editor.commitPreview();
+        expect((await stored(table.id)).center, const Offset(200, -100));
+        expect(errors, isEmpty);
+      });
+
+      test(
+        'γραφείο που δεν χωρά στον διάδρομο επιστρέφει, με μήνυμα',
+        () async {
+          await wall();
+          await editor.addWall(const Offset(0, 100), const Offset(400, 100));
+          final table = (await editor.addObject(
+            deskKind,
+            const Offset(200, 400),
+            size: const Size(100, 100),
+          ))!;
+          editor.selectObject(table.id);
+
+          editor.previewMove(const Offset(0, -350));
+          await editor.commitPreview();
+          expect((await stored(table.id)).center, const Offset(200, 400));
+          expect(errors, [
+            FloorPlanEditorController.kNoRoomOutsideWallsMessage,
+          ]);
+        },
+      );
+
+      test('και η πόρτα μετρά ως τοίχος', () async {
+        final w = await wall();
+        await editor.addOpening(w.id, 150, 250);
+        final printer = (await editor.addObject(
+          printerKind,
+          const Offset(200, 100),
+        ))!;
+        editor.selectObject(printer.id);
+
+        editor.previewMove(const Offset(0, -90)); // κέντρο μέσα στην πόρτα
+        await editor.commitPreview();
+        // Μισό σύμβολο (30) και μισός τοίχος (7,5) από τη γραμμή του τοίχου.
+        expect((await stored(printer.id)).center, const Offset(200, 37.5));
+      });
+
+      test('η πρίζα μένει πάνω στον τοίχο', () async {
+        await objects.addKind(
+          name: 'Πρίζα',
+          symbol: FloorPlanSymbol.outlet,
+          hasPorts: false,
+        );
+        await editor.load();
+        final outletKind = editor.kinds.values
+            .firstWhere((k) => k.symbol == FloorPlanSymbol.outlet)
+            .id;
+        await wall();
+        final outlet = await editor.addObject(outletKind, const Offset(200, 5));
+        expect(outlet!.center.dy, closeTo(0, 8));
+        expect(errors, isEmpty);
+      });
+
+      test('νέος τοίχος πάνω σε γραφείο το σπρώχνει στην πλευρά του· μία '
+          'αναίρεση τα γυρίζει και τα δύο', () async {
+        final table = await desk(const Offset(200, 10)); // y από -20 ως 40
+        await wall();
+        expect((await stored(table.id)).center, const Offset(200, 37.5));
+
+        await editor.undo();
+        expect(await repo.listElements(1), isEmpty);
+        expect((await stored(table.id)).center, const Offset(200, 10));
+      });
+
+      test('έπιπλο που καθόταν ήδη σε τοίχο δεν αγγίζεται από άσχετη '
+          'αλλαγή', () async {
+        await wall();
+        // Παλιό έπιπλο, γραμμένο πριν από τον κανόνα, πάνω στον τοίχο.
+        final id = await objects.insertObject(
+          FloorPlanObject(
+            id: 0,
+            floorId: 1,
+            kindId: deskKind,
+            center: const Offset(200, 0),
+            size: const Size(100, 60),
+          ),
+        );
+        await editor.load();
+
+        await editor.addWall(const Offset(0, 300), const Offset(400, 300));
+        expect((await stored(id)).center, const Offset(200, 0));
+      });
+
+      test('η περιστροφή σταματά πριν το γραφείο μπει στον τοίχο', () async {
+        await wall();
+        final table = (await editor.addObject(
+          deskKind,
+          const Offset(200, 40),
+          size: const Size(200, 40),
+        ))!;
+        editor.selectObject(table.id);
+
+        editor.previewRotate(const Offset(200, 40), math.pi / 2);
+        await editor.commitPreview();
+        expect((await stored(table.id)).rotationDegrees, 0);
+      });
+    });
   });
 
   group('Θέσεις του Καταλόγου', () {
@@ -1703,6 +1872,71 @@ void main() {
       await editor.load();
       expect(editor.occupiedPortIds, contains(patch));
       expect(editor.portLinks.single.connection.text, 'αναλυτής');
+    });
+
+    test('καμπίνα με καμπίνα άλλου ορόφου: πιάνει την πίσω πλευρά των patch '
+        'panel, ξεκινά ως οπτική ίνα, και δεν μοιάζει με πρίζα', () async {
+      final panel = await panelF();
+      final outlet = await editor.addObject(outletKind, Offset.zero);
+      await editor.saveOutlet(outlet!.id, [
+        FloorPlanOutletPortDraft(number: 1, patchPortId: portOf(panel, 17)),
+      ]);
+      final here = portOf(panel, 1);
+
+      final upstairs = FloorPlanEditorController(
+        floorId: 2,
+        repository: repo,
+        objectsRepository: objects,
+        portsRepository: ports,
+        onError: errors.add,
+      );
+      addTearDown(upstairs.dispose);
+      await upstairs.load();
+      final cabinet = await upstairs.addObject(
+        cabinetKind,
+        const Offset(500, 500),
+        size: const Size(60, 60),
+      );
+      final g = await upstairs.addToCabinet(cabinet!.id, panelKind);
+      await upstairs.setPortCount(g!.id, 4);
+      final there = upstairs.portsOf(g.id).first;
+
+      final options = await upstairs.otherFloorPorts();
+      expect(options.every((o) => o.floorId == 1), isTrue);
+      final target = options.firstWhere((o) => o.port.id == here);
+      expect(target.free, isTrue);
+      expect(
+        options.firstWhere((o) => o.port.id == portOf(panel, 17)).free,
+        isFalse,
+      );
+
+      expect(await upstairs.addCableToOtherFloor(there.id, target), isTrue);
+
+      final ends = await db.query('building_map_cable_ends');
+      final trunk = ends.where(
+        (e) => e['port_id'] == here || e['port_id'] == there.id,
+      );
+      expect(trunk.map((e) => e['side']), everyElement(kFloorPlanCableBack));
+      expect(
+        upstairs.portCables.lineAt(there.id, kFloorPlanCableBack)?.type,
+        kFloorPlanFiberCableType,
+      );
+      expect(upstairs.portCables.fiber, contains(there.id));
+
+      // Η πρίζα του ισογείου μένει η μόνη σύνδεση πρίζας: η ίνα πίσω στο
+      // patch panel δεν διαβάζεται ως πρίζα.
+      await editor.load();
+      expect(floorPlanLinkName(editor.portLinks.single), 'RC6.F17');
+      expect(editor.portCables.back, contains(here));
+      expect(
+        (await upstairs.otherFloorPorts())
+            .firstWhere((o) => o.port.id == here)
+            .free,
+        isFalse,
+      );
+
+      await upstairs.undo();
+      expect(upstairs.portCables.lineAt(there.id, kFloorPlanCableBack), isNull);
     });
 
     test('η επικόλληση πρίζας δεν αντιγράφει τη σύνδεση', () async {

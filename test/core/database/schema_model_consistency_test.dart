@@ -23,6 +23,9 @@ const _schemaOnlyColumns = <String, Set<String>>{
   'departments': {'name_key'},
   // Ευρετήριο αναζήτησης εκκρεμοτήτων — rebuild από repository layer.
   'tasks': {'search_index'},
+  // Ο τύπος εξοπλισμού καταργήθηκε 19/11/2026· η στήλη φεύγει στον
+  // Μηδενισμό έκδοσης βάσης, ώστε να μη χρειαστεί ξεχωριστή αναβάθμιση.
+  'equipment': {'type'},
 };
 
 /// Στήλες που το model **διαβάζει αλλά ποτέ δεν γράφει**.
@@ -152,7 +155,6 @@ void main() {
         sampleToMap: () => EquipmentModel(
           id: 1,
           code: 'PC-1',
-          type: 'Desktop',
           notes: 'n',
           remoteParams: const {'1': 'host'},
           defaultRemoteTool: '2',

@@ -121,9 +121,12 @@ class FloorPlanToolRail extends StatelessWidget {
 
 /// Η γραμμή στο κάτω μέρος του καμβά: τι κάνει τώρα το εργαλείο.
 class FloorPlanStatusBar extends StatelessWidget {
-  const FloorPlanStatusBar({super.key, required this.text});
+  const FloorPlanStatusBar({super.key, required this.text, this.action});
 
   final String text;
+
+  /// Κουμπί στο δεξί άκρο της γραμμής, για ό,τι αφορά την τρέχουσα κίνηση.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +135,12 @@ class FloorPlanStatusBar extends StatelessWidget {
       width: double.infinity,
       color: theme.colorScheme.surfaceContainerHighest,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Text(text, style: theme.textTheme.bodySmall),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
+          ?action,
+        ],
+      ),
     );
   }
 }

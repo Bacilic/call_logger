@@ -152,7 +152,7 @@ void main() {
         ]),
         0,
       );
-      expect(employeesUndo.deletedUserIds, contains(userA));
+      expect(employeesUndo.employeesUndo.deletedUserIds, contains(userA));
 
       // ── Πλήρης αναίρεση ──
       final deptUndo = DepartmentDeletionUndoRecord(
@@ -167,7 +167,7 @@ void main() {
         softDeletedPhones: const [],
         equipmentTransfers: const [],
         softDeletedEquipment: const [],
-        deletedEmployeesUndo: employeesUndo,
+        deletedEmployeesUndo: employeesUndo.employeesUndo,
       );
       await applyDepartmentDeletionUndo(db, deptUndo);
 
@@ -304,7 +304,7 @@ void main() {
         softDeletedPhones: const [],
         equipmentTransfers: const [],
         softDeletedEquipment: const [],
-        deletedEmployeesUndo: employeesUndo,
+        deletedEmployeesUndo: employeesUndo.employeesUndo,
         createdDepartmentIds: [createdDeptId],
       );
       await applyDepartmentDeletionUndo(db, deptUndo);
@@ -337,4 +337,114 @@ void main() {
       );
     },
   );
+
+  // Η αναίρεση οφείλει να φέρει τη βάση ΑΚΡΙΒΩΣ όπως ήταν (κανόνας Διευθυντή
+  // 30/10/2026). Σύγκριση ολόκληρης της βάσης — εκτός από το Ιστορικό, που
+  // κρατά ίχνος και της διαγραφής και της αναίρεσης — και με το σημείωμα
+  // αναίρεσης φτιαγμένο από τον ίδιο κώδικα με την οθόνη.
+  test('διαγραφή τμήματος με διαγραφή υπαλλήλου: η αναίρεση φέρνει ολόκληρη τη βάση όπως ήταν', () async {
+    final deptDel = await insertDept('Χειρουργείο');
+    final dept2 = await insertDept('Παθολογική');
+    final userA = await db.insert('users', {
+      'first_name': 'Άννα',
+      'last_name': 'Διαγράφεται',
+      'department_id': deptDel,
+      'location': 'Γραφείο 2',
+      'is_deleted': 0,
+    });
+    final userB = await db.insert('users', {
+      'first_name': 'Βασίλης',
+      'last_name': 'Μεταφέρεται',
+      'department_id': deptDel,
+      'is_deleted': 0,
+    });
+    final phoneA = await db.insert('phones', {
+      'number': '2222',
+      'is_deleted': 0,
+    });
+    await db.insert('user_phones', {'user_id': userA, 'phone_id': phoneA});
+    final phoneB = await db.insert('phones', {
+      'number': '2223',
+      'is_deleted': 0,
+    });
+    await db.insert('user_phones', {'user_id': userB, 'phone_id': phoneB});
+    final equipA = await db.insert('equipment', {
+      'code_equipment': 'E222',
+      'department_id': deptDel,
+      'is_deleted': 0,
+    });
+    await db.insert('user_equipment', {
+      'user_id': userA,
+      'equipment_id': equipA,
+    });
+    await db.insert('equipment', {
+      'code_equipment': 'E333',
+      'department_id': deptDel,
+      'is_deleted': 0,
+    });
+
+    Future<Map<String, List<Map<String, Object?>>>> snapshot() async {
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND name NOT LIKE 'sqlite_%' AND name != 'audit_log' "
+        'ORDER BY name',
+      );
+      return {
+        for (final t in tables)
+          t['name'] as String: await db.rawQuery(
+            'SELECT * FROM "${t['name']}" ORDER BY rowid',
+          ),
+      };
+    }
+
+    final before = await snapshot();
+
+    final plans = [
+      DepartmentDeletionPlan(
+        departmentId: deptDel,
+        employeeBatch: DepartmentEmployeeReassignBatch(
+          transfers: {userB: SharedAssetTransferTarget.existing(dept2)},
+        ),
+        sharedBatch: const SharedAssetDisconnectBatchResult(
+          equipmentToDelete: ['E333'],
+        ),
+        deletedEmployees: [
+          DepartmentEmployeeDeletion(
+            userId: userA,
+            phoneBatch: const SharedAssetDisconnectBatchResult(
+              phonesToDelete: ['2222'],
+            ),
+            equipmentBatch: const SharedAssetDisconnectBatchResult(
+              equipmentToDelete: ['E222'],
+            ),
+          ),
+        ],
+      ),
+    ];
+    final employeesUndo = await applyDepartmentDeletionPlansAtomic(db, plans);
+    expect(
+      await snapshot(),
+      isNot(equals(before)),
+      reason: 'η διαγραφή άλλαξε τη βάση',
+    );
+
+    final undo = await buildDepartmentDeletionUndoRecord(
+      db,
+      plans: plans,
+      outcome: employeesUndo,
+      createdDepartmentIds: const [],
+    );
+    await applyDepartmentDeletionUndo(db, undo);
+
+    final after = await snapshot();
+    for (final table in before.keys) {
+      expect(
+        after[table],
+        // Η σειρά των γραμμών δεν σημαίνει τίποτα: οι σύνδεσμοι που
+        // σβήστηκαν ξαναγράφονται, άρα παίρνουν άλλη θέση στον πίνακα.
+        unorderedEquals(before[table]!),
+        reason: 'ο πίνακας «$table» δεν επανήλθε όπως ήταν',
+      );
+    }
+  });
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/database/floor_plan_objects_repository.dart';
 import '../../../../../core/models/floor_plan_object_kind.dart';
+import '../../../../../core/widgets/lexicon_spell_text_form_field.dart';
+import '../../../../../core/widgets/spell_check_controller.dart';
 import 'floor_plan_symbol_painter.dart';
 
 /// Το παράθυρο «Είδη αντικειμένων»: τα είδη που ορίζει όποιος σχεδιάζει, με
@@ -263,7 +265,8 @@ class _KindForm extends StatefulWidget {
 }
 
 class _KindFormState extends State<_KindForm> {
-  late final _name = TextEditingController(text: widget.initial?.name ?? '');
+  // Το όνομα είδους είναι συχνά ελληνική λέξη («Διακλαδωτής»): ορθογράφος.
+  late final _name = SpellCheckController()..text = widget.initial?.name ?? '';
   late FloorPlanSymbol? _symbol = widget.initial?.symbol;
   late bool _hasPorts =
       widget.initial?.hasPorts ?? (_symbol?.defaultHasPorts ?? false);
@@ -384,7 +387,7 @@ class _KindFormState extends State<_KindForm> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
+            LexiconSpellTextFormField(
               controller: _name,
               autofocus: true,
               decoration: InputDecoration(
@@ -394,7 +397,7 @@ class _KindFormState extends State<_KindForm> {
               onChanged: (_) {
                 if (_nameError != null) setState(() => _nameError = null);
               },
-              onSubmitted: (_) => _submit(),
+              onFieldSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 16),
             Text('Σύμβολο', style: theme.textTheme.labelLarge),

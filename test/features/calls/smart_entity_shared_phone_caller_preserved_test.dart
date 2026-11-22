@@ -117,7 +117,7 @@ void main() {
     test(
       'β) τμήμα → εξοπλισμός (δεσμός καλούντα) → lookup τηλεφώνου → καμία προειδοποίηση',
       () async {
-        final eq = EquipmentModel(id: 100, code: _kEqCode, type: 'PC');
+        final eq = EquipmentModel(id: 100, code: _kEqCode);
         final container = await _containerWithSharedPhoneOwners(
           equipment: [eq],
           userToEquipmentIds: {

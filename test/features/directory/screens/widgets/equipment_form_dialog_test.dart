@@ -116,7 +116,7 @@ Finder _fieldByLabel(String label) {
   );
 }
 
-Finder _codeField() => _fieldByLabel('Κωδικός');
+Finder _codeField() => _fieldByLabel('Κωδικός *');
 
 Finder _notesField() => _fieldByLabel('Σημειώσεις');
 
@@ -173,7 +173,6 @@ Future<void> _seedEquipmentWithRemoteParams({
   final db = await DatabaseHelper.instance.database;
   await db.insert('equipment', {
     'code_equipment': code,
-    'type': 'Desktop',
     'remote_params': jsonEncode(remoteParams),
     'default_remote_tool': defaultRemoteTool,
     'is_deleted': 0,
@@ -189,7 +188,6 @@ Future<void> _seedPlainEquipment(String code) async {
   final db = await DatabaseHelper.instance.database;
   await db.insert('equipment', {
     'code_equipment': code,
-    'type': 'Desktop',
     'is_deleted': 0,
   });
   LookupService.instance.resetForReload();
@@ -353,7 +351,7 @@ void main() {
         tester,
         container,
         focusedField: 'code',
-        expectedLabel: 'Κωδικός',
+        expectedLabel: 'Κωδικός *',
       );
     });
 
@@ -457,7 +455,7 @@ void main() {
           reason: greekExpectMsg('Το σενάριο χρειάζεται υπαρκτό κωδικό'),
         );
 
-        await tester.enterText(_fieldByLabel('Κωδικός'), existingCode);
+        await tester.enterText(_fieldByLabel('Κωδικός *'), existingCode);
         await pumpUntilSettled(tester);
 
         final addButton = find.widgetWithText(FilledButton, 'Προσθήκη');
@@ -1260,7 +1258,7 @@ void main() {
     );
 
     testWidgets(
-      'επεξεργασία: το άδειασμα Σημειώσεων και Τύπου γράφεται στη βάση',
+      'επεξεργασία: το άδειασμα Σημειώσεων γράφεται στη βάση',
       (tester) async {
         tester.view.physicalSize = const Size(1600, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -1280,13 +1278,13 @@ void main() {
           await container.read(lookupServiceProvider.future);
           notifier = container.read(equipmentDirectoryProvider.notifier);
           await notifier.load();
-          // Ο εξοπλισμός αποκτά σημειώσεις και τύπο, ώστε το άδειασμα να
-          // έχει κάτι να καθαρίσει.
+          // Ο εξοπλισμός αποκτά σημειώσεις, ώστε το άδειασμα να έχει κάτι να
+          // καθαρίσει.
           final seeded = await _loadEquipmentByCode(kTestEquipmentCode);
           final db = await DatabaseHelper.instance.database;
           await db.update(
             'equipment',
-            {'notes': 'Θέλει τόνερ', 'type': 'Εκτυπωτής'},
+            {'notes': 'Θέλει τόνερ'},
             where: 'id = ?',
             whereArgs: [seeded.id],
           );
@@ -1304,10 +1302,7 @@ void main() {
         expect(find.text(_kEditEquipmentTitle), findsOneWidget);
 
         await tester.enterText(_notesField(), '');
-        await tester.tap(find.text('Εκτυπωτής'));
-        await pumpUntilSettled(tester);
-        await tester.tap(find.text('Κανένας').last);
-        await pumpUntilSettled(tester);
+        await tester.pump();
 
         await tester.tap(find.widgetWithText(FilledButton, 'Αποθήκευση'));
         await pumpUntilSettled(tester);
@@ -1317,7 +1312,7 @@ void main() {
           final db = await DatabaseHelper.instance.database;
           final rows = await db.query(
             'equipment',
-            columns: ['notes', 'type'],
+            columns: ['notes'],
             where: 'id = ?',
             whereArgs: [initial.id],
             limit: 1,
@@ -1330,11 +1325,6 @@ void main() {
           reason: greekExpectMsg(
             'Το άδειασμα των Σημειώσεων γράφεται στη βάση',
           ),
-        );
-        expect(
-          (row['type'] as String?) ?? '',
-          isEmpty,
-          reason: greekExpectMsg('Ο Τύπος «Κανένας» γράφεται στη βάση'),
         );
       },
     );
@@ -1371,7 +1361,7 @@ void main() {
 
         expect(find.text(_kEditEquipmentTitle), findsOneWidget);
 
-        await tester.tap(find.widgetWithText(TextButton, 'Ακύρωση'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Ακύρωση'));
         await pumpUntilSettled(tester);
         expect(find.textContaining(_kUnsavedChangesPrompt), findsNothing);
         expect(find.text(_kEditEquipmentTitle), findsNothing);

@@ -167,17 +167,5 @@ void main() {
       final settings = SettingsService();
       expect(await settings.remoteLansweeper.getLansweeperApiUrl(), isNull);
     });
-
-    test('getEquipmentTypesList: CSV με κενά και άδειες τιμές', () async {
-      final store = <String, String>{'equipment_types': '  PC , , Laptop ,  '};
-      SettingsService.registerAppSettingsProvider((key) async => store[key], (
-        key,
-        value,
-      ) async {
-        store[key] = value;
-      }, (key, change) async => store[key] = change(store[key]));
-      final settings = SettingsService();
-      expect(await settings.catalogs.getEquipmentTypesList(), ['PC', 'Laptop']);
-    });
   });
 }

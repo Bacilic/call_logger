@@ -215,7 +215,6 @@ void main() {
       final deptId = await insertDepartment(name: 'Τμήμα Εξοπλισμού');
       final eqId = await db.insert('equipment', {
         'code_equipment': 'PC-OMNI-01',
-        'type': 'Desktop',
         'notes': 'γραφείο 3',
         'department_id': deptId,
         'is_deleted': 0,
@@ -228,7 +227,6 @@ void main() {
       expect(hit.entityId, eqId);
       expect(hit.title, 'PC-OMNI-01');
       expect(hit.departmentIds, [deptId]);
-      expect(hit.subtitle, contains('Desktop'));
       expect(hit.subtitle, contains('Τμήμα Εξοπλισμού'));
     });
 

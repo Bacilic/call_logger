@@ -171,7 +171,7 @@ void main() {
         () => repo.closeTask(
           scenario.id,
           'Άν την έχει ολοκληρώσει ο Βλάσης;;',
-          expectedUpdatedAt: scenario.stale.updatedAt,
+          expected: scenario.stale,
         ),
         throwsA(isA<TaskStaleException>()),
       );
@@ -188,7 +188,7 @@ void main() {
       await repo.closeTask(
         scenario.id,
         'Άν την έχει ολοκληρώσει ο Βλάσης;;',
-        expectedUpdatedAt: scenario.stale.updatedAt,
+        expected: scenario.stale,
         force: true,
       );
 
@@ -197,6 +197,38 @@ void main() {
         'Άν την έχει ολοκληρώσει ο Βλάσης;;',
       );
     });
+
+    // Το κλείσιμο γράφει μόνο κατάσταση και λύση: μια άσχετη ξένη αλλαγή στο
+    // μεταξύ δεν χάνεται, άρα δεν είναι διένεξη.
+    test(
+      'closeTask: άσχετη ξένη αλλαγή στο μεταξύ δεν είναι διένεξη',
+      () async {
+        final id = await repo.createTask(
+          Task(
+            title: 'Εκτυπωτής Λογιστηρίου',
+            dueDate: DateTime(2026, 11, 4, 9).toIso8601String(),
+            status: 'open',
+          ),
+        );
+        final mine = await readTask(id);
+        await db.update(
+          'tasks',
+          {
+            'title': 'Εκτυπωτής Λογιστηρίου (2ος όροφος)',
+            'updated_at': DateTime(2026, 11, 4, 10).toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+
+        await repo.closeTask(id, 'Άλλαξε το τύμπανο.', expected: mine);
+
+        final row = await readTask(id);
+        expect(row.status, TaskStatus.closed.toDbValue);
+        expect(row.solutionNotes, 'Άλλαξε το τύμπανο.');
+        expect(row.title, 'Εκτυπωτής Λογιστηρίου (2ος όροφος)');
+      },
+    );
 
     test('closeTask: χωρίς αναμενόμενη σφραγίδα δεν μπλοκάρει', () async {
       // Fail-open: ροή ή εγγραφή που δεν κουβαλά αφετηρία δεν γίνεται άσωστη.
@@ -212,39 +244,36 @@ void main() {
     // δεν άλλαξε τίποτα ουσιαστικό — ή που την έκανε ο ίδιος ο χρήστης από
     // άλλη ροή — εμφανιζόταν ως ξένη διένεξη, με τον διάλογο να ομολογεί ότι
     // δεν έχει τι να αναφέρει ως χαμένο.
-    test(
-      'updateTask: σφραγίδα αλλαγμένη χωρίς διαφορά περιεχομένου δεν είναι διένεξη',
-      () async {
-        final id = await repo.createTask(
-          Task(
-            title: 'Ήσυχη εκκρεμότητα',
-            dueDate: DateTime(2026, 8, 22, 16, 31).toIso8601String(),
-            status: 'open',
-          ),
-        );
-        final mine = await readTask(id);
+    test('updateTask: σφραγίδα αλλαγμένη χωρίς διαφορά περιεχομένου δεν είναι διένεξη', () async {
+      final id = await repo.createTask(
+        Task(
+          title: 'Ήσυχη εκκρεμότητα',
+          dueDate: DateTime(2026, 8, 22, 16, 31).toIso8601String(),
+          status: 'open',
+        ),
+      );
+      final mine = await readTask(id);
 
-        // Κάτι άγγιξε τη γραμμή χωρίς να αλλάξει καμία τιμή της.
-        await db.update(
-          'tasks',
-          {'updated_at': DateTime(2026, 8, 26, 9, 15).toIso8601String()},
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-        expect(
-          (await readTask(id)).updatedAt,
-          isNot(mine.updatedAt),
-          reason: 'Χωρίς αλλαγή σφραγίδας το σενάριο δεν στήθηκε',
-        );
+      // Κάτι άγγιξε τη γραμμή χωρίς να αλλάξει καμία τιμή της.
+      await db.update(
+        'tasks',
+        {'updated_at': DateTime(2026, 8, 26, 9, 15).toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      expect(
+        (await readTask(id)).updatedAt,
+        isNot(mine.updatedAt),
+        reason: 'Χωρίς αλλαγή σφραγίδας το σενάριο δεν στήθηκε',
+      );
 
-        await repo.updateTask(
-          mine.copyWith(title: 'Δικός μου νέος τίτλος'),
-          expected: mine,
-        );
+      await repo.updateTask(
+        mine.copyWith(title: 'Δικός μου νέος τίτλος'),
+        expected: mine,
+      );
 
-        expect((await readTask(id)).title, 'Δικός μου νέος τίτλος');
-      },
-    );
+      expect((await readTask(id)).title, 'Δικός μου νέος τίτλος');
+    });
 
     test(
       'updateTask: με αφετηρία, η ξένη αλλαγή εξακολουθεί να μπλοκάρει',
@@ -266,5 +295,69 @@ void main() {
         );
       },
     );
+
+    // Δύο σταθμοί: ο Α διαγράφει, ο Β κλείνει με την παλιά εικόνα. Το
+    // κλείσιμο δεν περνά σιωπηλά πάνω σε διαγραμμένη εκκρεμότητα.
+    test(
+      'closeTask: διαγραμμένη από άλλον σταθμό δεν κλείνει σιωπηλά',
+      () async {
+        final id = await repo.createTask(
+          Task(
+            title: 'Οθόνη Ακτινολογικού',
+            dueDate: DateTime(2026, 11, 4, 9).toIso8601String(),
+            status: 'open',
+          ),
+        );
+        final stale = await readTask(id);
+        await repo.deleteTask(id);
+
+        await expectLater(
+          () => repo.closeTask(id, 'Αλλάχτηκε η οθόνη.', expected: stale),
+          throwsA(isA<TaskDeletedElsewhereException>()),
+        );
+
+        final row = await readTask(id);
+        expect(row.status, TaskStatus.open.toDbValue);
+        expect(row.isDeleted, isTrue);
+      },
+    );
+
+    // Αντίστροφα: ο Α κλείνει, ο Β διαγράφει με την παλιά εικόνα. Ο Β
+    // ενημερώνεται ότι τον πρόλαβαν και αποφασίζει.
+    test(
+      'deleteTask: ξένο κλείσιμο στο μεταξύ → διένεξη, όχι σιωπηλή διαγραφή',
+      () async {
+        final scenario = await staleAfterOtherClosed();
+
+        await expectLater(
+          () => repo.deleteTask(scenario.id, expected: scenario.stale),
+          throwsA(isA<TaskStaleException>()),
+        );
+        expect((await readTask(scenario.id)).isDeleted, isFalse);
+
+        // «Διαγραφή ούτως ή άλλως»: εν γνώσει του.
+        await repo.deleteTask(
+          scenario.id,
+          expected: scenario.stale,
+          force: true,
+        );
+        expect((await readTask(scenario.id)).isDeleted, isTrue);
+      },
+    );
+
+    test('deleteTask: χωρίς διένεξη διαγράφει κανονικά', () async {
+      final id = await repo.createTask(
+        Task(
+          title: 'Ήσυχη διαγραφή',
+          dueDate: DateTime(2026, 11, 4, 9).toIso8601String(),
+          status: 'open',
+        ),
+      );
+      final fresh = await readTask(id);
+
+      await repo.deleteTask(id, expected: fresh);
+
+      expect((await readTask(id)).isDeleted, isTrue);
+    });
   });
 }

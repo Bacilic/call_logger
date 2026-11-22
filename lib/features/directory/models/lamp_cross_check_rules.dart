@@ -29,7 +29,6 @@ class LampCrossCheckRules {
     this.departmentPhoneOnlyInCatalogEnabled = false,
     this.equipmentMissingInLampEnabled = true,
     this.equipmentRetiredInLampEnabled = true,
-    this.equipmentTypeEnabled = true,
     this.equipmentOwnerEnabled = false,
     this.equipmentDepartmentEnabled = false,
   });
@@ -73,10 +72,6 @@ class LampCrossCheckRules {
   /// δείχνει ζωντανό.
   final bool equipmentRetiredInLampEnabled;
 
-  /// Το είδος του Καταλόγου διαφέρει από την κατηγορία της Λάμπας. Πιάνει
-  /// τον κωδικό που ταυτίστηκε τυχαία με άλλο μηχάνημα.
-  final bool equipmentTypeEnabled;
-
   /// Το μηχάνημα είναι χρεωμένο σε άλλον άνθρωπο στις δύο βάσεις.
   final bool equipmentOwnerEnabled;
 
@@ -98,7 +93,6 @@ class LampCrossCheckRules {
       !departmentPhoneOnlyInCatalogEnabled &&
       !equipmentMissingInLampEnabled &&
       !equipmentRetiredInLampEnabled &&
-      !equipmentTypeEnabled &&
       !equipmentOwnerEnabled &&
       !equipmentDepartmentEnabled;
 
@@ -115,7 +109,6 @@ class LampCrossCheckRules {
     bool? departmentPhoneOnlyInCatalogEnabled,
     bool? equipmentMissingInLampEnabled,
     bool? equipmentRetiredInLampEnabled,
-    bool? equipmentTypeEnabled,
     bool? equipmentOwnerEnabled,
     bool? equipmentDepartmentEnabled,
   }) {
@@ -146,7 +139,6 @@ class LampCrossCheckRules {
           equipmentMissingInLampEnabled ?? this.equipmentMissingInLampEnabled,
       equipmentRetiredInLampEnabled:
           equipmentRetiredInLampEnabled ?? this.equipmentRetiredInLampEnabled,
-      equipmentTypeEnabled: equipmentTypeEnabled ?? this.equipmentTypeEnabled,
       equipmentOwnerEnabled:
           equipmentOwnerEnabled ?? this.equipmentOwnerEnabled,
       equipmentDepartmentEnabled:
@@ -168,7 +160,6 @@ class LampCrossCheckRules {
         departmentPhoneOnlyInCatalogEnabled,
     'equipment_missing_in_lamp_enabled': equipmentMissingInLampEnabled,
     'equipment_retired_in_lamp_enabled': equipmentRetiredInLampEnabled,
-    'equipment_type_enabled': equipmentTypeEnabled,
     'equipment_owner_enabled': equipmentOwnerEnabled,
     'equipment_department_enabled': equipmentDepartmentEnabled,
   };
@@ -242,11 +233,6 @@ class LampCrossCheckRules {
         map,
         'equipment_retired_in_lamp_enabled',
         d.equipmentRetiredInLampEnabled,
-      ),
-      equipmentTypeEnabled: _boolOf(
-        map,
-        'equipment_type_enabled',
-        d.equipmentTypeEnabled,
       ),
       equipmentOwnerEnabled: _boolOf(
         map,

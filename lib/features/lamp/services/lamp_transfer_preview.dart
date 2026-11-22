@@ -118,7 +118,6 @@ extension OwnerTransferFieldDisplay on OwnerTransferField {
 extension EquipmentTransferFieldDisplay on EquipmentTransferField {
   String get displayLabel => switch (this) {
     EquipmentTransferField.codeEquipment => 'Κωδικός',
-    EquipmentTransferField.type => 'Τύπος/Περιγραφή',
     EquipmentTransferField.departmentName => 'Τμήμα',
     EquipmentTransferField.ownerName => 'Κάτοχος',
     EquipmentTransferField.location => 'Τοποθεσία',
@@ -209,7 +208,6 @@ List<LampTransferFormFieldSpec> lampTransferFormFieldSpecs(
         label: 'Κωδικός',
         required: true,
       ),
-      LampTransferFormFieldSpec(formKey: 'type', label: 'Τύπος/Περιγραφή'),
       LampTransferFormFieldSpec(formKey: 'department_name', label: 'Τμήμα'),
       LampTransferFormFieldSpec(formKey: 'owner_name', label: 'Κάτοχος'),
       LampTransferFormFieldSpec(formKey: 'location', label: 'Τοποθεσία'),

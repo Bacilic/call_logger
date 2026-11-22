@@ -242,12 +242,7 @@ class SmartEntitySelectorState {
     if (PhoneListParser.containsPhone(callerPhone, selPhone)) return true;
     final departmentId = selectedCaller?.departmentId;
     if (lookup == null || departmentId == null) return false;
-    return PhoneListParser.containsPhone(
-      PhoneListParser.joinPhones(
-        lookup.getDirectPhonesByDepartment(departmentId),
-      ),
-      selPhone,
-    );
+    return lookup.isDepartmentSharedPhone(departmentId, selPhone);
   }
 
   /// [lookup]: για έλεγχο M2M (`user_equipment`) όταν υπάρχει επιλεγμένος εξοπλισμός με id.
@@ -264,9 +259,10 @@ class SmartEntitySelectorState {
     // ήδη μέσω του τμήματος, δεν προτείνεται να δεθεί σε πρόσωπο.
     final departmentId = selectedCaller!.departmentId;
     if (lookup != null && departmentId != null) {
-      final shared = lookup.getSharedEquipmentCodesByDepartment(departmentId);
-      final code = selectedEquipment?.code?.trim();
-      if (shared.contains(text) || (code != null && shared.contains(code))) {
+      final code = selectedEquipment?.code;
+      if (lookup.isDepartmentSharedEquipment(departmentId, text) ||
+          (code != null &&
+              lookup.isDepartmentSharedEquipment(departmentId, code))) {
         return true;
       }
     }

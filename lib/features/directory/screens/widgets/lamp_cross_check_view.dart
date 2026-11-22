@@ -249,14 +249,6 @@ class _LampCrossCheckViewState extends ConsumerState<LampCrossCheckView> {
                     ),
                   ),
                   _CheckRow(
-                    label: 'Διαφορετικό είδος',
-                    example: 'Ο Κατάλογος λέει «Εκτυπωτής» και η Λάμπα '
-                        '«Υπολογιστής» — ο κωδικός δείχνει αλλού.',
-                    enabled: rules.equipmentTypeEnabled,
-                    onToggle: (v) =>
-                        _apply((c) => c.copyWith(equipmentTypeEnabled: v)),
-                  ),
-                  _CheckRow(
                     label: 'Άλλος κάτοχος',
                     example: 'Χρεωμένο σε διαφορετικό άνθρωπο στις δύο '
                         'βάσεις.',
@@ -654,7 +646,6 @@ class _FindingCard extends StatelessWidget {
       LampCrossCheckKind.departmentPhoneOnlyInLamp ||
       LampCrossCheckKind.departmentPhoneOnlyInCatalog => Icons.phone_outlined,
       LampCrossCheckKind.equipmentRetired => Icons.delete_outline,
-      LampCrossCheckKind.equipmentType => Icons.category_outlined,
       LampCrossCheckKind.equipmentOwner => Icons.person_outline,
     };
   }

@@ -8,6 +8,7 @@ import '../database/phone_repository.dart';
 import '../database/user_repository.dart';
 import '../utils/department_display_utils.dart';
 import '../utils/display_text_sort.dart';
+import '../utils/phone_list_parser.dart';
 import '../utils/search_text_normalizer.dart';
 import '../../features/calls/models/equipment_model.dart';
 import '../../features/calls/models/user_model.dart';
@@ -652,6 +653,23 @@ class LookupService {
           ..sort(compareDisplayText);
     return list;
   }
+
+  /// Είναι το [phone] κοινό τηλέφωνο του τμήματος [departmentId];
+  ///
+  /// Η **μία** απάντηση στο «ανήκει ήδη στον καλούντα μέσω του τμήματός
+  /// του;» — για τον υπάρχοντα καλούντα της φόρμας κλήσης και για τον νέο
+  /// που φτιάχνει το «+». Το κοινό του τμήματος δεν γίνεται προσωπικό από τη
+  /// φόρμα κλήσης· αυτό γίνεται μόνο από τον Κατάλογο (απόφαση 30/09/2026).
+  bool isDepartmentSharedPhone(int departmentId, String phone) =>
+      PhoneListParser.containsPhone(
+        PhoneListParser.joinPhones(getDirectPhonesByDepartment(departmentId)),
+        phone.trim(),
+      );
+
+  /// Είναι ο [code] κοινόχρηστος εξοπλισμός του τμήματος [departmentId];
+  /// Ίδιος κανόνας με το [isDepartmentSharedPhone].
+  bool isDepartmentSharedEquipment(int departmentId, String code) =>
+      getSharedEquipmentCodesByDepartment(departmentId).contains(code.trim());
 
   /// Κοινόχρηστος εξοπλισμός (equipment.department_id) του τμήματος.
   List<String> getSharedEquipmentCodesByDepartment(int departmentId) {

@@ -64,7 +64,6 @@ class LampEquipmentRecord {
     required this.ownerId,
     required this.officeId,
     required this.stateName,
-    required this.categoryName,
   });
 
   final int code;
@@ -73,9 +72,6 @@ class LampEquipmentRecord {
 
   /// Κατάσταση («Σε λειτουργία», «Καταστράφηκε»), κενή όταν δεν δηλώθηκε.
   final String stateName;
-
-  /// Κατηγορία του μοντέλου («Υπολογιστής», «Εκτυπωτής»).
-  final String categoryName;
 
   /// Καταστάσεις που σημαίνουν «δεν υπάρχει πια ως μηχάνημα σε χρήση».
   ///
@@ -186,10 +182,8 @@ Future<LampCrossCheckSnapshot> readLampCrossCheckSnapshot(
       SELECT e.code AS code,
              e.owner AS owner,
              e.office AS office,
-             e.state_name AS state_name,
-             m.category_name AS category_name
+             e.state_name AS state_name
       FROM equipment e
-      LEFT JOIN model m ON m.model = e.model
     ''')) {
       final code = row['code'];
       if (code is! int) continue;
@@ -199,7 +193,6 @@ Future<LampCrossCheckSnapshot> readLampCrossCheckSnapshot(
         ownerId: row['owner'] is int ? row['owner'] as int : null,
         officeId: row['office'] is int ? row['office'] as int : null,
         stateName: _text(row['state_name']),
-        categoryName: _text(row['category_name']),
       );
     }
 

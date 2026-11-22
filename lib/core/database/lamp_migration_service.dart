@@ -397,6 +397,10 @@ class LampMigrationService {
     }
 
     if (equipmentCodes.isNotEmpty) {
+      // Ο κωδικός κρίνεται με τον ΙΔΙΟ κανόνα με τη σύνδεση
+      // ([_sameEquipmentCode]): «pc1» της Λάμπας = «PC1» του Καταλόγου. Με
+      // ακριβή σύγκριση εδώ, η σύνδεση έβρισκε το μηχάνημα ενώ ο έλεγχος όχι,
+      // και ο κάτοχός του έμενε σιωπηλά δεύτερος.
       final rows = await db.rawQuery(
         '''
         SELECT
@@ -407,17 +411,17 @@ class LampMigrationService {
         FROM equipment e
         JOIN user_equipment ue ON ue.equipment_id = e.id
         JOIN users u ON u.id = ue.user_id
-        WHERE e.code_equipment IN (${List.filled(equipmentCodes.length, '?').join(',')})
-          AND COALESCE(e.is_deleted, 0) = 0
+        WHERE COALESCE(e.is_deleted, 0) = 0
           AND COALESCE(u.is_deleted, 0) = 0
           AND (${selectedCandidateId == null ? '1 = 1' : 'u.id != ?'})
         ORDER BY e.code_equipment COLLATE NOCASE ASC, u.last_name COLLATE NOCASE ASC, u.first_name COLLATE NOCASE ASC
         ''',
-        <Object?>[...equipmentCodes, ?selectedCandidateId],
+        <Object?>[?selectedCandidateId],
       );
       final ownersByCode = <String, Set<String>>{};
       for (final row in rows) {
         final code = row['code_equipment']?.toString().trim() ?? '';
+        if (!equipmentCodes.any((c) => _sameEquipmentCode(c, code))) continue;
         final owner = _fullName(
           _text(row['first_name']),
           _text(row['last_name']),
@@ -903,7 +907,6 @@ class LampMigrationService {
           : linkedOwners.join(', ');
       candidateFormValues[id] = <String, String>{
         'code_equipment': _text(row['code_equipment']),
-        'type': _text(row['type']),
         'department_name': departmentName,
         'owner_name': ownerName,
         'location': _text(row['location']),
@@ -912,7 +915,6 @@ class LampMigrationService {
     }
     final newRecordFormValues = <String, String>{
       'code_equipment': oldCode,
-      'type': oldDescription,
       'department_name': oldDepartment,
       'owner_name': oldOwnerName,
       'location': '',
@@ -926,7 +928,6 @@ class LampMigrationService {
             listKeys: const <String>{},
             singleValueKeys: const <String>{
               'department_name',
-              'type',
               'location',
               'notes',
             },
@@ -1284,6 +1285,7 @@ class LampMigrationService {
           );
           await _syncOwnerEquipmentLinks(
             userId: savedUserId,
+            departmentId: departmentId,
             equipmentCodes: resolvedEquipmentCodes,
             confirmEntityCreations: confirmEntityCreations,
             executor: txn,
@@ -1350,8 +1352,12 @@ class LampMigrationService {
     }
   }
 
+  /// Συνδέει τον υπάλληλο με τα μηχανήματά του. Ό,τι δεν υπάρχει στον
+  /// Κατάλογο δημιουργείται με το [departmentId] του υπαλλήλου: ο εξοπλισμός
+  /// έχει πάντα τμήμα, και το σωστό είναι γνωστό ακριβώς εδώ.
   Future<List<TransferOperationResult>> _syncOwnerEquipmentLinks({
     required int userId,
+    required int? departmentId,
     required List<String> equipmentCodes,
     required bool confirmEntityCreations,
     DatabaseExecutor? executor,
@@ -1374,7 +1380,7 @@ class LampMigrationService {
       final matched = allEquipment.firstWhere(
         (row) =>
             (row['is_deleted'] as int?) != 1 &&
-            _norm(_text(row['code_equipment'])) == _norm(code),
+            _sameEquipmentCode(_text(row['code_equipment']), code),
         orElse: () => const <String, Object?>{},
       );
       final matchedId = matched['id'] as int?;
@@ -1387,7 +1393,11 @@ class LampMigrationService {
         throw StateError(_kPendingEntityCreationError);
       }
       final createdId = await equipment.insertEquipmentFromMap(
-        <String, dynamic>{'code_equipment': trimmedCode, 'is_deleted': 0},
+        <String, dynamic>{
+          'code_equipment': trimmedCode,
+          'department_id': departmentId,
+          'is_deleted': 0,
+        },
         executor: executor,
       );
       desiredEquipmentIds.add(createdId);
@@ -1519,7 +1529,6 @@ class LampMigrationService {
       final ownerUserIds = ownerId == null ? const <int>[] : <int>[ownerId];
       final values = <String, dynamic>{
         'code_equipment': code,
-        'type': _nullable(formValues['type']),
         'notes': _nullable(formValues['notes']),
         'department_id': departmentId,
         'location': _nullable(formValues['location']),
@@ -1701,6 +1710,11 @@ class LampMigrationService {
   }
 
   String _norm(String value) => SearchTextNormalizer.normalizeForSearch(value);
+
+  /// Ο ΕΝΑΣ κανόνας ταύτισης κωδικού εξοπλισμού της μεταφοράς: χωρίς
+  /// κεφαλαία/πεζά και τόνους. Τον μοιράζονται ο έλεγχος διένεξης και η
+  /// σύνδεση, ώστε να μη διαφωνούν ποτέ για το ποιο μηχάνημα εννοείται.
+  bool _sameEquipmentCode(String a, String b) => _norm(a) == _norm(b);
 
   Future<void> _requireSoftDeletedDecisionBeforeInsert({
     required LampTransferTarget target,

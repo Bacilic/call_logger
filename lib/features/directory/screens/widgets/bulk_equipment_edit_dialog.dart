@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/remote_tool.dart';
 import '../../../../core/services/lookup_service.dart';
-import '../../../../core/services/settings_service.dart';
 import '../../../../core/widgets/draggable_dialog_shell.dart';
 import '../../../calls/models/user_model.dart';
 import '../../../calls/provider/lookup_provider.dart';
@@ -199,49 +198,6 @@ class _BulkEquipmentEditDialogState
       column: 'location',
       value: text,
       message: 'Ενημερώθηκε η τοποθεσία ${_rows.length} εξοπλισμών.',
-    );
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  // ─────────────────────────── Αλλαγή τύπου ───────────────────────────
-
-  Future<void> _runTypeFlow() async {
-    final types = await SettingsService().catalogs.getEquipmentTypesList();
-    if (!mounted) return;
-    final options = types.where((t) => t.trim().isNotEmpty).toList();
-    if (options.isEmpty) {
-      await showBulkInfoDialog(
-        context,
-        title: 'Χωρίς τύπους',
-        message:
-            'Δεν υπάρχουν καταχωρημένοι τύποι εξοπλισμού στις ρυθμίσεις '
-            'καταλόγου.',
-      );
-      return;
-    }
-
-    final picked = await showBulkOptionDialog<String>(
-      context,
-      title: 'Τύπος εξοπλισμού',
-      message: 'Ο τύπος θα γραφτεί σε ${_rows.length} εξοπλισμούς.',
-      options: [for (final t in options) (t, null, t)],
-    );
-    if (picked == null || !mounted) return;
-
-    final confirmed = await showBulkConfirmDialog(
-      context,
-      title: 'Επιβεβαίωση τύπου',
-      message:
-          'Ο τύπος «$picked» θα γραφτεί σε ${_rows.length} εξοπλισμούς: '
-          '${bulkEquipmentCodesPreview(_rows)}.',
-    );
-    if (!confirmed || !mounted) return;
-
-    await widget.notifier.applyBulkField(
-      rows: _rows,
-      column: 'type',
-      value: picked,
-      message: 'Ενημερώθηκε ο τύπος ${_rows.length} εξοπλισμών.',
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -515,12 +471,6 @@ class _BulkEquipmentEditDialogState
                   flow: _runLocationFlow,
                 ),
                 _groupLabel('Χαρακτηριστικά'),
-                _actionCard(
-                  icon: Icons.category_outlined,
-                  title: 'Αλλαγή τύπου…',
-                  subtitle: 'Από τους καταχωρημένους τύπους του καταλόγου.',
-                  flow: _runTypeFlow,
-                ),
                 _actionCard(
                   icon: Icons.desktop_windows_outlined,
                   title: 'Κύριο εργαλείο απομακρυσμένης…',

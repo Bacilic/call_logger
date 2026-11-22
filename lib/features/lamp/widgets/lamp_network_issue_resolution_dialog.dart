@@ -463,7 +463,7 @@ class _LampNetworkIssueResolutionDialogState
                 ),
               ] else ...[
                 if (parsed != null) ...[
-                  _infoRow('Κόμβος', parsed.node),
+                  _infoRow('Αρ. εγγραφής Λάμπας', parsed.node),
                   if (parsed.equipmentCode != null &&
                       parsed.equipmentCode!.trim().isNotEmpty)
                     _infoRow(
@@ -613,7 +613,7 @@ class _LampNetworkIssueResolutionDialogState
       }
     }
 
-    add('Κόμβος', parsed.node);
+    add('Αρ. εγγραφής Λάμπας', parsed.node);
     final equipmentCode = parsed.equipmentCode?.trim() ?? '';
     if (equipmentCode.isNotEmpty) {
       add('Κωδικός εξοπλισμού (Excel)', equipmentCode);

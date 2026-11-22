@@ -81,9 +81,9 @@ Future<ProviderContainer> _container() async {
       ),
     ],
     equipment: [
-      EquipmentModel(id: 67, code: _kGeorgiaEquipment, type: 'PC'),
-      EquipmentModel(id: 81, code: '4001', type: 'PC'),
-      EquipmentModel(id: 82, code: '4002', type: 'Εκτυπωτής'),
+      EquipmentModel(id: 67, code: _kGeorgiaEquipment),
+      EquipmentModel(id: 81, code: '4001'),
+      EquipmentModel(id: 82, code: '4002'),
     ],
     departmentRows: [
       DepartmentModel(id: _kBiomedicalId, name: _kBiomedicalName),
@@ -132,12 +132,11 @@ Future<ProviderContainer> _containerShared({
       ),
     ],
     equipment: [
-      if (personalEquipment) EquipmentModel(id: 95, code: '5001', type: 'PC'),
+      if (personalEquipment) EquipmentModel(id: 95, code: '5001'),
       if (departmentEquipment)
         EquipmentModel(
           id: 96,
           code: '5002',
-          type: 'Εκτυπωτής',
           departmentId: deptId,
         ),
     ],

@@ -1570,17 +1570,12 @@ class CatalogValidationService {
     required String focusedField,
     required Map<int, String> departmentNameById,
   }) {
-    final type = (item.type ?? '').trim();
-    final details = <String>[
-      departmentNameById[item.departmentId] ?? 'χωρίς τμήμα',
-      if (type.isNotEmpty) type,
-    ];
     return CatalogFindingRecord(
       kind: CatalogEntityKind.equipment,
       entityId: item.id!,
       label: _equipmentLabel(item),
       focusedField: focusedField,
-      details: details.join(' · '),
+      details: departmentNameById[item.departmentId] ?? 'χωρίς τμήμα',
     );
   }
 

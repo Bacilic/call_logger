@@ -232,6 +232,45 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     FloorPlanDrawingPreferences.write(next).catchError((_) {});
   }
 
+  /// Το ανώτατο μήκος τοίχου/επίπλου του χρήστη, σε μέτρα.
+  double _maxLengthMeters = kFloorPlanDefaultMaxLengthMeters;
+
+  void _setMaxLength(double meters) {
+    setState(() => _maxLengthMeters = meters);
+    FloorPlanMaxLengthPreference.write(meters).catchError((_) {});
+  }
+
+  /// Κρατιέται το μήκος [cm]; Μέσα στο όριο ναι, χωρίς ερώτηση· πάνω από
+  /// αυτό ρωτά. Η **μία** πύλη του ορίου για όλους τους τρόπους σχεδίασης:
+  /// πληκτρολόγηση, κλικ και σύρσιμο, τοίχου ([wall]) ή επίπλου.
+  Future<bool> _confirmLength(double cm, {required bool wall}) async {
+    if (!floorPlanLengthNeedsConfirm(cm, _maxLengthMeters)) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(wall ? 'Πολύ μακρύς τοίχος' : 'Πολύ μεγάλο έπιπλο'),
+        content: Text(
+          '${wall ? 'Ο τοίχος θα έχει μήκος' : 'Το έπιπλο θα έχει πλευρά'} '
+          '${formatCmAsMeters(cm)}, πάνω από το ανώτατο '
+          '${formatCmAsMeters(_maxLengthMeters * 100)} των «Ρυθμίσεων χάρτη». '
+          'Να γίνει έτσι;',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Όχι'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(wall ? 'Ναι, ο τοίχος' : 'Ναι, το έπιπλο'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) _canvasFocus.requestFocus();
+    return ok ?? false;
+  }
+
   // Κατάσταση ενός πατήματος ποντικιού.
   Offset? _downScreen;
   Offset? _lastScreen;
@@ -272,6 +311,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
   late final FloorPlanSelectInteraction _select = FloorPlanSelectInteraction(
     _controller,
     roomLabelAt: _roomLabelAt,
+    confirmLength: _confirmLength,
   );
 
   /// Ο χώρος του οποίου το όνομα βρίσκεται στο [screen]· το πιο πρόσφατο
@@ -377,11 +417,14 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     _loadAndRestoreTool();
     _loadDepartments();
     _loadFloorLabels();
-    FloorPlanLayersPreference.read().then((hidden) {
-      if (mounted) _controller.setHiddenLayers(hidden);
+    FloorPlanLayersPreference.read().then((layers) {
+      if (mounted) _applyLayers(layers, save: false);
     });
     FloorPlanDrawingPreferences.read().then((aids) {
       if (mounted) setState(() => _aids = aids);
+    });
+    FloorPlanMaxLengthPreference.read().then((meters) {
+      if (mounted) setState(() => _maxLengthMeters = meters);
     });
   }
 
@@ -1102,6 +1145,8 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
       toward,
       parseVolumeSizeMeters(_typedVolume),
     );
+    // «Όχι»: η πρώτη γωνία και ό,τι πληκτρολογήθηκε μένουν, για διόρθωση.
+    if (!await _confirmLength(volume.size.longestSide, wall: false)) return;
     setState(() {
       _volumeStart = null;
       _typedVolume = '';
@@ -1277,22 +1322,59 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     }
     final cables = _controller.portCables;
     final other = cables.otherEnd(port.id, kFloorPlanCableFront);
-    if (other == null) {
-      // Το πλαίσιο στοιχείων κρατά την πρόσοψη του switch έξω από καμπίνα:
-      // κλείνει, για να φανεί ο χάρτης όπου καταλήγει το καλώδιο.
-      if (_objectDraftId != null) _commitObjectFromOutside();
-      _canvasFocus.requestFocus();
-      setState(() => _cableFrom = port);
+    if (other != null) {
+      await _cableMenu(port, kFloorPlanCableFront, other, at);
       return;
     }
-    final current = cables.typeAt(port.id, kFloorPlanCableFront);
+    // Πίσω στο patch panel χωρίς πρίζα: η σύνδεση με άλλον όροφο, που δεν
+    // έχει δικό της πλαίσιο — το μενού της, μαζί με το νέο καλώδιο μπροστά.
+    final behind = cables.otherEnd(port.id, kFloorPlanCableBack);
+    if (behind != null && !(behind.symbol?.isOutlet ?? false)) {
+      await _cableMenu(
+        port,
+        kFloorPlanCableBack,
+        behind,
+        at,
+        onNew: () => _startCable(port),
+      );
+      return;
+    }
+    _startCable(port);
+  }
+
+  void _startCable(FloorPlanPort port) {
+    // Το πλαίσιο στοιχείων κρατά την πρόσοψη του switch έξω από καμπίνα:
+    // κλείνει, για να φανεί ο χάρτης όπου καταλήγει το καλώδιο.
+    if (_objectDraftId != null) _commitObjectFromOutside();
+    _canvasFocus.requestFocus();
+    setState(() => _cableFrom = port);
+  }
+
+  /// Το μενού του καλωδίου της θύρας [port] στην πλευρά [side], προς το
+  /// [other]: αφαίρεση και τύπος. Με [onNew] δίνει και «Νέο καλώδιο μπροστά».
+  Future<void> _cableMenu(
+    FloorPlanPort port,
+    String side,
+    FloorPlanCableEnd other,
+    Offset at, {
+    VoidCallback? onNew,
+  }) async {
+    final cables = _controller.portCables;
+    final current = cables.typeAt(port.id, side);
+    final otherName = floorPlanCableEndName(other);
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
       items: [
+        if (onNew != null)
+          const PopupMenuItem(value: 'new', child: Text('Νέο καλώδιο μπροστά')),
         PopupMenuItem(
           value: 'remove',
-          child: Text('Αφαίρεση καλωδίου προς ${floorPlanCableEndName(other)}'),
+          child: Text(
+            side == kFloorPlanCableBack
+                ? 'Αφαίρεση σύνδεσης (πίσω) προς $otherName'
+                : 'Αφαίρεση καλωδίου προς $otherName',
+          ),
         ),
         const PopupMenuDivider(),
         for (final type in kFloorPlanCableTypes)
@@ -1304,13 +1386,66 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
       ],
     );
     if (choice == null || !mounted) return;
-    final cableId = cables.cableIdAt(port.id, kFloorPlanCableFront);
+    if (choice == 'new') {
+      onNew?.call();
+      return;
+    }
+    final cableId = cables.cableIdAt(port.id, side);
     if (cableId == null) return;
     if (choice == 'remove') {
       await _controller.removeCable(cableId);
     } else {
       await _controller.setCableType(cableId, choice);
     }
+  }
+
+  /// Το καλώδιο στον αέρα καταλήγει σε καμπίνα άλλου ορόφου: λίστα με τις
+  /// ελεύθερες θύρες των συσκευών τους, ανά όροφο.
+  Future<void> _cableToOtherFloor() async {
+    final from = _cableFrom;
+    if (from == null) return;
+    final options = await _controller.otherFloorPorts();
+    if (!mounted) return;
+    final byPort = <int, FloorPlanOtherFloorPort>{};
+    final groups = <int, FloorPlanCableTargetGroup>{};
+    for (final o in options) {
+      if (!o.free) continue;
+      byPort[o.port.id] = o;
+      final objectId = o.port.objectId;
+      final current = groups[objectId];
+      if (current != null) {
+        current.ports.add(o.port);
+        continue;
+      }
+      final cabinet = o.cabinetName?.trim() ?? '';
+      final device = o.objectName?.trim() ?? '';
+      groups[objectId] = (
+        objectId: objectId,
+        title: [
+          _floorLabel(o.floorId),
+          if (cabinet.isNotEmpty) 'Καμπίνα $cabinet',
+          device.isEmpty ? (o.kindName ?? 'Συσκευή') : device,
+        ].join(' · '),
+        ports: [o.port],
+      );
+    }
+    if (groups.isEmpty) {
+      _showMessage(
+        'Σε καμπίνα άλλου ορόφου δεν υπάρχει συσκευή με ελεύθερη θύρα.',
+      );
+      return;
+    }
+    final picked = await showFloorPlanCableTargetDialog(
+      context,
+      fromName: _controller.portName(from),
+      groups: groups.values.toList(),
+    );
+    if (!mounted) return;
+    _canvasFocus.requestFocus();
+    final target = byPort[picked?.portId];
+    if (target == null) return;
+    final done = await _controller.addCableToOtherFloor(from.id, target);
+    if (done && mounted) _cancelCable();
   }
 
   /// Κλικ στον χάρτη με καλώδιο στον αέρα: στο κενό το ακυρώνει, σε συσκευή
@@ -1343,6 +1478,10 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
       _showMessage(
         'Η πρίζα δένεται με patch panel από το πλαίσιό της, με διπλό κλικ.',
       );
+      return;
+    }
+    if (symbol == FloorPlanSymbol.riser) {
+      await _cableToOtherFloor();
       return;
     }
     final candidates = (symbol?.isCabinet ?? false)
@@ -1431,14 +1570,20 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     return (symbol?.isOutlet ?? false) ? object : null;
   }
 
-  FloorPlanOutletRoute _selectedRoute() {
-    final outlet = _selectedOutlet();
-    return outlet == null
-        ? const FloorPlanOutletRoute()
-        : _infoSources().outletRoute(outlet.id);
+  /// Η διαδρομή του μοναδικού επιλεγμένου αντικειμένου: πρίζας ως το patch
+  /// panel, καμπίνας ή συσκευής της ως τους άλλους ορόφους.
+  FloorPlanCableRoute _selectedRoute() {
+    if (_controller.tool != FloorPlanTool.select ||
+        _objectDraftId != null ||
+        _controller.selectedIds.isNotEmpty ||
+        _controller.selectedPlacementIds.isNotEmpty ||
+        _controller.selectedObjectIds.length != 1) {
+      return const FloorPlanCableRoute();
+    }
+    return _infoSources().routeOf(_controller.selectedObjectIds.single);
   }
 
-  /// Τα σήματα προς άλλον όροφο της επιλεγμένης πρίζας. Στη σχεδίαση απλώς
+  /// Τα σήματα προς άλλον όροφο της επιλεγμένης πρίζας ή καμπίνας. Στη σχεδίαση απλώς
   /// λένε πού συνεχίζει: το άνοιγμα του άλλου ορόφου γίνεται από την Προβολή.
   List<Widget> _otherFloorBadges() {
     final view = _view;
@@ -1698,6 +1843,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                 detailOf: _infoSources().portDetails(),
                 backOccupied: _controller.portCables.back,
                 frontOccupied: _controller.portCables.front,
+                fiberPortIds: _controller.portCables.fiber,
                 pendingPortId: _cableFrom?.id,
                 onPortTap: (port, at) => _onPortTap(object, port, at),
               )
@@ -1758,6 +1904,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
         portDetail: _infoSources().portDetails(),
         backOccupied: _controller.portCables.back,
         frontOccupied: _controller.portCables.front,
+        fiberPortIds: _controller.portCables.fiber,
         onClose: () => _controller.select(null),
         actions: FloorPlanCabinetActions(
           addableKinds: addable,
@@ -2096,6 +2243,9 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     List<FloorPlanGuide> endGuides = const [],
   }) async {
     if ((end - start).distance < 1) return;
+    // «Όχι»: η αρχή του τοίχου και ό,τι πληκτρολογήθηκε μένουν, για διόρθωση.
+    if (!await _confirmLength((end - start).distance, wall: true)) return;
+    if (!mounted) return;
     setState(() {
       _wallStart = end;
       _wallStartGuides = endGuides;
@@ -2171,10 +2321,18 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     );
   }
 
-  void _setHiddenLayers(Set<String> hidden) {
-    _controller.setHiddenLayers(hidden);
-    FloorPlanLayersPreference.write(hidden);
+  /// Οι κρυμμένες στρώσεις του χρήστη, για όλους τους ορόφους ή ανά όροφο.
+  FloorPlanHiddenLayers _layers = const FloorPlanHiddenLayers();
+
+  void _applyLayers(FloorPlanHiddenLayers layers, {bool save = true}) {
+    setState(() => _layers = layers);
+    _controller.setHiddenLayers(layers.hiddenFor(widget.floor.id));
+    // Αν η ρύθμιση δεν αποθηκευτεί, ισχύει τουλάχιστον ως το κλείσιμο.
+    if (save) FloorPlanLayersPreference.write(layers).catchError((_) {});
   }
+
+  void _setHiddenLayers(Set<String> hidden) =>
+      _applyLayers(_layers.withHidden(widget.floor.id, hidden));
 
   Future<void> _askCalibration(Offset a, Offset b) async {
     final realCm = await showFloorPlanCalibrationDialog(
@@ -2414,7 +2572,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     });
     final path = session.value;
     if (session.refocusedExisting || path == null || !mounted) return;
-    final Uint8List encoded;
+    final FloorPlanEncodedImage encoded;
     try {
       final source = await File(path).readAsBytes();
       encoded = await Isolate.run(() => encodeFloorPlanImage(source));
@@ -2428,8 +2586,9 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
       return;
     }
     if (!mounted) return;
-    await _controller.setPatternImage(encoded, center: _viewCenterWorld);
+    await _controller.setPatternImage(encoded.bytes, center: _viewCenterWorld);
     _fitAll();
+    if (encoded.shrinkNote case final note?) _showMessage(note);
   }
 
   // ── Διάταξη ───────────────────────────────────────────────────────────
@@ -2485,6 +2644,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
           ),
           FloorPlanLayersButton(
             kinds: _controller.kinds.values.toList(),
+            present: _controller.presentLayers,
             hidden: _controller.hiddenLayers,
             onChanged: _setHiddenLayers,
           ),
@@ -2503,7 +2663,15 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                 setState(() => _patternPanelOpen = !_patternPanelOpen),
             icon: const Icon(Icons.wallpaper_outlined),
           ),
-          FloorPlanDrawingSettingsButton(aids: _aids, onChanged: _setAids),
+          FloorPlanDrawingSettingsButton(
+            aids: _aids,
+            onChanged: _setAids,
+            maxLengthMeters: _maxLengthMeters,
+            onMaxLengthChanged: _setMaxLength,
+            layersPerFloor: _layers.perFloor,
+            onLayersPerFloorChanged: (v) =>
+                _applyLayers(_layers.withPerFloor(v)),
+          ),
           if (!_controller.state.isActive) ...[
             const SizedBox(width: 8),
             FilledButton.icon(
@@ -2525,7 +2693,16 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                   child: Column(
                     children: [
                       Expanded(child: _buildCanvas()),
-                      FloorPlanStatusBar(text: _statusText()),
+                      FloorPlanStatusBar(
+                        text: _statusText(),
+                        action: _cableFrom == null
+                            ? null
+                            : TextButton.icon(
+                                onPressed: _cableToOtherFloor,
+                                icon: const Icon(Icons.stairs_outlined),
+                                label: const Text('Προς άλλον όροφο…'),
+                              ),
+                      ),
                     ],
                   ),
                 ),
@@ -2574,6 +2751,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     final view = _ensureView(_canvasSize);
     final draft = _textDraft;
     final route = _selectedRoute();
+    final inWalls = _controller.previewInWalls;
     final canvas = Focus(
       focusNode: _canvasFocus,
       autofocus: true,
@@ -2636,6 +2814,8 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                   for (final t in route.targets) t.id,
                 },
                 selectedPlacementIds: _controller.selectedPlacementIds,
+                inWallObjectIds: inWalls.objects,
+                inWallPlacementIds: inWalls.placements,
                 labelCache: _labelCache,
               ),
             ),
@@ -2934,7 +3114,8 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
   String _statusText() {
     if (_cableFrom case final from?) {
       return 'Καλώδιο από ${_controller.portName(from)}: κλικ στη θύρα όπου '
-          'καταλήγει, ή σε αντικείμενο του χάρτη · κλικ στο κενό ή Esc: ακύρωση.';
+          'καταλήγει, σε αντικείμενο του χάρτη, ή στη σκάλα/αγωγό για άλλον '
+          'όροφο · κλικ στο κενό ή Esc: ακύρωση.';
     }
     switch (_controller.tool) {
       case FloorPlanTool.wall:

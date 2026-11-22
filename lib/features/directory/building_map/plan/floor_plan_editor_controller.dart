@@ -21,6 +21,7 @@ import 'floor_plan_ports.dart';
 import 'floor_plan_rooms.dart' show polygonContains;
 import 'floor_plan_selection.dart';
 import 'floor_plan_stack.dart';
+import 'floor_plan_wall_clearance.dart';
 import 'services/floor_plan_pattern_cache.dart';
 
 /// Τα εργαλεία της οθόνης σχεδίασης.
@@ -204,6 +205,11 @@ class FloorPlanEditorController extends ChangeNotifier {
   Future<List<FloorPlanPatchPortOption>> patchPortOptions() async =>
       await _portsRepo?.patchPortOptions() ?? const [];
 
+  /// Οι θύρες των συσκευών σε καμπίνες των άλλων ορόφων — για τη σύνδεση
+  /// καμπίνας με καμπίνα.
+  Future<List<FloorPlanOtherFloorPort>> otherFloorPorts() async =>
+      await _portsRepo?.otherFloorPorts(floorId) ?? const [];
+
   /// Οι θύρες του αντικειμένου [objectId], με τη σειρά των αριθμών τους.
   List<FloorPlanPort> portsOf(int objectId) => [
     for (final p in _ports)
@@ -217,10 +223,17 @@ class FloorPlanEditorController extends ChangeNotifier {
   /// για το ποντίκι — οι θέσεις τελευταίες, ώστε να πιάνονται πρώτες.
   ///
   /// Ό,τι ανήκει σε κρυμμένη στρώση λείπει — ούτε φαίνεται ούτε πιάνεται.
-  List<FloorPlanObjectView> get objectViews => visibleFloorPlanLayers([
+  List<FloorPlanObjectView> get objectViews =>
+      visibleFloorPlanLayers(_allObjectViews, _hiddenLayers);
+
+  List<FloorPlanObjectView> get _allObjectViews => [
     ...buildFloorPlanObjectViews(objects, _kinds),
     ...buildFloorPlanPlacementViews(placements, _catalog),
-  ], _hiddenLayers);
+  ];
+
+  /// Οι στρώσεις με σύμβολο σε αυτόν τον όροφο, κρυμμένες ή όχι — όσες
+  /// δείχνει το μενού «Στρώσεις».
+  Set<String> get presentLayers => floorPlanPresentLayers(_allObjectViews);
 
   Set<String> _hiddenLayers = const {};
   Set<String> get hiddenLayers => _hiddenLayers;
@@ -531,20 +544,23 @@ class FloorPlanEditorController extends ChangeNotifier {
 
   // ── Σχεδίαση ──────────────────────────────────────────────────────────
 
+  /// Νέος τοίχος. Ό,τι βρεθεί από κάτω του σπρώχνεται στην πλευρά του, στην
+  /// ίδια κίνηση αναίρεσης.
   Future<void> addWall(Offset a, Offset b) async {
     if ((b - a).distance < 1) return;
-    await _add([
-      FloorPlanElement(
-        id: 0,
-        floorId: floorId,
-        kind: FloorPlanElementKind.wall,
-        points: [a, b],
-        // Το συνηθισμένο πάχος δεν γράφεται: κενό σημαίνει «όπως όλοι».
-        thicknessCm: _nextWallThicknessCm == kFloorPlanDefaultWallThicknessCm
-            ? null
-            : _nextWallThicknessCm,
-      ),
-    ]);
+    final wall = FloorPlanElement(
+      id: 0,
+      floorId: floorId,
+      kind: FloorPlanElementKind.wall,
+      points: [a, b],
+      // Το συνηθισμένο πάχος δεν γράφεται: κενό σημαίνει «όπως όλοι».
+      thicknessCm: _nextWallThicknessCm == kFloorPlanDefaultWallThicknessCm
+          ? null
+          : _nextWallThicknessCm,
+    );
+    // Χωρίς κάτι που κινείται, το σπρώξιμο δεν αποτυγχάνει ποτέ.
+    final pushed = _settleInWalls(after: [..._elements, wall])!;
+    await _add([wall], objects: pushed.objects, placements: pushed.placements);
   }
 
   double _nextWallThicknessCm = kFloorPlanDefaultWallThicknessCm;
@@ -578,7 +594,15 @@ class FloorPlanEditorController extends ChangeNotifier {
     ];
     if (changed.isEmpty) return;
     _nextWallThicknessCm = thickness;
-    await _replace(changed);
+    final byId = {for (final e in changed) e.id: e};
+    final pushed = _settleInWalls(
+      after: [for (final e in _elements) byId[e.id] ?? e],
+    )!;
+    await _replace(
+      changed,
+      objects: pushed.objects,
+      placements: pushed.placements,
+    );
   }
 
   Future<void> addOpening(int wallId, double start, double end) async {
@@ -690,7 +714,7 @@ class FloorPlanEditorController extends ChangeNotifier {
     final repo = _objectsRepo;
     if (repo == null) return null;
     final isOutlet = _kinds[kindId]?.symbol?.isOutlet ?? false;
-    final draft = FloorPlanObject(
+    var draft = FloorPlanObject(
       id: 0,
       floorId: floorId,
       kindId: kindId,
@@ -708,6 +732,13 @@ class FloorPlanEditorController extends ChangeNotifier {
       // 13/11/2026)· οι παλιές κρατούν την αρίθμηση που είχαν.
       rackFromBottom: _kinds[kindId]?.symbol?.isCabinet ?? false,
     );
+    // Ό,τι μπαίνει πάνω σε τοίχο σπρώχνεται έξω· αν δεν χωρά, δεν μπαίνει.
+    final settled = _settleInWalls(after: _elements, moved: [draft]);
+    if (settled == null) {
+      onError(kNoRoomOutsideWallsMessage);
+      return null;
+    }
+    draft = settled.objects.single;
     FloorPlanObject? stored;
     await _run(() async {
       final id = await repo.insertObject(draft);
@@ -1023,6 +1054,127 @@ class FloorPlanEditorController extends ChangeNotifier {
     });
   }
 
+  // ── Κανένα αντικείμενο μέσα σε τοίχο ─────────────────────────────────
+
+  /// Το μήνυμα όταν όσα κινούνται δεν χωρούν πουθενά εκεί που αφέθηκαν.
+  static const String kNoRoomOutsideWallsMessage =
+      'Δεν χωρά εκεί χωρίς να πατήσει σε τοίχο ή σε πόρτα· έμεινε στη θέση '
+      'του.';
+
+  /// Το αποτύπωμα του αντικειμένου [o] που ο τοίχος δεν δέχεται· `null` για
+  /// ό,τι εξαιρείται: η πρίζα, που ζει πάνω στον τοίχο, και ό,τι είναι μέσα
+  /// σε καμπίνα, που δεν είναι στον χάρτη.
+  List<Offset>? _footprintOf(FloorPlanObject o) {
+    if (o.inCabinet) return null;
+    final symbol = _kinds[o.kindId]?.symbol;
+    if (symbol?.isOutlet ?? false) return null;
+    return rotatedRectCorners(
+      o.center,
+      floorPlanObjectSize(o, symbol),
+      o.rotationDegrees,
+    );
+  }
+
+  static List<Offset> _placementFootprint(FloorPlanPlacement p) =>
+      rotatedRectCorners(
+        p.center,
+        const Size.square(kFloorPlanSymbolSizeCm),
+        p.rotationDegrees,
+      );
+
+  /// Τα σώματα των τοίχων ανάμεσα στα [elements] — ολόκληρα, μαζί με τις
+  /// πόρτες τους.
+  static List<List<Offset>> _wallBodiesOf(
+    Iterable<FloorPlanElement> elements,
+  ) => floorPlanWallBodies([
+    for (final e in elements)
+      if (e.kind == FloorPlanElementKind.wall && e.points.length >= 2)
+        FloorPlanSegment.ofWall(e),
+  ]);
+
+  /// Η **μία** πύλη του κανόνα «κανένα αντικείμενο μέσα σε τοίχο» για κάθε
+  /// κίνηση που γράφεται, με τα στοιχεία του σχεδίου όπως θα είναι μετά
+  /// ([after]):
+  ///
+  /// - όσα **κινήθηκαν** ([moved], [movedPlacements]) σπρώχνονται **όλα μαζί**
+  ///   έξω από τους τοίχους, ώστε το γραφείο να μη χάσει ό,τι έχει επάνω·
+  /// - όσα **δεν** κινήθηκαν αλλά βρέθηκαν μέσα σε τοίχο που ήρθε πάνω τους
+  ///   σπρώχνονται το καθένα στην πλευρά του· αν δεν χωρούν, μένουν·
+  /// - ό,τι καθόταν ήδη σε τοίχο και δεν κινήθηκε μένει όπως είναι.
+  ///
+  /// Επιστρέφει όσα κινήθηκαν (σπρωγμένα) και, μετά από αυτά, όσα έσπρωξε
+  /// ο τοίχος· `null` όταν όσα κινήθηκαν δεν χωρούν πουθενά εκεί γύρω.
+  ({List<FloorPlanObject> objects, List<FloorPlanPlacement> placements})?
+  _settleInWalls({
+    required List<FloorPlanElement> after,
+    List<FloorPlanObject> moved = const [],
+    List<FloorPlanPlacement> movedPlacements = const [],
+  }) {
+    final bodies = _wallBodiesOf(after);
+    final footprints = [
+      for (final o in moved) ?_footprintOf(o),
+      for (final p in movedPlacements) _placementFootprint(p),
+    ];
+    final shift = footprints.isEmpty
+        ? Offset.zero
+        : floorPlanWallClearance(footprints, bodies);
+    if (shift == null) return null;
+    final objects = [
+      for (final o in moved)
+        shift != Offset.zero && _footprintOf(o) != null
+            ? translateFloorPlanObject(o, shift)
+            : o,
+    ];
+    final placements = [
+      for (final p in movedPlacements)
+        shift == Offset.zero ? p : p.copyWith(center: p.center + shift),
+    ];
+
+    // Ο τοίχος που ήρθε πάνω σε ό,τι δεν κινήθηκε.
+    if (!_wallsDiffer(after)) {
+      return (objects: objects, placements: placements);
+    }
+    final before = _wallBodiesOf(_elements);
+    Offset? pushOf(List<Offset> footprint) {
+      if (!floorPlanFootprintInWalls(footprint, bodies)) return null;
+      if (floorPlanFootprintInWalls(footprint, before)) return null;
+      return floorPlanWallClearance([footprint], bodies);
+    }
+
+    final movedIds = {for (final o in moved) o.id};
+    for (final o in _objects) {
+      if (movedIds.contains(o.id)) continue;
+      final footprint = _footprintOf(o);
+      final push = footprint == null ? null : pushOf(footprint);
+      if (push != null) objects.add(translateFloorPlanObject(o, push));
+    }
+    final movedPlacementIds = {for (final p in movedPlacements) p.id};
+    for (final p in _placements) {
+      if (movedPlacementIds.contains(p.id)) continue;
+      final push = pushOf(_placementFootprint(p));
+      if (push != null) placements.add(p.copyWith(center: p.center + push));
+    }
+    return (objects: objects, placements: placements);
+  }
+
+  /// Άλλαξε κάποιος τοίχος (θέση, μήκος, πάχος) ή προστέθηκε;
+  bool _wallsDiffer(List<FloorPlanElement> after) {
+    final before = {
+      for (final e in _elements)
+        if (e.kind == FloorPlanElementKind.wall) e.id: e,
+    };
+    for (final e in after) {
+      if (e.kind != FloorPlanElementKind.wall) continue;
+      final old = before[e.id];
+      if (old == null ||
+          !_samePlace(e, old) ||
+          old.wallThicknessCm != e.wallThicknessCm) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Οι πρίζες που σύρθηκαν κουμπώνουν στον πλησιέστερο τοίχο, αν υπάρχει
   /// κοντά· αλλιώς μένουν εκεί που αφέθηκαν.
   List<FloorPlanObject> _snapOutletsToWalls(List<FloorPlanObject> moved) {
@@ -1245,6 +1397,54 @@ class FloorPlanEditorController extends ChangeNotifier {
         kFloorPlanCableFront,
         to.id,
         kFloorPlanCableFront,
+      );
+      if (cable == null) {
+        onError('Η θύρα πιάστηκε στο μεταξύ.');
+      } else {
+        connected = true;
+        _record(_PlanChange(cablesAfter: [cable]));
+      }
+      await _reloadPorts();
+    });
+    return connected;
+  }
+
+  /// Σύνδεση της θύρας [fromPortId] με τη θύρα [to] καμπίνας άλλου ορόφου —
+  /// μία κίνηση αναίρεσης. Σε patch panel πιάνει την πίσω πλευρά, αλλού τη
+  /// μπροστινή· ο τύπος ξεκινά ως οπτική ίνα, αφού αυτή ενώνει τους ορόφους.
+  Future<bool> addCableToOtherFloor(
+    int fromPortId,
+    FloorPlanOtherFloorPort to,
+  ) async {
+    final portsRepo = _portsRepo;
+    final from = _portById(fromPortId);
+    if (portsRepo == null || from == null) return false;
+    final fromSide = floorPlanOtherFloorSide(
+      _kinds[objectById(from.objectId)?.kindId]?.symbol,
+    );
+    final fromTaken = fromSide == kFloorPlanCableBack
+        ? _portCables.back
+        : _portCables.front;
+    if (fromTaken.contains(from.id)) {
+      onError(
+        fromSide == kFloorPlanCableBack
+            ? 'Η πίσω πλευρά της αρχικής θύρας έχει ήδη καλώδιο.'
+            : 'Η αρχική θύρα έχει ήδη καλώδιο.',
+      );
+      return false;
+    }
+    if (!to.free) {
+      onError('Η θύρα του άλλου ορόφου έχει ήδη καλώδιο.');
+      return false;
+    }
+    var connected = false;
+    await _run(() async {
+      final cable = await portsRepo.connectPorts(
+        from.id,
+        fromSide,
+        to.port.id,
+        floorPlanOtherFloorSide(to.symbol),
+        type: kFloorPlanFiberCableType,
       );
       if (cable == null) {
         onError('Η θύρα πιάστηκε στο μεταξύ.');
@@ -1549,10 +1749,27 @@ class FloorPlanEditorController extends ChangeNotifier {
     final repo = _placementsRepo;
     if (repo == null) return null;
     final existing = entry.type.single ? placementsOf(entry) : const [];
+    // Ό,τι μπαίνει πάνω σε τοίχο σπρώχνεται έξω· αν δεν χωρά, δεν μπαίνει.
+    final footprint = _placementFootprint(
+      FloorPlanPlacement(
+        id: 0,
+        type: entry.type,
+        entityId: entry.entityId,
+        floorId: floorId,
+        center: center,
+        rotationDegrees: existing.isEmpty ? 0 : existing.first.rotationDegrees,
+      ),
+    );
+    final shift = floorPlanWallClearance([footprint], _wallBodiesOf(_elements));
+    if (shift == null) {
+      onError(kNoRoomOutsideWallsMessage);
+      return null;
+    }
+    final at = center + shift;
     FloorPlanPlacement? stored;
     await _run(() async {
       if (existing.isNotEmpty) {
-        final moved = existing.first.copyWith(floorId: floorId, center: center);
+        final moved = existing.first.copyWith(floorId: floorId, center: at);
         await repo.restorePlacements([moved]);
         _record(
           _PlanChange(
@@ -1567,7 +1784,7 @@ class FloorPlanEditorController extends ChangeNotifier {
           type: entry.type,
           entityId: entry.entityId,
           floorId: floorId,
-          center: center,
+          center: at,
         );
         final id = await repo.insertPlacement(draft);
         stored = draft.copyWith(id: id);
@@ -1676,31 +1893,103 @@ class FloorPlanEditorController extends ChangeNotifier {
 
   /// Γυρίζει την επιλογή κατά [radians] γύρω από το [center], μόνο στην
   /// οθόνη.
+  ///
+  /// Γωνία όπου κάποιο αντικείμενο θα έμπαινε σε τοίχο δεν δείχνεται: η
+  /// περιστροφή μένει στην τελευταία γωνία που χωρούσε.
   void previewRotate(Offset center, double radians) {
-    _preview = {
+    final elements = {
       for (final e in _elements)
         if (_selected.contains(e.id)) e.id: rotateElement(e, center, radians),
     };
-    _objectPreview = {
+    final objects = {
       for (final o in _objects)
         if (_selectedObjects.contains(o.id))
           o.id: rotateFloorPlanObject(o, center, radians),
     };
-    _placementPreview = {
+    final placements = {
       for (final p in _placements)
         if (_selectedPlacements.contains(p.id))
           p.id: rotateFloorPlanPlacement(p, center, radians),
     };
+    if (_entersWalls(elements, objects.values, placements.values)) return;
+    _preview = elements;
+    _objectPreview = objects;
+    _placementPreview = placements;
     notifyListeners();
+  }
+
+  /// Θα έμπαινε σε τοίχο κάποιο από τα [objects] ή [placements] (με τα
+  /// στοιχεία [elements] στη νέα τους θέση), ενώ πριν από την κίνηση δεν
+  /// ήταν σε τοίχο; Ό,τι καθόταν ήδη σε τοίχο δεν φρενάρει την κίνηση.
+  bool _entersWalls(
+    Map<int, FloorPlanElement> elements,
+    Iterable<FloorPlanObject> objects,
+    Iterable<FloorPlanPlacement> placements,
+  ) {
+    final after = _wallBodiesOf([
+      for (final e in _elements) elements[e.id] ?? e,
+    ]);
+    final before = _wallBodiesOf(_elements);
+    bool enters(List<Offset>? now, List<Offset>? was) =>
+        now != null &&
+        floorPlanFootprintInWalls(now, after) &&
+        (was == null || !floorPlanFootprintInWalls(was, before));
+    for (final o in objects) {
+      final old = objectById(o.id);
+      if (enters(_footprintOf(o), old == null ? null : _footprintOf(old))) {
+        return true;
+      }
+    }
+    for (final p in placements) {
+      final old = placementById(p.id);
+      if (enters(
+        _placementFootprint(p),
+        old == null ? null : _placementFootprint(old),
+      )) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Όσα σύρονται «στον αέρα» και κάθονται τώρα σε τοίχο ή πόρτα —
+  /// ζωγραφίζονται κόκκινα, ώστε να φαίνεται από πριν ότι εκεί δεν θα
+  /// μείνουν.
+  ({Set<int> objects, Set<int> placements}) get previewInWalls {
+    final objectPreview = _objectPreview;
+    final placementPreview = _placementPreview;
+    if ((objectPreview == null || objectPreview.isEmpty) &&
+        (placementPreview == null || placementPreview.isEmpty)) {
+      return (objects: const {}, placements: const {});
+    }
+    final bodies = _wallBodiesOf(elements);
+    return (
+      objects: {
+        for (final o in objectPreview?.values ?? const <FloorPlanObject>[])
+          if (_footprintOf(o) case final f?
+              when floorPlanFootprintInWalls(f, bodies))
+            o.id,
+      },
+      placements: {
+        for (final p
+            in placementPreview?.values ?? const <FloorPlanPlacement>[])
+          if (floorPlanFootprintInWalls(_placementFootprint(p), bodies)) p.id,
+      },
+    );
   }
 
   /// Αλλάζει το μέγεθος του επίπλου [id] σέρνοντας τη γωνία [corner] στο
   /// [to], μόνο στην οθόνη· γράφεται με το [commitPreview].
+  ///
   void previewResize(int id, int corner, Offset to) {
     final object = objectById(id);
     if (object == null) return;
     final size = floorPlanObjectSize(object, _kinds[object.kindId]?.symbol);
-    _objectPreview = {id: resizeFloorPlanVolume(object, size, corner, to)};
+    final resized = resizeFloorPlanVolume(object, size, corner, to);
+    // Η γωνία σταματά στον τοίχο: μέγεθος που θα έμπαινε σε τοίχο δεν
+    // δείχνεται, μένει το τελευταίο που χωρούσε.
+    if (_entersWalls(const {}, [resized], const [])) return;
+    _objectPreview = {id: resized};
     notifyListeners();
   }
 
@@ -1762,6 +2051,22 @@ class FloorPlanEditorController extends ChangeNotifier {
     await _replace([room.copyWith(fontSize: sizeCm, labelToCenter: toCenter)]);
   }
 
+  /// Το μεγαλύτερο μήκος τοίχου ή πλευράς αντικειμένου που σέρνεται τώρα —
+  /// για το ανώτατο μήκος των «Ρυθμίσεων χάρτη». 0 όταν δεν σέρνεται τίποτα.
+  double get previewLongestCm {
+    var longest = 0.0;
+    for (final e in _preview?.values ?? const <FloorPlanElement>[]) {
+      if (e.kind != FloorPlanElementKind.wall || e.points.length < 2) continue;
+      final length = (e.points[1] - e.points[0]).distance;
+      if (length > longest) longest = length;
+    }
+    for (final o in _objectPreview?.values ?? const <FloorPlanObject>[]) {
+      final size = floorPlanObjectSize(o, _kinds[o.kindId]?.symbol);
+      if (size.longestSide > longest) longest = size.longestSide;
+    }
+    return longest;
+  }
+
   void cancelPreview() {
     if (_preview == null &&
         _objectPreview == null &&
@@ -1797,13 +2102,30 @@ class FloorPlanEditorController extends ChangeNotifier {
     if (dropIntoCabinets) {
       changedObjects = _snapOutletsToWalls(_dropIntoCabinets(changedObjects));
     }
-    final changedPlacements = [
+    var changedPlacements = [
       for (final p in placementPreview?.values ?? const <FloorPlanPlacement>[])
         if (placementById(p.id) case final old?
             when old.center != p.center ||
                 old.rotationDegrees != p.rotationDegrees)
           p,
     ];
+    if (changed.isNotEmpty ||
+        changedObjects.isNotEmpty ||
+        changedPlacements.isNotEmpty) {
+      final byId = {for (final e in changed) e.id: e};
+      final settled = _settleInWalls(
+        after: [for (final e in _elements) byId[e.id] ?? e],
+        moved: changedObjects,
+        movedPlacements: changedPlacements,
+      );
+      if (settled == null) {
+        onError(kNoRoomOutsideWallsMessage);
+        notifyListeners();
+        return;
+      }
+      changedObjects = settled.objects;
+      changedPlacements = settled.placements;
+    }
     if (changed.isEmpty &&
         changedObjects.isEmpty &&
         changedPlacements.isEmpty) {
@@ -1900,6 +2222,21 @@ class FloorPlanEditorController extends ChangeNotifier {
     final delta = step * _pasteCount.toDouble();
     final source = _clipboard;
     final objectSource = _objectClipboard;
+    // Τα αντίγραφα που πέφτουν σε τοίχο σπρώχνονται όλα μαζί έξω· αν δεν
+    // χωρούν, μένουν εκεί που έπεσαν, για να τα μετακινήσει ο χρήστης.
+    final objectDelta =
+        delta +
+        (floorPlanWallClearance(
+              [
+                for (final o in objectSource)
+                  ?_footprintOf(translateFloorPlanObject(o, delta)),
+              ],
+              _wallBodiesOf([
+                ..._elements,
+                for (final e in source) translateElement(e, delta),
+              ]),
+            ) ??
+            Offset.zero);
     final departments = <int>{};
     await _run(() async {
       final stored = <FloorPlanElement>[];
@@ -1934,7 +2271,7 @@ class FloorPlanEditorController extends ChangeNotifier {
             o
                 .withDetails(notes: o.notes, model: o.model)
                 .withStack(stackId: null, stackUnit: null),
-            delta,
+            objectDelta,
           );
           final id = await objectsRepo.insertObject(copy);
           storedObjects.add(copy.copyWith(id: id));
@@ -1976,15 +2313,38 @@ class FloorPlanEditorController extends ChangeNotifier {
     return departments;
   }
 
-  Future<void> _add(List<FloorPlanElement> drafts) async {
+  /// Νέα στοιχεία — και, στην ίδια κίνηση αναίρεσης, νέες θέσεις για
+  /// υπάρχοντα [objects] και [placements] (όσα έσπρωξε ένας νέος τοίχος).
+  Future<void> _add(
+    List<FloorPlanElement> drafts, {
+    List<FloorPlanObject> objects = const [],
+    List<FloorPlanPlacement> placements = const [],
+  }) async {
+    final objectsBefore = [for (final o in objects) ?objectById(o.id)];
+    final placementsBefore = [for (final p in placements) ?placementById(p.id)];
     await _run(() async {
       final stored = <FloorPlanElement>[];
       for (final d in drafts) {
         final id = await _repo.insertElement(d);
         stored.add(d.copyWith(id: id));
       }
-      _record(_PlanChange(after: stored));
+      if (objects.isNotEmpty) await _objectsRepo?.restoreObjects(objects);
+      if (placements.isNotEmpty) {
+        await _placementsRepo?.restorePlacements(placements);
+      }
+      _record(
+        _PlanChange(
+          after: stored,
+          objectsBefore: objectsBefore,
+          objectsAfter: objects,
+          placementsBefore: placementsBefore,
+          placementsAfter: placements,
+        ),
+      );
       _elements = [..._elements, ...stored];
+      if (objects.isNotEmpty || placements.isNotEmpty) {
+        await _refreshElements();
+      }
     });
   }
 

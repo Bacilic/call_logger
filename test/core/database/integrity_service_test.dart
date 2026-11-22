@@ -649,5 +649,75 @@ void main() {
         expect(audits.single['entity_id'], deptId);
       },
     );
+
+    group('αποτυχία του Ιστορικού δεν αφήνει διόρθωση χωρίς ίχνος', () {
+      setUp(() async {
+        await db.execute(
+          "CREATE TRIGGER break_audit BEFORE INSERT ON audit_log "
+          "BEGIN SELECT RAISE(ABORT, 'σπασμένο Ιστορικό'); END",
+        );
+      });
+      tearDown(() => db.execute('DROP TRIGGER IF EXISTS break_audit'));
+
+      test('σύνδεση τηλεφώνου σε υπάλληλο', () async {
+        final userId = await db.insert('users', {
+          'first_name': 'Νέος',
+          'last_name': 'Χρήστης',
+          'is_deleted': 0,
+        });
+        final phoneId = await db.insert('phones', {
+          'number': '2500',
+          'is_deleted': 0,
+        });
+
+        await expectLater(
+          repo.linkOrphanPhoneToUserForIntegrity(
+            phoneId: phoneId,
+            userId: userId,
+            details: 'link phone to user',
+          ),
+          throwsA(anything),
+        );
+
+        expect(
+          await db.query(
+            'user_phones',
+            where: 'user_id = ?',
+            whereArgs: [userId],
+          ),
+          isEmpty,
+        );
+      });
+
+      test('αλλαγή τμήματος υπαλλήλου', () async {
+        final deptId = await db.insert('departments', {
+          'name': 'Νέο Τμήμα',
+          'name_key': 'νεο τμημα',
+          'is_deleted': 0,
+        });
+        final userId = await db.insert('users', {
+          'first_name': 'Μετακίνηση',
+          'last_name': 'Χρήστη',
+          'department_id': null,
+          'is_deleted': 0,
+        });
+
+        await expectLater(
+          repo.updateUserDepartmentForIntegrity(
+            userId: userId,
+            departmentId: deptId,
+            details: 'assign department',
+          ),
+          throwsA(anything),
+        );
+
+        final row = await db.query(
+          'users',
+          where: 'id = ?',
+          whereArgs: [userId],
+        );
+        expect(row.single['department_id'], isNull);
+      });
+    });
   });
 }

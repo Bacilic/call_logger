@@ -6,14 +6,13 @@ import '../../../core/services/lansweeper_asset_target.dart';
 import '../utils/equipment_remote_param_key.dart';
 import '../utils/vnc_remote_target.dart';
 
-/// Μοντέλο εξοπλισμού (πίνακας equipment): id, code_equipment, type, notes,
+/// Μοντέλο εξοπλισμού (πίνακας equipment): id, code_equipment, notes,
 /// remote_params (JSON με κλειδιά `<remote_tools.id>`), default_remote_tool,
 /// department_id / location.
 class EquipmentModel {
   EquipmentModel({
     this.id,
     this.code,
-    this.type,
     this.notes,
     Map<String, String> remoteParams = const {},
     this.defaultRemoteTool,
@@ -30,7 +29,6 @@ class EquipmentModel {
 
   /// Κωδικός εξοπλισμού (από στήλη code_equipment).
   final String? code;
-  final String? type;
   final String? notes;
 
   /// Παράμετροι ανά εργαλείο (κλειδί = `remote_tools.id` ως string).
@@ -64,19 +62,13 @@ class EquipmentModel {
         equipmentCode: code,
       );
 
-  /// Για εμφάνιση σε λίστες (κωδικός + τύπος).
-  String get displayLabel {
-    final c = code?.trim() ?? '';
-    final t = type?.trim() ?? '';
-    return t.isEmpty ? c : (c.isEmpty ? t : '$c ($t)');
-  }
+  /// Για εμφάνιση σε λίστες: ο κωδικός. Ο εξοπλισμός περιγράφεται μόνο από
+  /// τον κωδικό του — ο τύπος (Υπολογιστής, Εκτυπωτής) καταργήθηκε 19/11/2026·
+  /// το «τι είναι» μια συσκευή το λέει πια ο χάρτης.
+  String get displayLabel => code?.trim() ?? '';
 
-  /// Το κείμενο που γράφει στο πεδίο Εξοπλισμού της κλήσης η επιλογή του:
-  /// ο κωδικός, ή η ετικέτα όταν κωδικός δεν υπάρχει.
-  String get selectorFieldText {
-    final c = code?.trim() ?? '';
-    return c.isNotEmpty ? c : displayLabel;
-  }
+  /// Το κείμενο που γράφει στο πεδίο Εξοπλισμού της κλήσης η επιλογή του.
+  String get selectorFieldText => displayLabel;
 
   String? paramForTool(RemoteTool tool) {
     final v = remoteParams[tool.id.toString()]?.trim();
@@ -204,7 +196,6 @@ class EquipmentModel {
     return EquipmentModel(
       id: map['id'] as int?,
       code: (map['code_equipment'] ?? map['code']) as String?,
-      type: map['type'] as String?,
       notes: map['notes'] as String?,
       remoteParams: Map<String, String>.unmodifiable(parsed),
       defaultRemoteTool: map['default_remote_tool'] as String?,
@@ -220,7 +211,6 @@ class EquipmentModel {
     return {
       if (id != null) 'id': id,
       if (code != null) 'code_equipment': code,
-      if (type != null) 'type': type,
       if (notes != null) 'notes': notes,
       'default_remote_tool': defaultRemoteTool,
       'department_id': departmentId,
@@ -240,7 +230,6 @@ class EquipmentModel {
   EquipmentModel copyWith({
     int? id,
     String? code,
-    String? type,
     String? notes,
     Map<String, String>? remoteParams,
     String? defaultRemoteTool,
@@ -254,7 +243,6 @@ class EquipmentModel {
     return EquipmentModel(
       id: id ?? this.id,
       code: code ?? this.code,
-      type: type ?? this.type,
       notes: notes ?? this.notes,
       remoteParams: Map<String, String>.from(nextRemote),
       defaultRemoteTool: defaultRemoteTool ?? this.defaultRemoteTool,

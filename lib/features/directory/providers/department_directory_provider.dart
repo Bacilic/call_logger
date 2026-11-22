@@ -22,6 +22,7 @@ import '../models/department_directory_column.dart';
 import '../models/department_model.dart';
 import '../../../core/database/sqlite_types.dart';
 import '../services/bulk_action_undo_record.dart';
+import '../services/asset_disconnect_models.dart';
 import '../services/bulk_department_actions.dart';
 import '../services/catalog_search_evaluation.dart';
 import '../services/catalog_selection_filter.dart';
@@ -669,8 +670,12 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
     required List<String> sharedEquipmentCodes,
     Set<String> phonesToMoveFromUsers = const {},
     Set<String> equipmentToMoveFromUsers = const {},
-    Map<String, int> phoneTransfers = const {},
-    Map<String, int> equipmentTransfers = const {},
+
+    /// Αριθμός/κωδικός → τμήμα-προορισμός. Ένα **νέο** τμήμα
+    /// ([SharedAssetTransferTarget.createNew]) δημιουργείται εδώ, στην ίδια
+    /// συναλλαγή: αν η αποθήκευση δεν γίνει, δεν μένει άδειο στον Κατάλογο.
+    Map<String, SharedAssetTransferTarget> phoneTransfers = const {},
+    Map<String, SharedAssetTransferTarget> equipmentTransfers = const {},
     List<String> phonesToSoftDelete = const [],
     List<String> equipmentToSoftDelete = const [],
 
@@ -695,6 +700,7 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
     final dbShared = await DatabaseHelper.instance.database;
     final phones = PhoneRepository(dbShared);
     final equipment = EquipmentRepository(dbShared);
+    final departments = DepartmentRepository(dbShared);
 
     final existingEq = lookup
         .getSharedEquipmentCodesByDepartment(departmentId)
@@ -717,6 +723,22 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
     // Όλα τα βήματα σε ΜΙΑ συναλλαγή: διακοπή (δίκτυο, σφάλμα ελέγχου)
     // αναιρεί τα πάντα αντί να αφήσει μισοτελειωμένη κατάσταση.
     await dbShared.transaction((txn) async {
+      // Ένα όνομα = ένα τμήμα, όσα στοιχεία κι αν μεταφέρονται σε αυτό.
+      final createdByName = <String, int?>{};
+      Future<int?> targetId(SharedAssetTransferTarget target) async {
+        final existing = target.departmentId;
+        if (existing != null) return existing;
+        final name = target.newDepartmentName?.trim() ?? '';
+        if (name.isEmpty) return null;
+        if (!createdByName.containsKey(name)) {
+          createdByName[name] = await departments.getOrCreateDepartmentIdByName(
+            name,
+            executor: txn,
+          );
+        }
+        return createdByName[name];
+      }
+
       for (final p in nextPhones.difference(existingPhones)) {
         if (phonesToMoveFromUsers.contains(p)) {
           await phones.removePhoneFromAllUsers(p, executor: txn);
@@ -762,14 +784,15 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
 
       for (final entry in phoneTransfers.entries) {
         final phone = entry.key.trim();
-        final targetId = entry.value;
         if (phone.isEmpty) continue;
+        final target = await targetId(entry.value);
+        if (target == null) continue;
         await phones.removeDepartmentDirectPhone(
           departmentId,
           phone,
           executor: txn,
         );
-        await phones.addDepartmentDirectPhone(targetId, phone, executor: txn);
+        await phones.addDepartmentDirectPhone(target, phone, executor: txn);
       }
       for (final entry in equipmentOwnersToUnlink.entries) {
         final code = entry.key.trim();
@@ -790,18 +813,15 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
 
       for (final entry in equipmentTransfers.entries) {
         final code = entry.key.trim();
-        final targetId = entry.value;
         if (code.isEmpty) continue;
+        final target = await targetId(entry.value);
+        if (target == null) continue;
         await equipment.clearEquipmentSharedDepartment(
           code,
           departmentId,
           executor: txn,
         );
-        await equipment.updateEquipmentDepartment(
-          code,
-          targetId,
-          executor: txn,
-        );
+        await equipment.updateEquipmentDepartment(code, target, executor: txn);
       }
 
       if (phonesToSoftDelete.isNotEmpty) {
@@ -894,13 +914,14 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
 
   Future<void> _runBulkAction(
     String message,
-    Future<BulkActionUndoRecord> Function(DatabaseExecutor txn) apply,
+    Future<BulkActionUndoRecord> Function(DatabaseExecutor txn, Database db)
+    apply,
   ) async {
     _settlePendingBulkUndo();
     final db = await DatabaseHelper.instance.database;
     late BulkActionUndoRecord record;
     await db.transaction((txn) async {
-      record = await apply(txn);
+      record = await apply(txn, db);
     });
     await _refreshLookupCache();
     if (!ref.mounted) return;
@@ -929,8 +950,9 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
     if (departments.isEmpty) return;
     await _runBulkAction(
       message,
-      (txn) => applyBulkDepartmentFieldInTxn(
+      (txn, db) => applyBulkDepartmentFieldInTxn(
         txn,
+        db,
         departments: departments,
         column: column,
         value: value,
@@ -944,7 +966,7 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
     if (!plan.hasWork) return;
     await _runBulkAction(
       bulkDepartmentClearResultMessage(plan),
-      (txn) => applyBulkDepartmentClearInTxn(txn, plan),
+      (txn, db) => applyBulkDepartmentClearInTxn(txn, db, plan),
     );
   }
 

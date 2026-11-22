@@ -228,25 +228,25 @@ class _FloorPlanMapViewState extends State<FloorPlanMapView> {
       detailOf: sources.portDetails(),
       backOccupied: FloorPlanPortCables(sources.cableLines).back,
       frontOccupied: FloorPlanPortCables(sources.cableLines).front,
+      fiberPortIds: FloorPlanPortCables(sources.cableLines).fiber,
       pendingPortId: _revealPortId,
     );
   }
 
-  /// Η διαδρομή της πρίζας που φαίνονται τα στοιχεία της.
-  FloorPlanOutletRoute _route() {
+  /// Η διαδρομή της πρίζας ή της καμπίνας που φαίνονται τα στοιχεία της.
+  FloorPlanCableRoute _route() {
     final details = _details;
     final sources = widget.infoSources;
     if (details == null ||
         sources == null ||
-        details.source != FloorPlanItemSource.object ||
-        !(details.symbol?.isOutlet ?? false)) {
-      return const FloorPlanOutletRoute();
+        details.source != FloorPlanItemSource.object) {
+      return const FloorPlanCableRoute();
     }
-    return sources.outletRoute(details.id);
+    return sources.routeOf(details.id);
   }
 
   /// «Δείξε την καμπίνα»: ο χάρτης πηγαίνει εκεί και ανοίγει το πάνελ της.
-  Widget? _showCabinetButton(FloorPlanOutletRoute route) {
+  Widget? _showCabinetButton(FloorPlanCableRoute route) {
     if (route.targets.isEmpty) return null;
     final target = route.targets.first;
     return Align(
@@ -306,6 +306,7 @@ class _FloorPlanMapViewState extends State<FloorPlanMapView> {
         portDetail: sources.portDetails(),
         backOccupied: FloorPlanPortCables(sources.cableLines).back,
         frontOccupied: FloorPlanPortCables(sources.cableLines).front,
+        fiberPortIds: FloorPlanPortCables(sources.cableLines).fiber,
         revealDeviceId: _revealDeviceId,
         revealPortId: _revealPortId,
         onClose: () => setState(() => _details = null),
@@ -565,7 +566,7 @@ class _FloorPlanMapViewState extends State<FloorPlanMapView> {
         }
         final measuring = widget.measuring;
         final hover = _hoverWorld;
-        final route = measuring ? const FloorPlanOutletRoute() : _route();
+        final route = measuring ? const FloorPlanCableRoute() : _route();
         final colors = Theme.of(context).colorScheme;
         final canvas = CustomPaint(
           size: size,

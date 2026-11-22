@@ -8,6 +8,7 @@ import 'package:call_logger/core/services/lookup_service.dart';
 import 'package:call_logger/core/utils/search_text_normalizer.dart';
 import 'package:call_logger/features/calls/provider/lookup_provider.dart';
 import 'package:call_logger/features/directory/providers/department_directory_provider.dart';
+import 'package:call_logger/features/directory/services/asset_disconnect_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -136,7 +137,9 @@ void main() {
             deptId,
             sharedPhones: const [],
             sharedEquipmentCodes: const [],
-            equipmentTransfers: {code: targetId},
+            equipmentTransfers: {
+              code: SharedAssetTransferTarget.existing(targetId),
+            },
           );
 
       final row = (await db.query(

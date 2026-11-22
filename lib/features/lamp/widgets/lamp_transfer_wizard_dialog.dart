@@ -685,7 +685,10 @@ class _LampTransferWizardDialogState extends State<LampTransferWizardDialog> {
       LampPendingEntityKind.user =>
         'Θα δημιουργηθεί νέος χρήστης: ${item.label} χωρίς τηλέφωνα',
       LampPendingEntityKind.equipment =>
-        'Θα δημιουργηθεί νέος εξοπλισμός: ${item.label} χωρίς τμήμα/τύπο',
+        // Νέο μηχάνημα γεννιέται μόνο στη μεταφορά υπαλλήλου, και παίρνει το
+        // τμήμα του (ο εξοπλισμός έχει πάντα τμήμα).
+        'Θα δημιουργηθεί νέος εξοπλισμός: ${item.label}, στο τμήμα του '
+            'υπαλλήλου',
     };
   }
 

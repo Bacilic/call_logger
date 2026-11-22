@@ -436,4 +436,76 @@ void main() {
       unregisterNew();
     });
   });
+
+  // Το χρώμα που διαλέγεται στη μπάρα επεξεργασίας είναι μέρος του
+  // προσχεδίου: περιμένει το ✓, και το ✕ το πετάει.
+  group('Χρώμα περιοχής μέσα στην επεξεργασία', () {
+    final saved = DepartmentModel(
+      id: 1,
+      name: 'Καρδιολογική',
+      color: '#111111',
+      mapFloor: '3',
+      mapX: 0.2,
+      mapY: 0.25,
+      mapWidth: 0.2,
+      mapHeight: 0.25,
+      mapLabelOffsetY: 0.2,
+    );
+
+    test('νέο χρώμα μόνο του: το ✓ έχει κάτι να αποθηκεύσει', () {
+      expect(
+        draftHasChangesToSave(
+          dept: saved,
+          draft: draft,
+          sheetStr: '3',
+          editedMapName: null,
+          editedColor: '#222222',
+        ),
+        isTrue,
+      );
+      expect(
+        draftHasChangesToSave(
+          dept: saved,
+          draft: draft,
+          sheetStr: '3',
+          editedMapName: null,
+          editedColor: '#111111',
+        ),
+        isFalse,
+        reason: 'το ίδιο χρώμα δεν είναι αλλαγή',
+      );
+    });
+
+    test('το ✓ γράφει μόνο το χρώμα όταν άλλαξε μόνο αυτό', () {
+      final plan = planDraftConfirm(
+        dept: saved,
+        draft: draft,
+        sheetStr: '3',
+        editedMapName: null,
+        editedColor: '#222222',
+      );
+      expect(plan.saveColor, isTrue);
+      expect(plan.savePlacement, isFalse);
+      expect(plan.saveName, isFalse);
+    });
+
+    test('το μήνυμα του ✓ αναφέρει και το χρώμα', () {
+      expect(
+        draftConfirmMessage(
+          placementSaved: false,
+          nameSaved: null,
+          colorSaved: true,
+        ),
+        'Αποθηκεύτηκε το χρώμα περιοχής.',
+      );
+      expect(
+        draftConfirmMessage(
+          placementSaved: true,
+          nameSaved: null,
+          colorSaved: true,
+        ),
+        'Αποθηκεύτηκε η θέση στο χάρτη. Αποθηκεύτηκε και το χρώμα περιοχής.',
+      );
+    });
+  });
 }

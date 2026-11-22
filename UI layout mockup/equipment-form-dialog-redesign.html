@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Διάλογος εξοπλισμού — προσχέδιο (Τώρα ↔ Προτεινόμενο)</title>
+  <style>
+    :root {
+      --bg: #e8eaed;
+      --border: #d1d5db;
+      --muted: #6b7280;
+      --title: #111827;
+      --good: #059669;
+      --bad: #dc2626;
+      --m3-primary: #6750a4;
+      --m3-primary-container: #e8def8;
+      --m3-on-primary-container: #21005d;
+      --m3-surface: #fdf7ff;
+      --m3-surface-2: #f3edf7;
+      --m3-outline: #cac4d0;
+      --m3-outline-strong: #79747e;
+      --m3-muted: #49454f;
+      --ls-bg: #ecf7f1;
+      --ls-border: #b7e0c8;
+      --ls-ink: #0f6b45;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--title);
+    }
+    .page { max-width: 1560px; margin: 0 auto; padding: 20px 24px 48px; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    .intro { color: var(--muted); margin: 0 0 16px; max-width: 1000px; line-height: 1.5; }
+
+    .notes-box {
+      margin: 0 0 18px; padding: 12px 16px;
+      background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px;
+      line-height: 1.55; font-size: .9rem; max-width: 1000px;
+    }
+    .notes-box h2 { margin: 0 0 6px; font-size: .95rem; }
+    .notes-box ol { margin: 6px 0 0; padding-left: 1.3rem; }
+    .notes-box li { margin: 4px 0; }
+
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 1250px) { .pair { grid-template-columns: 1fr; } }
+    .frame-wrap {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .frame-label {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      font-weight: 700; font-size: .95rem;
+    }
+    .badge { font-size: .75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; color: #fff; }
+    .badge.bad { background: var(--bad); }
+    .badge.good { background: var(--good); }
+    .stage { background: #8f8a96; padding: 22px 16px; display: flex; justify-content: center; }
+
+    /* ---------- κοινά στοιχεία διαλόγου ---------- */
+    .dlg {
+      width: 100%; max-width: 700px;
+      background: var(--m3-surface); border-radius: 24px;
+      box-shadow: 0 12px 34px rgba(0,0,0,.3); overflow: hidden;
+    }
+    .field {
+      position: relative; border: 1px solid var(--m3-outline-strong); border-radius: 6px;
+      padding: 12px 14px; min-height: 46px; font-size: .95rem; background: transparent;
+    }
+    .field .lbl {
+      position: absolute; top: -8px; left: 10px; padding: 0 4px;
+      font-size: .72rem; color: var(--m3-muted); background: var(--m3-surface);
+    }
+    .field.ph { color: var(--m3-muted); }
+    .field.disabled { color: #a8a3ae; border-color: #ddd8e1; }
+    .helper { font-size: .72rem; color: var(--m3-muted); margin: 4px 0 0 14px; }
+    .btn-text {
+      background: transparent; border: none; color: var(--m3-primary);
+      font: 600 .9rem inherit; font-family: inherit; padding: 9px 16px; border-radius: 999px; cursor: pointer;
+    }
+    .btn-filled {
+      background: var(--m3-primary); color: #fff; border: none;
+      font-weight: 600; font-size: .9rem; font-family: inherit;
+      padding: 10px 20px; border-radius: 999px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-filled.off { background: #e4dfe9; color: #a8a3ae; cursor: default; }
+    .btn-tonal {
+      background: var(--m3-primary-container); color: var(--m3-on-primary-container);
+      border: none; font-weight: 600; font-size: .9rem; font-family: inherit;
+      padding: 10px 20px; border-radius: 999px; cursor: pointer;
+    }
+    svg.i { width: 20px; height: 20px; flex: none; }
+
+    /* ---------- ΤΩΡΑ ---------- */
+    .now .ttl { font-size: 1.4rem; padding: 22px 24px 14px; }
+    .now .body { padding: 6px 24px 8px; display: flex; flex-direction: column; gap: 12px; }
+    .now .tile {
+      border: 1px solid var(--m3-outline-strong); border-radius: 6px; padding: 11px 14px;
+      display: flex; align-items: center; gap: 10px; font-size: .95rem;
+    }
+    .now .tile .grow { flex: 1; }
+    .now .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .now .acts { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 20px; }
+    .now .sub { font-size: .9rem; }
+    .now .sub small { display: block; font-size: .72rem; color: var(--m3-muted); margin-top: 2px; }
+
+    /* ---------- ΠΡΟΤΕΙΝΟΜΕΝΟ ---------- */
+    .new .head {
+      display: flex; align-items: center; gap: 14px;
+      padding: 16px 18px 16px 22px; background: #efe8fa;
+    }
+    .new .head .tile-ic {
+      width: 44px; height: 44px; border-radius: 12px; background: var(--m3-primary);
+      display: grid; place-items: center; color: #fff;
+    }
+    .new .head h3 { margin: 0; font-size: 1.35rem; font-weight: 600; flex: 1; }
+    .new .head .x {
+      border: none; background: transparent; cursor: pointer; width: 36px; height: 36px;
+      border-radius: 50%; display: grid; place-items: center; color: var(--m3-muted);
+    }
+    .new .head .x:hover { background: #e2d9f0; }
+    .new .body { padding: 18px 20px 6px; display: flex; flex-direction: column; gap: 14px; }
+
+    .code-field {
+      display: flex; align-items: center; gap: 12px;
+      border: 1px solid var(--m3-outline); border-radius: 12px; padding: 10px 12px 10px 14px; background: #fff;
+    }
+    .code-field .txt { flex: 1; }
+    .code-field .txt small { display: block; font-size: .72rem; color: var(--m3-muted); }
+    .code-field .txt b { font-size: 1.15rem; font-weight: 600; letter-spacing: .3px; }
+    .ic-btn {
+      border: none; background: transparent; cursor: pointer; width: 34px; height: 34px;
+      border-radius: 8px; display: grid; place-items: center; color: var(--m3-muted);
+    }
+    .ic-btn:hover { background: var(--m3-surface-2); }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card {
+      border: 1px solid var(--m3-outline); border-radius: 14px; background: #fff; overflow: hidden;
+    }
+    .card .card-h {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+      font-weight: 600; font-size: .95rem; color: #2b1d57; background: #f4effb;
+    }
+    .card .card-b { padding: 12px 14px 14px; }
+    .card.fill { display: flex; flex-direction: column; }
+    .card.fill .card-b { flex: 1; display: flex; flex-direction: column; }
+    .card.fill .notes-area { flex: 1; }
+    .card.ls { border-color: var(--ls-border); }
+    .card.ls .card-h { background: var(--ls-bg); color: var(--ls-ink); }
+
+    .notes-area {
+      width: 100%; min-height: 92px; resize: vertical;
+      border: 1px solid var(--m3-outline); border-radius: 8px; padding: 10px 12px;
+      font: inherit; font-size: .9rem; background: #fffdf5;
+    }
+    .mini-input {
+      display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--m3-outline); border-radius: 8px; padding: 8px 10px; margin-top: 2px;
+    }
+    .mini-input .t { flex: 1; font-size: .9rem; }
+    .mini-input .t small { display: block; font-size: .7rem; color: var(--m3-muted); }
+    .mini-input .t .ph { color: #9a95a1; }
+    .ls .helper { margin-left: 2px; }
+
+    .section-title {
+      display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: .95rem; color: #2b1d57;
+      margin: 2px 0 0;
+    }
+    .section-sub { font-size: .76rem; color: var(--m3-muted); margin: -8px 0 0 30px; }
+    .select {
+      display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--m3-outline); border-radius: 10px; padding: 10px 12px; background: #fff;
+      font-size: .93rem; cursor: pointer;
+    }
+    .select .grow { flex: 1; }
+
+    .tool { border: 1px solid var(--m3-outline); border-radius: 10px; background: #fff; overflow: hidden; }
+    .tool + .tool { margin-top: 8px; }
+    .tool .tool-h {
+      display: flex; align-items: center; gap: 12px; padding: 9px 12px; cursor: pointer; font-size: .92rem;
+    }
+    .tool .tool-h .grow { flex: 1; }
+    .tool .logo { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: #fff; font-size: .7rem; font-weight: 700; }
+    .tool .chev { transition: transform .15s; color: var(--m3-muted); }
+    .tool.open .chev { transform: rotate(180deg); }
+    .tool .tool-b { display: none; padding: 2px 12px 12px 50px; }
+    .tool.open .tool-b { display: block; }
+    .tool .tool-b input {
+      width: 100%; border: 1px solid var(--m3-outline); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: .9rem;
+    }
+
+    .place { display: flex; align-items: center; gap: 10px; border: 1px solid var(--m3-outline); border-radius: 10px; padding: 8px 12px; background: #fff; }
+    .place .t { flex: 1; font-size: .92rem; }
+    .place .t small { display: block; font-size: .7rem; color: var(--m3-muted); }
+    .place.disabled { background: #f6f3f8; color: #9a95a1; }
+    .follow-row { display: flex; align-items: center; gap: 16px; font-size: .88rem; min-width: 0; }
+    .follow-row label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; flex: none; }
+    .follow-row .crumb { min-width: 0; overflow: hidden; }
+    .follow-row .crumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .follow-row input { width: 18px; height: 18px; accent-color: var(--m3-primary); }
+    .crumb { display: inline-flex; align-items: center; gap: 6px; color: var(--m3-muted); font-size: .8rem; }
+    .crumb::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e11d74; }
+    .owner { display: flex; align-items: center; gap: 12px; border: 1px solid var(--m3-outline-strong); border-radius: 10px; padding: 8px 12px; background: #fff; }
+    .owner .t { flex: 1; }
+    .owner .t small { display: block; font-size: .72rem; color: var(--m3-muted); }
+    .new .acts { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px 20px; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <h1>Διάλογος «Επεξεργασία εξοπλισμού» — προσχέδιο</h1>
+  <p class="intro">
+    Αριστερά ο διάλογος όπως είναι σήμερα, χωρίς το πεδίο «Τύπος». Δεξιά η πρόταση,
+    με βάση την εικόνα αναφοράς. Τα πεδία και οι ετικέτες είναι τα <b>πραγματικά</b>
+    της εφαρμογής, ενώ η εικόνα αναφοράς είχε σε μερικά σημεία άλλες λέξεις.
+    Στο δεξί προσχέδιο πατιούνται: τα εργαλεία ανοίγουν και κλείνουν, και το
+    «Ακολουθεί τη θέση του κατόχου» γκριζάρει ή ελευθερώνει την Τοποθεσία (το Τμήμα το ορίζει πάντα ο κάτοχος).
+  </p>
+
+  <div class="notes-box">
+    <h2>Αποφάσεις Διευθυντή (19/11/2026) για τις διαφορές από την εικόνα αναφοράς</h2>
+    <ol>
+      <li><b>✔ Κάρτα «Κατάσταση · Ενεργός»:</b> δεν μπαίνει. Στη συζήτηση της 16/10 αποφασίσαμε
+        «καμία κατάσταση» για τον εξοπλισμό (ό,τι είναι εκτός λειτουργίας διαγράφεται). Στη θέση της
+        μπήκε η πράσινη κάρτα <b>«Lansweeper»</b> με τα δύο πεδία της.</li>
+      <li><b>✔ «Εργασιακή χρήση»</b> στην εικόνα → εδώ γράφει <b>«Εμφάνιση στην κλήση»</b>, γιατί αυτό
+        κάνει η ρύθμιση: διαλέγει ποια κουμπιά σύνδεσης βλέπεις στη φόρμα κλήσης.</li>
+      <li><b>✔ «Κατηγορίες &amp; Προγράμματα»</b> στην εικόνα → εδώ γράφει <b>«Απομακρυσμένη σύνδεση»</b>:
+        τα TightVNC / AnyDesk είναι οι παράμετροι σύνδεσης, όχι κατηγορίες.</li>
+      <li><b>✘ Κουμπί αντιγραφής δίπλα στον Κωδικό:</b> δεν μπαίνει.</li>
+      <li><b>✔ Κουμπί «×» κλεισίματος</b> πάνω δεξιά: μπαίνει. Κάνει ό,τι και η «Ακύρωση»,
+        με τον ίδιο έλεγχο για αλλαγές που δεν αποθηκεύτηκαν.</li>
+      <li><b>✔ Τμήμα και Τοποθεσία με βελάκι</b>, σαν λίστες επιλογής, όπως στην εικόνα. Σήμερα
+        γράφεις ελεύθερο κείμενο με προτάσεις από κάτω. Το βελάκι αλλάζει μόνο την όψη· ο τρόπος που
+        γράφεις μένει ίδιος.</li>
+      <li><b>✔ «Ακολουθεί τη θέση του κατόχου» και η διαδρομή της θέσης</b> στην ίδια γραμμή·
+        όταν η διαδρομή δεν χωρά, κόβεται με «…» και φαίνεται ολόκληρη στην υπόδειξη.</li>
+    </ol>
+  </div>
+
+  <div class="pair">
+    <!-- ======================= ΤΩΡΑ ======================= -->
+    <div class="frame-wrap">
+      <div class="frame-label">Τώρα <span class="badge bad">σημερινή μορφή</span></div>
+      <div class="stage">
+        <div class="dlg now">
+          <div class="ttl">Επεξεργασία εξοπλισμού</div>
+          <div class="body">
+            <div class="field"><span class="lbl">Κωδικός</span>3438</div>
+            <div class="field ph" style="min-height:70px">Σημειώσεις</div>
+            <div>
+              <div class="field ph">Αναγνωριστικό Lansweeper</div>
+              <div class="helper">Κενό = στέλνεται αυτόματα η τιμή PC3438</div>
+            </div>
+            <div>
+              <div class="field ph">Σελίδα Lansweeper (AssetID)</div>
+              <div class="helper">Επικολλήστε τη διεύθυνση της σελίδας του μηχανήματος.</div>
+            </div>
+            <div class="sub">Εμφάνιση στην κλήση: Επιλέξτε «Όλα» ή ένα μόνο εργαλείο για αυτόν τον εξοπλισμό.</div>
+            <div class="tile"><span class="grow">Όλα τα εργαλεία</span>▾</div>
+            <div class="sub">Παράμετροι ανά εργαλείο
+              <small>Εμφανίζονται με σειρά προτεραιότητας. Αφήστε κενό για απενεργοποίηση — το VNC κρατά τον προεπιλεγμένο στόχο (PC + κωδικός).</small></div>
+            <div class="tile"><span class="grow">TightVNC - Διεύθυνση (IP ή όνομα υπολογιστή)</span>ⓘ</div>
+            <div class="tile"><span class="grow">Απομακρυσμένη - Διεύθυνση (IP ή όνομα υπολογιστή)</span>ⓘ</div>
+            <div class="tile"><span class="grow">Κωδικός AnyDesk</span>ⓘ</div>
+            <div class="row2">
+              <div><div class="field disabled"><span class="lbl">Τμήμα</span>Χρηματικό</div>
+                <div class="helper">Καθορίζεται από τον κάτοχο</div></div>
+              <div class="field ph"><span class="lbl">Τοποθεσία</span>Στην πόρτα αριστερά</div>
+            </div>
+            <div class="sub">☑ Ακολουθεί τη θέση του κατόχου</div>
+            <div class="crumb">Παλιό › 1ος - Γραφεία › Χρηματικό › Στην πόρτα αριστερά</div>
+            <div class="field"><span class="lbl">Κάτοχος</span>Νατάσσα Βαμβακά (Χρηματικό)</div>
+          </div>
+          <div class="acts">
+            <button class="btn-text">Ακύρωση</button>
+            <button class="btn-filled off">Αποθήκευση</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================= ΠΡΟΤΕΙΝΟΜΕΝΟ ======================= -->
+    <div class="frame-wrap">
+      <div class="frame-label">Προτεινόμενο <span class="badge good">νέα μορφή</span></div>
+      <div class="stage">
+        <div class="dlg new">
+          <div class="head">
+            <div class="tile-ic">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+            </div>
+            <h3>Επεξεργασία εξοπλισμού</h3>
+            <button class="x" title="Κλείσιμο (όπως η Ακύρωση)">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+
+          <div class="body">
+            <!-- Κωδικός -->
+            <div class="code-field">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#49454f" stroke-width="2"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/></svg>
+              <div class="txt"><small>Κωδικός *</small><b>3438</b></div>
+            </div>
+
+            <!-- Σημειώσεις + Lansweeper -->
+            <div class="grid2">
+              <div class="card fill">
+                <div class="card-h">
+                  <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#6750a4" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+                  Βασικά στοιχεία
+                </div>
+                <div class="card-b">
+                  <div style="font-size:.78rem;color:var(--m3-muted);margin-bottom:4px">Σημειώσεις</div>
+                  <textarea class="notes-area" placeholder="Προσθέστε σημειώσεις για τον εξοπλισμό…"></textarea>
+                </div>
+              </div>
+
+              <div class="card ls">
+                <div class="card-h">
+                  <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#0f6b45" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                  Lansweeper
+                </div>
+                <div class="card-b">
+                  <div class="mini-input">
+                    <div class="t"><small>Αναγνωριστικό Lansweeper</small><span class="ph">PC3438</span></div>
+                  </div>
+                  <div class="helper">Κενό = στέλνεται αυτόματα η τιμή PC3438</div>
+                  <div class="mini-input" style="margin-top:10px">
+                    <div class="t"><small>Σελίδα Lansweeper (AssetID)</small><span class="ph">—</span></div>
+                  </div>
+                  <div class="helper">Επικολλήστε τη διεύθυνση της σελίδας του μηχανήματος.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Εμφάνιση στην κλήση -->
+            <div class="card">
+              <div class="card-h">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#6750a4" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>
+                Εμφάνιση στην κλήση
+              </div>
+              <div class="card-b">
+                <div class="helper" style="margin:0 0 8px">Επιλέξτε «Όλα» ή ένα μόνο εργαλείο για αυτόν τον εξοπλισμό.</div>
+                <div class="select"><span class="grow">Όλα τα εργαλεία</span>
+                  <svg class="i" viewBox="0 0 24 24" fill="#49454f"><path d="M7 10l5 5 5-5z"/></svg></div>
+              </div>
+            </div>
+
+            <!-- Απομακρυσμένη σύνδεση -->
+            <div>
+              <div class="section-title">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#6750a4" stroke-width="2"><rect x="2" y="4" width="13" height="10" rx="1.5"/><rect x="9" y="10" width="13" height="10" rx="1.5"/></svg>
+                Απομακρυσμένη σύνδεση
+              </div>
+              <div class="section-sub" style="margin:2px 0 10px 30px">Εμφανίζονται με σειρά προτεραιότητας. Αφήστε κενό για απενεργοποίηση — το VNC κρατά τον προεπιλεγμένο στόχο (PC + κωδικός).</div>
+
+              <div class="tool">
+                <div class="tool-h"><span class="logo" style="background:#3b82f6">VNC</span>
+                  <span class="grow">TightVNC - Διεύθυνση (IP ή όνομα υπολογιστή)</span>
+                  <svg class="i chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+                <div class="tool-b"><input placeholder="Κενό = PC3438" /></div>
+              </div>
+              <div class="tool">
+                <div class="tool-h"><span class="logo" style="background:#16a34a">RDP</span>
+                  <span class="grow">Απομακρυσμένη - Διεύθυνση (IP ή όνομα υπολογιστή)</span>
+                  <svg class="i chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+                <div class="tool-b"><input placeholder="IP ή όνομα υπολογιστή" /></div>
+              </div>
+              <div class="tool">
+                <div class="tool-h"><span class="logo" style="background:#ef4444">AD</span>
+                  <span class="grow">Κωδικός AnyDesk</span>
+                  <svg class="i chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+                <div class="tool-b"><input placeholder="π.χ. 123 456 789" /></div>
+              </div>
+            </div>
+
+            <!-- Τμήμα / Τοποθεσία -->
+            <div class="grid2">
+              <div>
+                <div class="place disabled" id="deptBox">
+                  <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5"/></svg>
+                  <div class="t"><small>Τμήμα</small>Χρηματικό</div>
+                  <svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
+                </div>
+                <div class="helper" id="deptHelp">Καθορίζεται από τον κάτοχο</div>
+              </div>
+              <div class="place disabled" id="locBox">
+                <svg class="i" viewBox="0 0 24 24" fill="#6750a4"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg>
+                <div class="t"><small>Τοποθεσία</small>Στην πόρτα αριστερά</div>
+                <svg class="i" viewBox="0 0 24 24" fill="#49454f"><path d="M7 10l5 5 5-5z"/></svg>
+              </div>
+            </div>
+
+            <div class="follow-row">
+              <label><input type="checkbox" id="follow" checked /> Ακολουθεί τη θέση του κατόχου</label>
+              <span class="crumb" title="Παλιό › 1ος - Γραφεία › Χρηματικό › Στην πόρτα αριστερά"><span>Παλιό › 1ος - Γραφεία › Χρηματικό › Στην πόρτα αριστερά</span></span>
+            </div>
+
+            <!-- Κάτοχος -->
+            <div class="owner">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="#6750a4" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+              <div class="t"><small>Κάτοχος</small>Νατάσσα Βαμβακά (Χρηματικό)</div>
+              <button class="ic-btn" title="Χωρίς κάτοχο">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="acts">
+            <button class="btn-tonal">Ακύρωση</button>
+            <button class="btn-filled">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>
+              Αποθήκευση
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('.new .tool-h').forEach(function (h) {
+    h.addEventListener('click', function () { h.parentElement.classList.toggle('open'); });
+  });
+  var follow = document.getElementById('follow');
+  var loc = document.getElementById('locBox');
+  follow.addEventListener('change', function () {
+    loc.classList.toggle('disabled', follow.checked);
+  });
+</script>
+</body>
+</html>

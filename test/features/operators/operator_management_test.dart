@@ -324,5 +324,56 @@ void main() {
         expect(CurrentOperator.auditName, 'Εγώ');
       },
     );
+    test(
+      'δημιουργία: αποτυχία του Ιστορικού δεν αφήνει προφίλ χωρίς ίχνος',
+      () async {
+        await db.execute(
+          "CREATE TRIGGER break_audit BEFORE INSERT ON audit_log "
+          "BEGIN SELECT RAISE(ABORT, 'σπασμένο Ιστορικό'); END",
+        );
+
+        await expectLater(
+          management.create(
+            displayName: 'Γραφείο ΤΕΠ',
+            now: DateTime(2026, 8, 19),
+          ),
+          throwsA(anything),
+        );
+
+        expect(await repository.count(), 0);
+      },
+    );
+
+    test(
+      'αλλαγή προφίλ: αποτυχία του Ιστορικού δεν αφήνει αλλαγή χωρίς ίχνος',
+      () async {
+        final admin = await seedAdmin();
+        final original = (await management.create(
+          displayName: 'Γραφείο ΤΕΠ',
+          now: DateTime(2026, 8, 19),
+        )).operator!;
+        CurrentOperator.activate(admin);
+        await db.execute(
+          "CREATE TRIGGER break_audit BEFORE INSERT ON audit_log "
+          "BEGIN SELECT RAISE(ABORT, 'σπασμένο Ιστορικό'); END",
+        );
+
+        await expectLater(
+          management.save(
+            original,
+            displayName: 'Γραφείο ΤΕΠ (νυχτερινή)',
+            windowsAccount: null,
+            isAdmin: false,
+            isActive: true,
+          ),
+          throwsA(anything),
+        );
+
+        expect(
+          (await repository.findById(original.id!))!.displayName,
+          'Γραφείο ΤΕΠ',
+        );
+      },
+    );
   });
 }

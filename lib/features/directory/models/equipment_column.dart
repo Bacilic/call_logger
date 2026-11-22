@@ -129,12 +129,6 @@ class EquipmentColumn implements CatalogColumn {
     (row) => row.$1.code ?? '–',
     (row) => row.$1.code ?? '',
   );
-  static final type = EquipmentColumn(
-    'type',
-    'Τύπος',
-    (row) => row.$1.type ?? '–',
-    (row) => row.$1.type ?? '',
-  );
 
   /// Κείμενο όταν δεν υπάρχει συνδεδεμένος κάτοχος (user_equipment).
   static const String emptyOwnerDisplayLabel = 'Χωρίς κάτοχο';
@@ -183,12 +177,11 @@ class EquipmentColumn implements CatalogColumn {
     (row) => row.$1.defaultRemoteTool ?? '',
   );
 
-  /// Προεπιλεγμένες ορατές στήλες (επιλογή, id, κωδικός, τύπος, κάτοχος).
+  /// Προεπιλεγμένες ορατές στήλες (επιλογή, id, κωδικός, κάτοχος).
   static final List<EquipmentColumn> defaults = [
     selection,
     id,
     code,
-    type,
     owner,
   ];
 
@@ -200,7 +193,6 @@ class EquipmentColumn implements CatalogColumn {
     selection,
     id,
     code,
-    type,
     owner,
     department,
     location,

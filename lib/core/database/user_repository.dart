@@ -4,7 +4,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../features/directory/services/directory_save_conflict.dart';
 import '../directory/phone_department_policy.dart';
-import '../utils/phone_list_parser.dart';
 import 'user_delete_equipment_policy.dart';
 import 'user_delete_phone_policy.dart';
 import 'audit_service.dart';
@@ -602,71 +601,6 @@ class UserRepository {
         auditOriginSuffix: auditOriginSuffix,
       ),
     );
-  }
-
-  Future<void> bulkUpdateUsers(
-    List<int> ids,
-    Map<String, dynamic> changes,
-  ) async {
-    if (ids.isEmpty || changes.isEmpty) return;
-    final map = Map<String, dynamic>.from(changes);
-    map.remove('id');
-    final phoneBulk = map.remove('phone') as String?;
-    if (map.isEmpty && phoneBulk == null) return;
-
-    if (phoneBulk != null) {
-      final list = PhoneListParser.splitPhones(phoneBulk);
-      for (final id in ids) {
-        final userRows = await db.query(
-          'users',
-          columns: ['department_id'],
-          where: 'id = ?',
-          whereArgs: [id],
-          limit: 1,
-        );
-        final deptId =
-            map['department_id'] as int? ??
-            (userRows.isEmpty ? null : userRows.first['department_id'] as int?);
-        await _validateUserPhoneAssignmentPolicy(
-          phones: list,
-          targetDepartmentId: deptId,
-          excludeUserId: id,
-        );
-      }
-    }
-
-    await db.transaction((txn) async {
-      if (map.isNotEmpty) {
-        for (final id in ids) {
-          await txn.update('users', map, where: 'id = ?', whereArgs: [id]);
-        }
-      }
-      if (phoneBulk != null) {
-        final list = PhoneListParser.splitPhones(phoneBulk);
-        for (final id in ids) {
-          await _support.replaceUserPhonesInTxn(txn, id, list);
-        }
-      }
-      final user = _support.auditPerformingUser();
-      final fields = Map<String, dynamic>.from(map);
-      if (phoneBulk != null) {
-        fields['phone'] = phoneBulk;
-      }
-      if (fields.containsKey('department_id')) {
-        await _support.applyDepartmentAuditText(txn, fields);
-      }
-      if (fields.isNotEmpty) {
-        await AuditService.logBulk(
-          txn,
-          action: 'ΜΑΖΙΚΗ ΕΝΗΜΕΡΩΣΗ',
-          userPerforming: user,
-          entityType: AuditEntityTypes.bulkUsers,
-          affectedIds: ids,
-          appliedFields: fields,
-          details: 'bulkUpdateUsers ids=${ids.length}',
-        );
-      }
-    });
   }
 
   /// Τηλέφωνα που μένουν χωρίς κάτοχο όταν διαγραφούν οι [userIds].

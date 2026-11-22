@@ -293,28 +293,6 @@ class LampCrossCheckService {
         );
       }
 
-      if (rules.equipmentTypeEnabled) {
-        final type = item.type?.trim() ?? '';
-        final category = lamp.categoryName;
-        if (type.isNotEmpty &&
-            category.isNotEmpty &&
-            !_sameMeaning(type, category)) {
-          findings.add(
-            LampCrossCheckFinding(
-              kind: LampCrossCheckKind.equipmentType,
-              title: 'Το είδος διαφέρει από την κατηγορία της Λάμπας',
-              entityKind: CatalogEntityKind.equipment,
-              entityId: id,
-              entityLabel: label,
-              focusedField: 'type',
-              catalogValue: type,
-              lampValue: category,
-              note: 'Συνήθως σημαίνει ότι ο κωδικός δείχνει σε άλλο μηχάνημα',
-            ),
-          );
-        }
-      }
-
       if (rules.equipmentOwnerEnabled) {
         final catalogOwners = [
           for (final userId in ownerUserIdsByEquipmentId[id] ?? const <int>[])
@@ -459,11 +437,8 @@ class LampCrossCheckService {
     EquipmentModel item,
     Map<int, DepartmentModel> departmentsById,
   ) {
-    final parts = <String>[
-      item.type?.trim() ?? '',
-      departmentsById[item.departmentId]?.name ?? '',
-    ].where((part) => part.isNotEmpty).toList();
-    return parts.isEmpty ? 'Χωρίς είδος και τμήμα' : parts.join(' · ');
+    final department = departmentsById[item.departmentId]?.name ?? '';
+    return department.isEmpty ? 'Χωρίς τμήμα' : department;
   }
 
   /// Μηχάνημα που γράφτηκε **μετά** το πάγωμα της Λάμπας.

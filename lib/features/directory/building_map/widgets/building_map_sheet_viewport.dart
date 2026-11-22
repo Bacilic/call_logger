@@ -110,6 +110,11 @@ class _BuildingMapSheetViewportState
   int? _pendingMapDisplayNameDeptId;
   String? _pendingMapDisplayNameText;
 
+  /// Χρώμα περιοχής που διαλέχτηκε στη μπάρα επεξεργασίας και περιμένει το
+  /// ✓ — ως τότε φαίνεται μόνο στον χάρτη, ως προεπισκόπηση· το ✕ το πετάει.
+  int? _pendingMapColorDeptId;
+  String? _pendingMapColorHex;
+
   /// Native κέρσορες (Windows/desktop)· το [custom_mouse_cursor] τους περνά στο σύστημα.
   CustomMouseCursor? _nativeSelectHandCursor;
   CustomMouseCursor? _nativeDrawCrossCursor;
@@ -329,7 +334,48 @@ class _BuildingMapSheetViewportState
       draft: draft,
       sheetStr: widget.sheetStr,
       editedMapName: dept?.id == null ? null : _editedMapNameFor(dept!.id!),
+      editedColor: dept?.id == null ? null : _editedMapColorFor(dept!.id!),
     );
+  }
+
+  /// Το χρώμα του προσχεδίου για το τμήμα, ή `null` αν δεν το άγγιξε.
+  String? _editedMapColorFor(int departmentId) =>
+      _pendingMapColorDeptId == departmentId ? _pendingMapColorHex : null;
+
+  void _clearPendingMapColor() {
+    _pendingMapColorDeptId = null;
+    _pendingMapColorHex = null;
+  }
+
+  /// Τα τμήματα όπως τα ζωγραφίζει ο χάρτης: με το χρώμα του προσχεδίου,
+  /// όπου υπάρχει, ώστε η προεπισκόπηση να φαίνεται πριν από το ✓.
+  List<DepartmentModel> _departmentsWithPendingColor(
+    List<DepartmentModel> departments,
+  ) {
+    final id = _pendingMapColorDeptId;
+    final hex = _pendingMapColorHex;
+    if (id == null || hex == null) return departments;
+    return [
+      for (final d in departments) d.id == id ? d.copyWith(color: hex) : d,
+    ];
+  }
+
+  /// Επιλογή χρώματος μέσα στην επεξεργασία: γίνεται μέρος του προσχεδίου.
+  Future<void> _pickDraftMapColor(DepartmentModel dept) async {
+    final id = dept.id;
+    if (!mounted || id == null) return;
+    final initial =
+        tryParseDepartmentHex(_editedMapColorFor(id) ?? dept.color) ??
+        const Color(0xFF1976D2);
+    final picked = await showBuildingMapFillColorPicker(
+      context,
+      initialColor: initial,
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      _pendingMapColorDeptId = id;
+      _pendingMapColorHex = colorToDepartmentHex(picked);
+    });
   }
 
   /// Η επωνυμία χάρτη που έγραψε ο χρήστης για το τμήμα και δεν έχει
@@ -470,8 +516,14 @@ class _BuildingMapSheetViewportState
           floorId: floorId,
           floors: floors,
           editedMapName: _editedMapNameFor(dept.id!),
+          editedColor: _editedMapColorFor(dept.id!),
         );
     if (nameSaved != null) _clearLocalMapDisplayName(dept.id!);
+    // Η επεξεργασία έκλεισε (το ✓ πέρασε): το προσχέδιο χρώματος δεν
+    // χρειάζεται πια — το αποθηκευμένο χρώμα έρχεται από τον Κατάλογο.
+    if (ref.read(buildingMapDraftShapeProvider) == null) {
+      _clearPendingMapColor();
+    }
     if (mounted) setState(() {});
   }
 
@@ -1083,7 +1135,9 @@ class _BuildingMapSheetViewportState
                             CustomPaint(
                               painter: BuildingMapSheetPainter(
                                 sheetIdString: w.sheetStr,
-                                departments: w.activeDepartments,
+                                departments: _departmentsWithPendingColor(
+                                  w.activeDepartments,
+                                ),
                                 rotationRadians: effectiveRotRad,
                                 toolMode: toolMode,
                                 highlightDepartmentId: deptToMap,
@@ -1332,6 +1386,9 @@ class _BuildingMapSheetViewportState
                                             _pendingMapDisplayNameDeptId = null;
                                             _pendingMapDisplayNameText = null;
                                           }
+                                          // Το ✕ πετά και το χρώμα του
+                                          // προσχεδίου.
+                                          _clearPendingMapColor();
                                           final fromSelection = ref.read(
                                             buildingMapEditFromSelectionTapProvider,
                                           );
@@ -1370,7 +1427,7 @@ class _BuildingMapSheetViewportState
                                               w.currentSheetId == null) {
                                             return;
                                           }
-                                          await _changeMapFillColorForDepartment(
+                                          await _pickDraftMapColor(
                                             selectedDept!,
                                           );
                                         },

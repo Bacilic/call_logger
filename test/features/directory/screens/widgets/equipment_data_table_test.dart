@@ -21,7 +21,6 @@ void main() {
           EquipmentModel(
             id: 1,
             code: 'PC-01',
-            type: 'Desktop',
             remoteParams: const {'2': '10.0.0.1'},
             defaultRemoteTool: '2',
           ),
@@ -81,7 +80,7 @@ void main() {
     tester,
   ) async {
     final items = [
-      (EquipmentModel(id: 2, code: 'PC-02', type: 'Laptop', notes: null), null),
+      (EquipmentModel(id: 2, code: 'PC-02', notes: null), null),
     ];
     final visibleColumns = [
       EquipmentColumn.owner,

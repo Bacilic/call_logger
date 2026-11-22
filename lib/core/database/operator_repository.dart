@@ -4,6 +4,7 @@ import '../../features/operators/services/operator_save_conflict.dart';
 import '../models/operator.dart';
 import '../utils/search_text_normalizer.dart';
 import '../utils/display_text_sort.dart';
+import 'operator_audit.dart';
 
 /// Persistence των χρηστών της εφαρμογής (πίνακας `operators`).
 ///
@@ -144,7 +145,59 @@ class OperatorRepository {
     return null;
   }
 
+  /// Νέο προφίλ **μαζί** με την εγγραφή του στο Ιστορικό, σε μία συναλλαγή:
+  /// ή γράφονται και τα δύο, ή κανένα. Η πύλη για κάθε ενέργεια χρήστη· το
+  /// σκέτο [insert] μένει για στήσιμο δεδομένων χωρίς ίχνος.
+  ///
+  /// Το [beforeAudit] τρέχει ανάμεσα στην εγγραφή και στο Ιστορικό — εκεί η
+  /// πρώτη σύσταση ενεργοποιεί την ταυτότητα, ώστε η εγγραφή να γράψει
+  /// «ποιος» και όχι «—».
+  Future<Operator> insertRecorded(
+    Operator operator, {
+    void Function(Operator created)? beforeAudit,
+  }) {
+    return inTransaction((repository) async {
+      final created = await repository.insert(operator);
+      beforeAudit?.call(created);
+      await OperatorAudit.logCreated(repository.db, created);
+      return created;
+    });
+  }
+
+  /// Αλλαγή προφίλ **μαζί** με την εγγραφή της στο Ιστορικό, σε μία
+  /// συναλλαγή. Ο φρουρός διένεξης του [update] τρέχει μέσα της, με
+  /// αφετηρία το [before].
+  Future<void> updateRecorded(
+    Operator operator, {
+    required Operator before,
+    bool force = false,
+  }) {
+    return inTransaction((repository) async {
+      await repository.update(operator, expected: before, force: force);
+      await OperatorAudit.logUpdated(
+        repository.db,
+        before: before,
+        after: operator,
+      );
+    });
+  }
+
+  /// Τρέχει το [body] μέσα σε συναλλαγή. Αν ο καλών έδωσε ήδη ανοιχτή
+  /// συναλλαγή, γράφει μέσα της: μια φωλιασμένη θα περίμενε τον εαυτό της.
+  Future<T> inTransaction<T>(
+    Future<T> Function(OperatorRepository repository) body,
+  ) {
+    final executor = db;
+    if (executor is Database) {
+      return executor.transaction((txn) => body(OperatorRepository(txn)));
+    }
+    return body(this);
+  }
+
   /// Καταχωρεί νέο προφίλ και επιστρέφει το αποθηκευμένο, με το id του.
+  ///
+  /// **Χωρίς ίχνος στο Ιστορικό.** Οι ενέργειες χρήστη περνούν από το
+  /// [insertRecorded].
   Future<Operator> insert(Operator operator) async {
     final data = Map<String, Object?>.from(operator.toMap())..remove('id');
     final id = await db.insert(tableName, data);
@@ -163,6 +216,9 @@ class OperatorRepository {
   /// άλλαξε και επέλεξε να κρατήσει τη δική του εικόνα.
   ///
   /// Πετά [OperatorStaleException] **πριν** γράψει οτιδήποτε.
+  ///
+  /// **Χωρίς ίχνος στο Ιστορικό.** Οι ενέργειες χρήστη περνούν από το
+  /// [updateRecorded].
   Future<void> update(
     Operator operator, {
     required Operator? expected,

@@ -254,5 +254,30 @@ void main() {
         );
       },
     );
+
+    test(
+      'insertDepartment: αποτυχία του Ιστορικού δεν αφήνει τμήμα χωρίς ίχνος',
+      () async {
+        await db.execute(
+          "CREATE TRIGGER break_audit BEFORE INSERT ON audit_log "
+          "BEGIN SELECT RAISE(ABORT, 'σπασμένο Ιστορικό'); END",
+        );
+        addTearDown(() => db.execute('DROP TRIGGER IF EXISTS break_audit'));
+
+        await expectLater(
+          repo.insertDepartment(departmentRow('Γραμματεία ΤΕΠ')),
+          throwsA(anything),
+        );
+
+        expect(
+          await db.query(
+            'departments',
+            where: 'name = ?',
+            whereArgs: ['Γραμματεία ΤΕΠ'],
+          ),
+          isEmpty,
+        );
+      },
+    );
   });
 }

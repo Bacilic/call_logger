@@ -156,12 +156,8 @@ class AuditEntityPreviewResolver {
     if (rows.isEmpty) return null;
     final r = rows.first;
     final code = r['code_equipment'] as String? ?? '';
-    final type = (r['type'] as String?)?.trim();
     final remoteParams = (r['remote_params'] as String?)?.trim();
     final lines = <String>[];
-    if (type != null && type.isNotEmpty) {
-      lines.add('Τύπος: $type');
-    }
     if (remoteParams != null && remoteParams.isNotEmpty) {
       // Ωμό, όπως το γράφει ο κώδικας στη στήλη — ρητή απαίτηση του Διευθυντή.
       // Είναι διαγνωστική πληροφορία: τα κλειδιά είναι τα id των εργαλείων και

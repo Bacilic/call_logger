@@ -45,10 +45,14 @@ class FormSaveButton extends StatelessWidget {
     required this.label,
     required this.saving,
     required this.onPressed,
+    this.icon,
   });
 
   final String label;
   final bool saving;
+
+  /// Εικονίδιο μπροστά από την ετικέτα· `null` = μόνο κείμενο.
+  final IconData? icon;
 
   /// `null` = ανενεργό για λόγο της φόρμας (π.χ. καμία αλλαγή).
   final VoidCallback? onPressed;
@@ -70,7 +74,16 @@ class FormSaveButton extends StatelessWidget {
                 Text('Αποθηκεύεται…'),
               ],
             )
-          : Text(label),
+          : icon == null
+          ? Text(label)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18),
+                const SizedBox(width: 8),
+                Text(label),
+              ],
+            ),
     );
   }
 }

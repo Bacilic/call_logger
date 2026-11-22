@@ -38,6 +38,24 @@ class EquipmentRepository {
     return int.tryParse('$raw') ?? 0;
   }
 
+  /// Το τμήμα ενός (ενεργού) μηχανήματος· `null` όταν δεν έχει ή δεν βρέθηκε.
+  Future<int?> departmentIdOfEquipment(
+    String code, {
+    DatabaseExecutor? executor,
+  }) async {
+    final c = code.trim();
+    if (c.isEmpty) return null;
+    final rows = await (executor ?? db).query(
+      'equipment',
+      columns: ['department_id'],
+      where: 'code_equipment = ? AND ${DirectorySupport.notDeletedClause}',
+      whereArgs: [c],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['department_id'] as int?;
+  }
+
   Future<int?> getEquipmentIdByCode(
     String code, {
     DatabaseExecutor? executor,
@@ -872,8 +890,8 @@ class EquipmentRepository {
   }
 
   /// Οι κάτοχοι (id υπαλλήλων) ενός μηχανήματος.
-  Future<List<int>> ownerIdsOf(int equipmentId) =>
-      _equipmentOwnerIdsInTxn(db, equipmentId);
+  Future<List<int>> ownerIdsOf(int equipmentId, {DatabaseExecutor? executor}) =>
+      _equipmentOwnerIdsInTxn(executor ?? db, equipmentId);
 
   Future<List<int>> _equipmentOwnerIdsInTxn(
     DatabaseExecutor txn,
@@ -1069,31 +1087,6 @@ class EquipmentRepository {
       }
     }
     return (oldDiff: oldDiff, newDiff: newDiff);
-  }
-
-  Future<void> bulkUpdateEquipments(
-    List<int> ids,
-    Map<String, dynamic> changes,
-  ) async {
-    if (ids.isEmpty || changes.isEmpty) return;
-    final map = Map<String, dynamic>.from(changes);
-    map.remove('id');
-    if (map.isEmpty) return;
-    await db.transaction((txn) async {
-      for (final id in ids) {
-        await txn.update('equipment', map, where: 'id = ?', whereArgs: [id]);
-      }
-      final user = _support.auditPerformingUser();
-      await AuditService.logBulk(
-        txn,
-        action: 'ΜΑΖΙΚΗ ΕΝΗΜΕΡΩΣΗ',
-        userPerforming: user,
-        entityType: AuditEntityTypes.bulkEquipment,
-        affectedIds: ids,
-        appliedFields: map,
-        details: 'bulkUpdateEquipments ids=${ids.length}',
-      );
-    });
   }
 
   Future<void> _deleteEquipmentsInTxn(

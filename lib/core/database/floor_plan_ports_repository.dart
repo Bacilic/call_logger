@@ -190,7 +190,8 @@ class FloorPlanPortsRepository {
 
   /// Οι συνδέσεις πρίζας — patch panel που αγγίζουν τον όροφο [floorId], από
   /// όποια μεριά: η πρίζα μπορεί να είναι εδώ και το patch panel αλλού, ή το
-  /// ανάποδο.
+  /// ανάποδο. Μόνο όσα πίσω καλώδια καταλήγουν σε **πρίζα**: πίσω στο patch
+  /// panel μπορεί να είναι και η σύνδεση με καμπίνα άλλου ορόφου.
   Future<List<FloorPlanPortLink>> linksForFloor(int floorId) async {
     final rows = await db.rawQuery(
       'SELECT oe.port_id AS outlet_port_id, oo.floor_id AS outlet_floor_id, '
@@ -209,10 +210,12 @@ class FloorPlanPortsRepository {
       'LEFT JOIN $_objects c ON c.id = po.cabinet_id '
       'JOIN $_ports op ON op.id = oe.port_id '
       'JOIN $_objects oo ON oo.id = op.object_id '
+      'JOIN $_kinds ok ON ok.id = oo.kind_id '
       'LEFT JOIN $_objects co ON co.id = op.connected_object_id '
       'LEFT JOIN $_kinds ck ON ck.id = co.kind_id '
-      'WHERE pe.side = ? AND (oo.floor_id = ? OR po.floor_id = ?)',
-      [kFloorPlanCableBack, floorId, floorId],
+      'WHERE pe.side = ? AND ok.symbol = ? '
+      'AND (oo.floor_id = ? OR po.floor_id = ?)',
+      [kFloorPlanCableBack, FloorPlanSymbol.outlet.key, floorId, floorId],
     );
     return [
       for (final r in rows)
@@ -245,7 +248,8 @@ class FloorPlanPortsRepository {
         '$e.port_id AS ${e}_port, $e.side AS ${e}_side, '
         '$p.number AS ${e}_number, $p.written_name AS ${e}_written, '
         '$o.id AS ${e}_object, $o.name AS ${e}_name, '
-        '$o.floor_id AS ${e}_floor, $c.name AS ${e}_cabinet, '
+        '$o.floor_id AS ${e}_floor, $c.id AS ${e}_cabinet_id, '
+        '$c.name AS ${e}_cabinet, '
         '$k.symbol AS ${e}_symbol, $k.name AS ${e}_kind, '
         '$o.stack_unit AS ${e}_unit, $o.port_type AS ${e}_type, '
         '$o.port_groups AS ${e}_groups, $p.group_index AS ${e}_group, '
@@ -277,6 +281,7 @@ class FloorPlanPortsRepository {
           objectId: r['${e}_object'] as int,
           objectName: r['${e}_name'] as String?,
           floorId: r['${e}_floor'] as int,
+          cabinetId: r['${e}_cabinet_id'] as int?,
           cabinetName: r['${e}_cabinet'] as String?,
           symbol: FloorPlanSymbol.fromKey(r['${e}_symbol'] as String?),
           kindName: r['${e}_kind'] as String?,
@@ -367,6 +372,52 @@ class FloorPlanPortsRepository {
           linkedPanelName: r['linked_panel'] as String?,
           linkedCabinetName: r['linked_cabinet'] as String?,
           linkedSeparator: r['linked_separator'] as String?,
+        ),
+    ];
+  }
+
+  /// Οι θύρες των συσκευών με πρόσοψη που κάθονται σε καμπίνα **άλλου**
+  /// ορόφου από τον [floorId], με το ποια πλευρά τους έχει ήδη καλώδιο — για
+  /// τη σύνδεση καμπίνας με καμπίνα. Διαβάζεται μόνο όταν ανοίγει η επιλογή.
+  Future<List<FloorPlanOtherFloorPort>> otherFloorPorts(int floorId) async {
+    final symbols = [
+      for (final s in FloorPlanSymbol.values)
+        if (s.hasPortCount) s,
+    ];
+    final rows = await db.rawQuery(
+      'SELECT ${[for (final c in FloorPlanPort.columns) 'p.$c'].join(', ')}, '
+      'o.name AS object_name, o.floor_id, k.symbol, k.name AS kind_name, '
+      'c.id AS cabinet_id, c.name AS cabinet_name, '
+      'EXISTS (SELECT 1 FROM $_ends f WHERE f.port_id = p.id AND f.side = ?) '
+      'AS front_taken, '
+      'EXISTS (SELECT 1 FROM $_ends b WHERE b.port_id = p.id AND b.side = ?) '
+      'AS back_taken '
+      'FROM $_ports p '
+      'JOIN $_objects o ON o.id = p.object_id '
+      'JOIN $_kinds k ON k.id = o.kind_id '
+      'JOIN $_objects c ON c.id = o.cabinet_id '
+      'WHERE o.floor_id <> ? AND k.symbol IN (${_marks(symbols.length)}) '
+      'ORDER BY o.floor_id ASC, c.name ASC, o.name ASC, '
+      'p.group_index ASC, p.number ASC',
+      [
+        kFloorPlanCableFront,
+        kFloorPlanCableBack,
+        floorId,
+        for (final s in symbols) s.key,
+      ],
+    );
+    return [
+      for (final r in rows)
+        FloorPlanOtherFloorPort(
+          port: FloorPlanPort.fromMap(r),
+          floorId: r['floor_id'] as int,
+          cabinetId: r['cabinet_id'] as int,
+          cabinetName: r['cabinet_name'] as String?,
+          objectName: r['object_name'] as String?,
+          kindName: r['kind_name'] as String?,
+          symbol: FloorPlanSymbol.fromKey(r['symbol'] as String?),
+          frontTaken: r['front_taken'] == 1,
+          backTaken: r['back_taken'] == 1,
         ),
     ];
   }

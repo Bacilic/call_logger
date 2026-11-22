@@ -6,12 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database_helper.dart';
 import '../../../core/database/department_repository.dart';
 import '../../../core/database/equipment_repository.dart';
+import '../../../core/database/integrity_service.dart';
 import '../../../core/database/phone_repository.dart';
 import '../../../core/database/user_repository.dart';
 import '../../../core/services/lookup_service.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
 import '../../directory/providers/directory_cache_refresh.dart';
-import '../../tasks/providers/task_service_provider.dart';
 import '../models/equipment_model.dart';
 import 'association_caller_flows.dart';
 import 'association_questions.dart';
@@ -69,38 +69,39 @@ class SmartEntitySelectorAssociation {
     host.lastQuickAddUndo = QuickAddUndoRecord.empty;
 
     final db = await DatabaseHelper.instance.database;
+    final taskId = host.associationQuickTaskId;
     try {
-      await applyQuickAddUndo(
-        record,
-        executor: db,
-        users: UserRepository(db),
-        phones: PhoneRepository(db),
-        equipment: EquipmentRepository(db),
-        departments: DepartmentRepository(db),
+      await db.transaction(
+        (txn) => applyQuickAddUndo(
+          record,
+          executor: txn,
+          users: UserRepository(db),
+          phones: PhoneRepository(db),
+          equipment: EquipmentRepository(db),
+          departments: DepartmentRepository(db),
+          integrity: IntegrityService(db),
+          createdTaskId: taskId,
+        ),
       );
     } catch (e, st) {
-      // Καμία δεύτερη προσπάθεια (απόφαση Διευθυντή 02/10): ο κατάλογος
-      // ξαναδιαβάζεται, ώστε ό,τι έμεινε να φαίνεται και να σβήνεται από
-      // τον Κατάλογο. Η εκκρεμότητα μένει — περιγράφει ό,τι υπάρχει ακόμη.
-      await _refreshAfterFailure('quick add undo failed', e, st);
+      // Η αναίρεση είναι όλα ή τίποτα, άρα δεν σβήστηκε τίποτα: η προσφορά
+      // επιστρέφει ώστε ο χρήστης να ξαναδοκιμάσει (απόφαση Διευθυντή
+      // 22/11/2026 — αντικαθιστά το «καμία δεύτερη προσπάθεια» της 02/10,
+      // που ίσχυε όσο μια αποτυχία άφηνε μισή αναίρεση).
+      developer.log(
+        'quick add undo failed',
+        name: 'SmartEntitySelectorNotifier',
+        error: e,
+        stackTrace: st,
+      );
+      host.lastQuickAddUndo = record;
       final cause = humanizeUserFacingError(e).trim();
       final causeSentence = cause.endsWith('.') ? cause : '$cause.';
-      return 'Η αναίρεση δεν ολοκληρώθηκε: $causeSentence '
-          'Ό,τι πρόλαβε να σβηστεί έμεινε σβησμένο — ελέγξτε τον Κατάλογο.';
+      return 'Η αναίρεση δεν έγινε: $causeSentence '
+          'Δεν σβήστηκε τίποτα — δοκιμάστε ξανά.';
     }
 
-    final taskId = host.associationQuickTaskId;
     if (taskId != null) {
-      try {
-        await ref.read(taskServiceProvider).deleteTask(taskId);
-      } catch (e, st) {
-        developer.log(
-          'quick add undo: task delete failed',
-          name: 'SmartEntitySelectorNotifier',
-          error: e,
-          stackTrace: st,
-        );
-      }
       host.associationQuickTaskId = null;
       invalidateTaskListProviders(ref);
     }

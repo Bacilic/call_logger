@@ -31,8 +31,10 @@ class CategoryRepository {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getActiveCategoryRows() async {
-    final rows = await db.query(
+  Future<List<Map<String, dynamic>>> getActiveCategoryRows({
+    DatabaseExecutor? executor,
+  }) async {
+    final rows = await (executor ?? db).query(
       'categories',
       columns: ['id', 'name'],
       where: DirectorySupport.notDeletedClause,
@@ -58,10 +60,11 @@ class CategoryRepository {
   Future<bool> categoryNormalizedNameTaken(
     String name, {
     int? excludeId,
+    DatabaseExecutor? executor,
   }) async {
     final key = DatabaseHelper.normalizeCategoryNameForLookup(name);
     if (key.isEmpty) return false;
-    final rows = await getActiveCategoryRows();
+    final rows = await getActiveCategoryRows(executor: executor);
     for (final r in rows) {
       if (excludeId != null && r['id'] == excludeId) continue;
       final n = (r['name'] as String?)?.trim() ?? '';
@@ -71,11 +74,12 @@ class CategoryRepository {
   }
 
   Future<({int id, String name})?> _findSoftDeletedCategoryRowByNormalizedName(
+    DatabaseExecutor executor,
     String input,
   ) async {
     final key = DatabaseHelper.normalizeCategoryNameForLookup(input);
     if (key.isEmpty) return null;
-    final rows = await db.query(
+    final rows = await executor.query(
       'categories',
       columns: ['id', 'name'],
       where: 'COALESCE(is_deleted, 0) = ?',
@@ -100,14 +104,17 @@ class CategoryRepository {
     if (t.isEmpty) {
       throw StateError('Κενό όνομα κατηγορίας.');
     }
-    if (await categoryNormalizedNameTaken(t)) {
-      throw StateError('Υπάρχει ήδη κατηγορία με ισοδύναμο όνομα.');
-    }
-    final soft = await _findSoftDeletedCategoryRowByNormalizedName(t);
-    if (soft != null) {
-      final id = soft.id;
-      final user = _support.auditPerformingUser();
-      await db.transaction((txn) async {
+    final user = _support.auditPerformingUser();
+    // Έλεγχος «υπάρχει ήδη;» και εγγραφή σε ΜΙΑ αποκλειστική συναλλαγή: δύο
+    // αποθηκεύσεις μαζί (διπλό πάτημα, ή δύο σταθμοί στην κοινή βάση) δεν
+    // βλέπουν πια και οι δύο «δεν υπάρχει» — η δεύτερη βρίσκει την πρώτη.
+    return db.transaction((txn) async {
+      if (await categoryNormalizedNameTaken(t, executor: txn)) {
+        throw StateError('Υπάρχει ήδη κατηγορία με ισοδύναμο όνομα.');
+      }
+      final soft = await _findSoftDeletedCategoryRowByNormalizedName(txn, t);
+      if (soft != null) {
+        final id = soft.id;
         await txn.update(
           'categories',
           {'is_deleted': 0, 'name': t},
@@ -128,11 +135,24 @@ class CategoryRepository {
           entityName: t,
         );
         await rebuildSearchIndexInTxn(txn, id);
+        return (id: id, restored: true);
+      }
+      final newId = await txn.insert('categories', {
+        'name': t,
+        'is_deleted': 0,
       });
-      return (id: id, restored: true);
-    }
-    final newId = await db.insert('categories', {'name': t, 'is_deleted': 0});
-    return (id: newId, restored: false);
+      await AuditService.log(
+        txn,
+        action: AuditActions.createCategory,
+        userPerforming: user,
+        details: 'categories id=$newId',
+        entityType: AuditEntityTypes.category,
+        entityId: newId,
+        entityName: t,
+        newValues: {'name': t},
+      );
+      return (id: newId, restored: false);
+    }, exclusive: true);
   }
 
   Future<void> updateCategoryNameAndSyncCalls({

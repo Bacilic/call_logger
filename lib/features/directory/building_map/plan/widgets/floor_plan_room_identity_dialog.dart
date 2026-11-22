@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/utils/search_text_normalizer.dart';
+import '../../../../../core/widgets/lexicon_spell_text_form_field.dart';
+import '../../../../../core/widgets/spell_check_controller.dart';
 import '../../../models/department_model.dart';
 
 /// Τι διάλεξε ο χρήστης για έναν χώρο: τμήμα **ή** ελεύθερο όνομα.
@@ -52,7 +54,7 @@ class _RoomIdentityDialog extends StatefulWidget {
 class _RoomIdentityDialogState extends State<_RoomIdentityDialog> {
   late bool _freeName = widget.currentName != null;
   final _search = TextEditingController();
-  late final _name = TextEditingController(text: widget.currentName ?? '');
+  late final _name = SpellCheckController()..text = widget.currentName ?? '';
 
   @override
   void dispose() {
@@ -62,11 +64,10 @@ class _RoomIdentityDialogState extends State<_RoomIdentityDialog> {
   }
 
   List<DepartmentModel> get _filtered {
-    final q = SearchTextNormalizer.normalizeForSearch(_search.text);
-    if (q.isEmpty) return widget.departments;
+    // Κάθε λέξη χωριστά, σε όποια σειρά — όπως οι αδελφές αναζητήσεις.
     return [
       for (final d in widget.departments)
-        if (SearchTextNormalizer.normalizeForSearch(d.name).contains(q)) d,
+        if (SearchTextNormalizer.containsAllTokens(d.name, _search.text)) d,
     ];
   }
 
@@ -104,14 +105,14 @@ class _RoomIdentityDialogState extends State<_RoomIdentityDialog> {
             ),
             const SizedBox(height: 12),
             if (_freeName) ...[
-              TextField(
+              LexiconSpellTextFormField(
                 controller: _name,
                 autofocus: true,
                 decoration: const InputDecoration(
                   labelText: 'Όνομα χώρου',
                   hintText: 'π.χ. Διάδρομος, Αποθήκη',
                 ),
-                onSubmitted: (_) => _submitName(),
+                onFieldSubmitted: (_) => _submitName(),
               ),
             ] else ...[
               TextField(

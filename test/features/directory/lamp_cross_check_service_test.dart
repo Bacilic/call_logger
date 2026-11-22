@@ -44,14 +44,12 @@ void main() {
     int? ownerId,
     int? officeId,
     String state = 'Σε λειτουργία',
-    String category = '',
   }) {
     return LampEquipmentRecord(
       code: code,
       ownerId: ownerId,
       officeId: officeId,
       stateName: state,
-      categoryName: category,
     );
   }
 
@@ -225,10 +223,10 @@ void main() {
       expect(finding.focusedField, 'code');
       // Ο κωδικός λέγεται ήδη στον τίτλο και στην ετικέτα· η πλευρά του
       // Καταλόγου κρατά ό,τι ΑΛΛΟ ξέρει, και το λέει όταν δεν ξέρει τίποτα.
-      expect(finding.catalogValue, 'Χωρίς είδος και τμήμα');
+      expect(finding.catalogValue, 'Χωρίς τμήμα');
     });
 
-    test('όταν υπάρχουν είδος και τμήμα, η πλευρά του Καταλόγου τα δείχνει', () {
+    test('όταν υπάρχει τμήμα, η πλευρά του Καταλόγου το δείχνει', () {
       final findings = compare(
         const LampCrossCheckRules(),
         departments: [DepartmentModel(id: 5, name: 'Ακτινολογικό')],
@@ -236,13 +234,12 @@ void main() {
           EquipmentModel(
             id: 7,
             code: '5151',
-            type: 'Εκτυπωτής',
             departmentId: 5,
           ),
         ],
         lamp: snapshot(),
       );
-      expect(findings.single.catalogValue, 'Εκτυπωτής · Ακτινολογικό');
+      expect(findings.single.catalogValue, 'Ακτινολογικό');
     });
 
     test('κωδικός πάνω από τον τελευταίο της Λάμπας: καμία γραμμή', () {
@@ -292,26 +289,6 @@ void main() {
         lamp: snapshot(equipment: [machine(3257, state: 'Προς επισκευή')]),
       );
       expect(findings, isEmpty);
-    });
-
-    test('διαφορετικό είδος: εύρημα· ίδιο είδος: σιωπή', () {
-      final findings = compare(
-        const LampCrossCheckRules(),
-        equipment: [EquipmentModel(id: 7, code: '3257', type: 'Εκτυπωτής')],
-        lamp: snapshot(
-          equipment: [machine(3257, category: 'Υπολογιστής')],
-        ),
-      );
-      expect(findings.single.kind, LampCrossCheckKind.equipmentType);
-
-      expect(
-        compare(
-          const LampCrossCheckRules(),
-          equipment: [EquipmentModel(id: 7, code: '3257', type: 'Εκτυπωτής')],
-          lamp: snapshot(equipment: [machine(3257, category: 'Εκτυπωτής')]),
-        ),
-        isEmpty,
-      );
     });
 
     test('άλλος κάτοχος: εύρημα με τα δύο ονόματα', () {
@@ -397,7 +374,6 @@ void main() {
       departmentNameSpellingEnabled: false,
       equipmentMissingInLampEnabled: false,
       equipmentRetiredInLampEnabled: false,
-      equipmentTypeEnabled: false,
     );
     expect(rules.allDisabled, isTrue);
     expect(const LampCrossCheckRules().allDisabled, isFalse);
@@ -406,11 +382,11 @@ void main() {
   test('οι προεπιλογές επιβιώνουν σε κύκλο αποθήκευσης και ανάγνωσης', () {
     const rules = LampCrossCheckRules(
       userMissingInLampEnabled: true,
-      equipmentTypeEnabled: false,
+      equipmentRetiredInLampEnabled: false,
     );
     final restored = LampCrossCheckRules.fromRawJson(rules.toRawJson());
     expect(restored.userMissingInLampEnabled, isTrue);
-    expect(restored.equipmentTypeEnabled, isFalse);
+    expect(restored.equipmentRetiredInLampEnabled, isFalse);
     expect(restored.userNameSpellingEnabled, isTrue);
   });
 

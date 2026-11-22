@@ -247,7 +247,7 @@ void main() {
     );
 
     test(
-      'αναίρεση: αποτυχία στη μέση λέγεται, και η φόρμα ξέρει τι σβήστηκε',
+      'αναίρεση: αποτυχία στη μέση δεν σβήνει τίποτα, και λέγεται',
       () async {
         final container = await containerReady();
         addTearDown(container.dispose);
@@ -274,30 +274,22 @@ void main() {
         final notifier = container.read(callSmartEntityProvider.notifier);
         final summary = await notifier.undoLastQuickAdd();
 
-        expect(summary, startsWith('Η αναίρεση δεν ολοκληρώθηκε: '));
-        expect(
-          summary,
-          endsWith(
-            'Ό,τι πρόλαβε να σβηστεί έμεινε σβησμένο — ελέγξτε τον Κατάλογο.',
-          ),
-        );
-        expect(await deletedFlagOfPhone('5555'), 1);
+        // Η αναίρεση είναι όλα ή τίποτα: μισή αναίρεση δεν υπάρχει.
+        expect(await deletedFlagOfPhone('5555'), 0);
         expect(await deletedFlagOfDepartment('Ακτινολογικό'), 0);
-        expect(
-          container
-              .read(lookupServiceProvider)
-              .value!
-              .service
-              .checkPhoneUsage('5555')
-              .departmentId,
-          isNull,
-          reason: 'ο κατάλογος ξαναδιαβάστηκε — το σβησμένο τηλέφωνο λείπει',
-        );
+        expect(summary, startsWith('Η αναίρεση δεν έγινε: '));
         expect(
           notifier.hasQuickAddUndoOffer,
-          isFalse,
-          reason: 'απόφαση Διευθυντή: καμία δεύτερη προσπάθεια',
+          isTrue,
+          reason: 'απόφαση Διευθυντή 22/11: δεν σβήστηκε τίποτα, άρα '
+              'η αναίρεση μένει διαθέσιμη για δεύτερη προσπάθεια',
         );
+
+        // Η δεύτερη προσπάθεια, χωρίς το εμπόδιο, ολοκληρώνεται.
+        await db.execute('DROP TRIGGER IF EXISTS refuse_department_update');
+        await notifier.undoLastQuickAdd();
+        expect(await deletedFlagOfPhone('5555'), 1);
+        expect(await deletedFlagOfDepartment('Ακτινολογικό'), 1);
       },
     );
   });

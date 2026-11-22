@@ -101,8 +101,12 @@ bool draftHasChangesToSave({
   required DraftDepartmentShape draft,
   required String sheetStr,
   required String? editedMapName,
+  String? editedColor,
 }) {
   if (dept == null) return false;
+  if (mapColorDiffersFromSaved(dept: dept, editedColor: editedColor)) {
+    return true;
+  }
   if (draftShapeDiffersFromSaved(
     dept: dept,
     draft: draft,
@@ -126,13 +130,15 @@ enum MapDisplayNameSaved {
 /// Τι γράφει το ✓ του προσχεδίου: μόνο ό,τι άλλαξε. Η θέση που δεν άλλαξε
 /// δεν ξαναγράφεται — αλλιώς μια σκέτη αλλαγή επωνυμίας θα περνούσε από την
 /// ερώτηση χρώματος ορόφου και θα ανακοίνωνε «θέση» που δεν άγγιξε κανείς.
-({bool saveName, bool savePlacement}) planDraftConfirm({
+({bool saveName, bool savePlacement, bool saveColor}) planDraftConfirm({
   required DepartmentModel dept,
   required DraftDepartmentShape draft,
   required String sheetStr,
   required String? editedMapName,
+  String? editedColor,
 }) {
   return (
+    saveColor: mapColorDiffersFromSaved(dept: dept, editedColor: editedColor),
     saveName:
         editedMapName != null &&
         mapDisplayNameDiffersFromSaved(dept: dept, editedText: editedMapName),
@@ -149,7 +155,29 @@ enum MapDisplayNameSaved {
 String draftConfirmMessage({
   required bool placementSaved,
   required MapDisplayNameSaved? nameSaved,
+  bool colorSaved = false,
 }) {
+  final base = _placementAndNameMessage(placementSaved, nameSaved);
+  if (!colorSaved) return base;
+  if (base.isEmpty) return 'Αποθηκεύτηκε το χρώμα περιοχής.';
+  return '$base Αποθηκεύτηκε και το χρώμα περιοχής.';
+}
+
+/// Το χρώμα που διαλέχτηκε στην επεξεργασία διαφέρει από το αποθηκευμένο;
+/// `null` = δεν άγγιξε το χρώμα.
+bool mapColorDiffersFromSaved({
+  required DepartmentModel dept,
+  required String? editedColor,
+}) {
+  final edited = editedColor?.trim().toUpperCase();
+  if (edited == null || edited.isEmpty) return false;
+  return edited != (dept.color ?? '').trim().toUpperCase();
+}
+
+String _placementAndNameMessage(
+  bool placementSaved,
+  MapDisplayNameSaved? nameSaved,
+) {
   return switch ((placementSaved, nameSaved)) {
     (true, null) => 'Αποθηκεύτηκε η θέση στο χάρτη.',
     (true, MapDisplayNameSaved.custom) =>

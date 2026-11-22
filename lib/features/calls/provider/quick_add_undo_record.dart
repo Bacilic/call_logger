@@ -1,5 +1,6 @@
 import '../../../core/database/department_repository.dart';
 import '../../../core/database/equipment_repository.dart';
+import '../../../core/database/integrity_service.dart';
 import '../../../core/database/phone_repository.dart';
 import '../../../core/database/sqlite_types.dart';
 import '../../../core/database/user_repository.dart';
@@ -93,14 +94,24 @@ String quickAddUndoSummary(QuickAddUndoRecord record) {
 /// **Η σειρά είναι κανόνας, όχι προτίμηση:** πρώτα φεύγουν όσα κατοικούν στο
 /// τμήμα (υπάλληλος, τηλέφωνο, εξοπλισμός) και τελευταίο το ίδιο το τμήμα —
 /// αλλιώς θα σβηνόταν ενώ ακόμη το κατοικεί κάποιος.
+///
+/// **Όλα ή τίποτα:** ο καλών δίνει ως [executor] ανοιχτή συναλλαγή, και κάθε
+/// βήμα — μαζί με την εκκρεμότητα του κύκλου ([createdTaskId]) — γράφει μέσα
+/// της. Μια αποτυχία στη μέση δεν αφήνει μισή αναίρεση.
 Future<void> applyQuickAddUndo(
   QuickAddUndoRecord record, {
-  required DatabaseExecutor executor,
+  required Transaction executor,
   required UserRepository users,
   required PhoneRepository phones,
   required EquipmentRepository equipment,
   required DepartmentRepository departments,
+  required IntegrityService integrity,
+  int? createdTaskId,
 }) async {
+  if (createdTaskId != null) {
+    await integrity.softDeleteTaskInTxn(executor, createdTaskId);
+  }
+
   final createdUserId = record.createdUserId;
   if (createdUserId != null) {
     await users.deleteUsers([createdUserId], executor: executor);
@@ -108,7 +119,10 @@ Future<void> applyQuickAddUndo(
 
   final createdPhone = record.createdPhone?.trim();
   if (createdPhone != null && createdPhone.isNotEmpty) {
-    final id = await phones.getPhoneIdByNumber(createdPhone);
+    final id = await phones.getPhoneIdByNumber(
+      createdPhone,
+      executor: executor,
+    );
     if (id != null) {
       await phones.softDeletePhones([id], executor: executor);
     }
@@ -116,7 +130,10 @@ Future<void> applyQuickAddUndo(
 
   final createdEquipment = record.createdEquipmentCode?.trim();
   if (createdEquipment != null && createdEquipment.isNotEmpty) {
-    final id = await equipment.getEquipmentIdByCode(createdEquipment);
+    final id = await equipment.getEquipmentIdByCode(
+      createdEquipment,
+      executor: executor,
+    );
     if (id != null) {
       await equipment.deleteEquipments([id], executor: executor);
     }
@@ -124,6 +141,8 @@ Future<void> applyQuickAddUndo(
 
   final createdDepartmentId = record.createdDepartmentId;
   if (createdDepartmentId != null) {
-    await departments.softDeleteDepartment(createdDepartmentId);
+    await departments.softDeleteDepartments([
+      createdDepartmentId,
+    ], executor: executor);
   }
 }

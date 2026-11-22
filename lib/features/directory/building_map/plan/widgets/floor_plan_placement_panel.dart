@@ -54,15 +54,14 @@ class _FloorPlanPlacementPanelState extends State<FloorPlanPlacementPanel> {
   }
 
   List<FloorPlanCatalogEntry> get _visible {
-    final query = SearchTextNormalizer.normalizeForSearch(_search.text.trim());
+    // Κάθε λέξη χωριστά, σε όποια σειρά — όπως οι αδελφές αναζητήσεις.
+    final query = _search.text;
     return [
       for (final e in widget.entries)
         if (e.type == _type &&
             (!_floorOnly ||
                 e.departmentIds.any(widget.floorDepartmentIds.contains)) &&
-            (query.isEmpty ||
-                SearchTextNormalizer.normalizeForSearch(e.label)
-                    .contains(query)))
+            SearchTextNormalizer.containsAllTokens(e.label, query))
           e,
     ];
   }

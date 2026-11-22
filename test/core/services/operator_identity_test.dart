@@ -839,5 +839,26 @@ void main() {
 
       expect(await resolve(), isNull);
     });
+    test(
+      'σύσταση: αποτυχία του Ιστορικού δεν αφήνει προφίλ ούτε ενεργή ταυτότητα',
+      () async {
+        await db.execute(
+          "CREATE TRIGGER break_audit BEFORE INSERT ON audit_log "
+          "BEGIN SELECT RAISE(ABORT, 'σπασμένο Ιστορικό'); END",
+        );
+
+        await expectLater(
+          OperatorIdentity.createAndActivate(
+            db,
+            displayName: 'Βλάσης',
+            bindCurrentAccount: false,
+          ),
+          throwsA(anything),
+        );
+
+        expect(await OperatorRepository(db).getAll(), isEmpty);
+        expect(CurrentOperator.active, isNull);
+      },
+    );
   });
 }

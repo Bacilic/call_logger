@@ -3,6 +3,7 @@ import '../../../core/database/equipment_repository.dart';
 import '../../../core/database/phone_repository.dart';
 import '../../../core/database/sqlite_types.dart';
 import '../../../core/database/user_repository.dart';
+import 'department_left_behind_assets.dart';
 import 'user_deletion_undo_record.dart';
 
 /// Υπάλληλος που μεταφέρθηκε αλλού κατά τη διαγραφή τμήματος.
@@ -78,6 +79,7 @@ class DepartmentDeletionUndoRecord {
     required this.equipmentTransfers,
     required this.softDeletedEquipment,
     this.deletedEmployeesUndo,
+    this.leftBehindUndo = DepartmentLeftBehindUndo.empty,
     this.createdDepartmentIds = const [],
   });
 
@@ -91,6 +93,9 @@ class DepartmentDeletionUndoRecord {
   /// Πλήρης αναίρεση για υπαλλήλους που **διαγράφηκαν** (όχι μεταφέρθηκαν) κατά
   /// τη διαγραφή του τμήματος· null αν δεν διαγράφηκε κανένας.
   final UserDeletionUndoRecord? deletedEmployeesUndo;
+
+  /// Ό,τι άφησαν πίσω οι μεταφερόμενοι σε εταιρεία ή εξωτερική μονάδα.
+  final DepartmentLeftBehindUndo leftBehindUndo;
 
   /// Τμήματα που δημιουργήθηκαν ως προορισμοί μεταφοράς σε αυτή τη διαγραφή.
   final List<int> createdDepartmentIds;
@@ -153,6 +158,8 @@ Future<void> applyDepartmentDeletionUndo(
   final departments = DepartmentRepository(db);
 
   await db.transaction((txn) async {
+    await undoDepartmentLeftBehindInTxn(txn, db, record.leftBehindUndo);
+
     final deletedEmployeesUndo = record.deletedEmployeesUndo;
     if (deletedEmployeesUndo != null) {
       await applyUserDeletionUndoInTxn(

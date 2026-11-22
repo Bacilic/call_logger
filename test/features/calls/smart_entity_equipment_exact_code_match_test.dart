@@ -28,10 +28,10 @@ Future<ProviderContainer> _containerWithPrefixCodes() async {
     departmentId: _kDeptId,
   );
   final equipment = [
-    EquipmentModel(id: 506, code: '506', type: 'PC'),
-    EquipmentModel(id: 5067, code: '5067', type: 'PC'),
-    EquipmentModel(id: 5068, code: '5068', type: 'PC'),
-    EquipmentModel(id: 5069, code: '5069', type: 'PC'),
+    EquipmentModel(id: 506, code: '506'),
+    EquipmentModel(id: 5067, code: '5067'),
+    EquipmentModel(id: 5068, code: '5068'),
+    EquipmentModel(id: 5069, code: '5069'),
   ];
   final svc = LookupService.instance;
   svc.resetForReload();

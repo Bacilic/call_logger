@@ -80,7 +80,7 @@ void main() {
       CurrentOperator.activate(
         _operator(
           2,
-          overrides: {AppPermission.manageEquipmentTypes.key: false},
+          overrides: {AppPermission.manageBuildingCatalog.key: false},
         ),
       );
       expect(gate.can(AppPermission.browseDatabase), isTrue);

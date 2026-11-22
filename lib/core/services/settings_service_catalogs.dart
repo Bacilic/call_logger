@@ -30,7 +30,6 @@ class SettingsServiceCatalogs {
       'database_open_max_attempts';
   static const String _keyDictionarySourcePath = 'dictionary_source_path';
   static const String _keyDictionaryExportPath = 'dictionary_export_path';
-  static const String _keyEquipmentTypes = 'equipment_types';
   static const String _keyBuildingCatalog = 'building_catalog';
   static const String _keyDepartmentGroupCatalog = 'department_group_catalog';
   static const String _keyLexiconCategories = 'lexicon_categories';
@@ -285,46 +284,6 @@ class SettingsServiceCatalogs {
     await ScopedSettings.setBool(ProfileSettingKeys.showUpdateOnStartup, value);
   }
 
-  // --- Τύποι εξοπλισμού (app_settings, comma-separated) ---
-
-  /// Τι δείχνει η οθόνη για μια αποθηκευμένη τιμή τύπων εξοπλισμού.
-  ///
-  /// Καθαρή συνάρτηση επίτηδες: ο φρουρός της [setEquipmentTypes] συγκρίνει
-  /// την αφετηρία της οθόνης με το **ίδιο** αποτέλεσμα που θα έδειχνε η οθόνη —
-  /// αλλιώς μια κενή αποθηκευμένη τιμή θα φαινόταν ξένη αλλαγή σε κάθε νέα βάση.
-  static String effectiveEquipmentTypes(String? stored) {
-    final trimmed = stored?.trim() ?? '';
-    return trimmed.isEmpty ? 'Υπολογιστής, Εκτυπωτής' : trimmed;
-  }
-
-  /// Επιστρέφει το ακατέργαστο string τύπων εξοπλισμού (διαχωρισμένα με κόμμα).
-  /// Χρήση στο UI ρυθμίσεων. Προεπιλογή: "Υπολογιστής, Εκτυπωτής".
-  Future<String> getEquipmentTypesRaw() async {
-    final value = _getAppSetting != null
-        ? await _getAppSetting!(_keyEquipmentTypes)
-        : null;
-    return effectiveEquipmentTypes(value);
-  }
-
-  /// Αποθηκεύει τους τύπους εξοπλισμού (comma-separated).
-  ///
-  /// Το [expected] είναι η λίστα **όπως τη φόρτωσε ο διάλογος**. Ο χρήστης
-  /// επεξεργάζεται ελεύθερο κείμενο, οπότε δεν υπάρχει σιωπηλή συγχώνευση που
-  /// να ξέρει αν ένα στοιχείο λείπει επίτηδες: αν κάποιος πρόλαβε, πετιέται
-  /// [SettingsListStaleException] και αποφασίζει ο άνθρωπος. `null` = χωρίς
-  /// αφετηρία, η εγγραφή περνά (και είναι ο τρόπος να γραφτεί «από πάνω»).
-  Future<void> setEquipmentTypes(
-    String value, {
-    required String? expected,
-  }) async {
-    await _writeGuardedList(
-      key: _keyEquipmentTypes,
-      next: value.trim(),
-      expected: expected,
-      effective: effectiveEquipmentTypes,
-    );
-  }
-
   /// Η κοινή εγγραφή ρυθμιζόμενης λίστας, με τον φρουρό μέσα στην ατομική
   /// δέσμευση: ο έλεγχος γίνεται πάνω στην τιμή που μόλις διαβάστηκε, άρα δεν
   /// υπάρχει παράθυρο ανάμεσα στην ανάγνωση και στην εγγραφή.
@@ -415,18 +374,6 @@ class SettingsServiceCatalogs {
     final update = SettingsService.appSettingUpdater;
     if (update == null) return null;
     return update(_keyLampCrossCheckRules, change);
-  }
-
-  /// Επιστρέφει λίστα τύπων για dropdown. Αν η ρύθμιση είναι κενή, επιστρέφει ["Υπολογιστής", "Εκτυπωτής"].
-  Future<List<String>> getEquipmentTypesList() async {
-    final raw = await getEquipmentTypesRaw();
-    final list = raw
-        .split(',')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-    if (list.isEmpty) return ['Υπολογιστής', 'Εκτυπωτής'];
-    return list;
   }
 
   // --- Κατάλογος κτιρίων (app_settings, comma-separated) ---
@@ -578,8 +525,10 @@ class SettingsServiceCatalogs {
 
   /// Τι δείχνει η οθόνη για μια αποθηκευμένη τιμή κατηγοριών λεξικού.
   ///
-  /// Ίδιος ρόλος με την [effectiveEquipmentTypes]: ο φρουρός συγκρίνει με ό,τι
-  /// βλέπει ο άνθρωπος, όχι με το ωμό αποθηκευμένο κείμενο.
+  /// Καθαρή συνάρτηση επίτηδες: ο φρουρός της [setLexiconCategories] συγκρίνει
+  /// την αφετηρία της οθόνης με ό,τι βλέπει ο άνθρωπος, όχι με το ωμό
+  /// αποθηκευμένο κείμενο — αλλιώς μια κενή αποθηκευμένη τιμή θα φαινόταν ξένη
+  /// αλλαγή σε κάθε νέα βάση.
   static String effectiveLexiconCategories(String? stored) {
     if (stored == null || stored.trim().isEmpty) {
       return defaultLexiconCategoriesCsv;
@@ -599,7 +548,11 @@ class SettingsServiceCatalogs {
 
   /// Αποθήκευση κατηγοριών λεξικού (comma-separated).
   ///
-  /// Το [expected] παίζει τον ίδιο ρόλο με της [setEquipmentTypes].
+  /// Το [expected] είναι η λίστα **όπως τη φόρτωσε ο διάλογος**. Ο χρήστης
+  /// επεξεργάζεται ελεύθερο κείμενο, οπότε δεν υπάρχει σιωπηλή συγχώνευση που
+  /// να ξέρει αν ένα στοιχείο λείπει επίτηδες: αν κάποιος πρόλαβε, πετιέται
+  /// [SettingsListStaleException] και αποφασίζει ο άνθρωπος. `null` = χωρίς
+  /// αφετηρία, η εγγραφή περνά (και είναι ο τρόπος να γραφτεί «από πάνω»).
   Future<void> setLexiconCategories(
     String value, {
     required String? expected,

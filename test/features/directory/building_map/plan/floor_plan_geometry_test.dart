@@ -432,6 +432,12 @@ void main() {
     test('προβολή μήκους', () {
       expect(formatCmAsMeters(420), '4,20 μ.');
     });
+
+    test('ανώτατο μήκος: ως το όριο χωρίς ερώτηση, από πάνω με ερώτηση', () {
+      expect(floorPlanLengthNeedsConfirm(15000, 150), isFalse);
+      expect(floorPlanLengthNeedsConfirm(15001, 150), isTrue);
+      expect(floorPlanLengthNeedsConfirm(42000, 150), isTrue);
+    });
   });
 
   group('Ανοίγματα', () {

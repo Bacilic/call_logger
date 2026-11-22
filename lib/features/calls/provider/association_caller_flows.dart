@@ -132,13 +132,35 @@ class AssociationCallerFlows {
     final name = NameParserUtility.stripDisplayDecorations(
       state.normalizedCallerDisplayText,
     );
-    final phone = state.selectedPhone?.trim();
+    final lookup = ref.read(lookupServiceProvider).value?.service;
+    final departmentId = _formDepartmentId(lookup);
+    // Ό,τι είναι ήδη κοινό του τμήματος του νέου καλούντα μένει μόνο κοινό:
+    // η σύνδεση υπάρχει μέσω του τμήματος (απόφαση 30/09, και για τον νέο
+    // καλούντα 19/11/2026). Το κοινό γίνεται προσωπικό μόνο από τον Κατάλογο.
+    bool sharedPhone(String p) =>
+        lookup != null &&
+        departmentId != null &&
+        lookup.isDepartmentSharedPhone(departmentId, p);
+    final ownPhones = PhoneListParser.splitPhones(state.selectedPhone?.trim())
+        .where((p) => !sharedPhone(p))
+        .toList();
+    final phone = ownPhones.isEmpty
+        ? null
+        : PhoneListParser.joinPhones(ownPhones);
     // Εταιρεία δεν γίνεται κάτοχος εξοπλισμού: ο νέος καλών δημιουργείται
     // κανονικά με το τηλέφωνό του, αλλά ο κωδικός του μηχανήματος μένει
-    // αναφορά της κλήσης και δεν δένεται πάνω του.
-    final equipmentCode = state.departmentAcceptsEquipment(lookupBefore)
+    // αναφορά της κλήσης και δεν δένεται πάνω του. Το ίδιο και ο
+    // κοινόχρηστος εξοπλισμός του τμήματός του.
+    final typedEquipment = state.departmentAcceptsEquipment(lookupBefore)
         ? state.equipmentText.trim()
         : '';
+    final equipmentCode =
+        typedEquipment.isNotEmpty &&
+            lookup != null &&
+            departmentId != null &&
+            lookup.isDepartmentSharedEquipment(departmentId, typedEquipment)
+        ? ''
+        : typedEquipment;
     final departmentText = state.departmentText.trim();
     final departmentExisted =
         departmentText.isNotEmpty &&
@@ -150,8 +172,6 @@ class AssociationCallerFlows {
         ? await EquipmentRepository(db).equipmentCodeExists(equipmentCode)
         : false;
 
-    final lookup = ref.read(lookupServiceProvider).value?.service;
-    final departmentId = _formDepartmentId(lookup);
     return (
       name: name,
       parsed: NameParserUtility.parse(name),
@@ -226,9 +246,8 @@ class AssociationCallerFlows {
   ) async {
     var departmentId = input.departmentId;
     if (input.createsDepartment) {
-      departmentId = await DepartmentRepository(
-        db,
-      ).getOrCreateDepartmentIdByName(state.departmentText.trim());
+      departmentId = await DepartmentRepository(db)
+          .getOrCreateDepartmentIdByName(state.departmentText.trim());
     }
     await _applyPhoneResolutions(
       phonesRepo: PhoneRepository(db),
@@ -320,9 +339,8 @@ class AssociationCallerFlows {
     );
     if (!ref.mounted) return _containerGone;
 
-    final refreshedLookup = (await ref.read(
-      lookupServiceProvider.future,
-    )).service;
+    final refreshedLookup = (await ref.read(lookupServiceProvider.future))
+        .service;
     final matchedEquipment = equipTrim.isEmpty
         ? const <EquipmentModel>[]
         : refreshedLookup.findEquipmentsByCode(equipTrim);
@@ -417,18 +435,6 @@ class AssociationCallerFlows {
     bool updatePrimaryDepartment,
   ) async {
     final caller = state.selectedCaller!;
-    final phone = state.hasPhoneAssociation(lookup)
-        ? null
-        : state.selectedPhone?.trim();
-    final eqCode = state.hasEquipmentAssociation(lookup)
-        ? null
-        : state.equipmentText.trim();
-    final hadPhoneWork = phone != null && phone.isNotEmpty;
-    final hadEqWork = eqCode != null && eqCode.isNotEmpty;
-    final newPhoneRow =
-        hadPhoneWork && !await PhoneRepository(db).phoneNumberExists(phone);
-    final newEquipmentRow =
-        hadEqWork && !await EquipmentRepository(db).equipmentCodeExists(eqCode);
     final departmentText = state.departmentText.trim();
     final callerHadNoPrimaryDept =
         caller.departmentId == null &&
@@ -441,6 +447,43 @@ class AssociationCallerFlows {
         (state.hasPendingDepartmentChange &&
             callerHadNoPrimaryDept &&
             departmentText.isNotEmpty);
+    // «Ανήκει ήδη στον καλούντα;» κρίνεται με το τμήμα όπου θα βρίσκεται
+    // **μετά** το «+»: όταν μετακινείται, ό,τι είναι κοινό του νέου του
+    // τμήματος το έχει ήδη μέσω αυτού και δεν γίνεται προσωπικό
+    // (απόφαση 19/11/2026, όπως για τον νέο καλούντα).
+    final movesToDepartmentId = updatesPrimaryDepartment
+        ? _formDepartmentId(lookup)
+        : null;
+    final selectedPhone = state.selectedPhone?.trim() ?? '';
+    final typedEquipment = state.equipmentText.trim();
+    final phone =
+        state.hasPhoneAssociation(lookup) ||
+            (lookup != null &&
+                movesToDepartmentId != null &&
+                selectedPhone.isNotEmpty &&
+                lookup.isDepartmentSharedPhone(
+                  movesToDepartmentId,
+                  selectedPhone,
+                ))
+        ? null
+        : state.selectedPhone?.trim();
+    final eqCode =
+        state.hasEquipmentAssociation(lookup) ||
+            (lookup != null &&
+                movesToDepartmentId != null &&
+                typedEquipment.isNotEmpty &&
+                lookup.isDepartmentSharedEquipment(
+                  movesToDepartmentId,
+                  typedEquipment,
+                ))
+        ? null
+        : typedEquipment;
+    final hadPhoneWork = phone != null && phone.isNotEmpty;
+    final hadEqWork = eqCode != null && eqCode.isNotEmpty;
+    final newPhoneRow =
+        hadPhoneWork && !await PhoneRepository(db).phoneNumberExists(phone);
+    final newEquipmentRow =
+        hadEqWork && !await EquipmentRepository(db).equipmentCodeExists(eqCode);
     final newDepartmentRow =
         updatesPrimaryDepartment &&
         departmentText.isNotEmpty &&
@@ -514,7 +557,12 @@ class AssociationCallerFlows {
         phoneDepartmentId: null,
       );
     }
-    final phoneDepartmentId = caller.departmentId ?? _formDepartmentId(lookup);
+    // Στη μετακίνηση, ερώτηση και μεταφορά του τηλεφώνου λογαριάζουν το
+    // τμήμα όπου πηγαίνει ο καλών, όχι εκείνο που αφήνει (απόφαση
+    // 19/11/2026). Νέο τμήμα χωρίς id ακόμη: μένει το σημερινό.
+    final phoneDepartmentId = movesDepartment
+        ? knownTargetDepartmentId ?? caller.departmentId
+        : caller.departmentId ?? _formDepartmentId(lookup);
     if (context != null && !context.mounted) return null;
     final prepared = await _questions.askPhoneAssociation(
       context: context,
@@ -538,6 +586,12 @@ class AssociationCallerFlows {
 
   /// Οι εγγραφές του υπάρχοντος καλούντα. Επιστρέφει το τμήμα της φόρμας
   /// (δημιουργημένο, αν χρειάστηκε) και αν έγινε κύριο τμήμα του καλούντα.
+  ///
+  /// **Πρώτα η μετακίνηση, μετά οι συνδέσεις.** Η σύνδεση τηλεφώνου ελέγχεται
+  /// με το τμήμα του καλούντα τη στιγμή της εγγραφής· πριν τη μετακίνηση θα
+  /// απορριπτόταν σιωπηλά το κοινό του νέου τμήματος. Και η αποδέσμευση των
+  /// παλιών τηλεφώνων ξαναγράφει τη λίστα του· αν έτρεχε μετά, θα έσβηνε ό,τι
+  /// μόλις συνδέθηκε.
   Future<_ExistingCallerWrite> _writeExistingCaller(
     Database db,
     _ExistingCallerWork work,
@@ -549,6 +603,7 @@ class AssociationCallerFlows {
       resolutions: answers.phoneResolutions,
       targetDepartmentId: answers.phoneDepartmentId,
     );
+    final written = await _moveExistingCallerIfAsked(db, work, answers);
     await UserRepository(db).updateAssociationsIfNeeded(
       work.userId,
       answers.phoneToLink,
@@ -558,16 +613,24 @@ class AssociationCallerFlows {
       EquipmentRepository(db),
       answers.equipmentMove,
     );
+    return written;
+  }
 
+  /// Η αλλαγή κύριου τμήματος, αν ζητήθηκε: το νέο τμήμα και η απάντηση στο
+  /// «τι απογίνονται όσα κουβαλά».
+  Future<_ExistingCallerWrite> _moveExistingCallerIfAsked(
+    Database db,
+    _ExistingCallerWork work,
+    _ExistingCallerAnswers answers,
+  ) async {
     final lookup = ref.read(lookupServiceProvider).value?.service;
     var departmentId = _formDepartmentId(lookup);
     if (work.updatesPrimaryDepartment &&
         state.departmentText.trim().isNotEmpty) {
       // Αν το τμήμα δεν υπάρχει ακόμα στη βάση, το δημιουργούμε ώστε να
       // πάρουμε id.
-      departmentId ??= await DepartmentRepository(
-        db,
-      ).getOrCreateDepartmentIdByName(state.departmentText.trim());
+      departmentId ??= await DepartmentRepository(db)
+          .getOrCreateDepartmentIdByName(state.departmentText.trim());
     }
 
     // Η ερώτηση «τι απογίνονται όσα κουβαλά» έγινε ήδη· εδώ εφαρμόζεται
@@ -580,8 +643,7 @@ class AssociationCallerFlows {
       return (departmentId: departmentId, changed: false);
     }
     // Γράφεται ΜΟΝΟ το τμήμα. Ολόκληρη η καρτέλα από τη μνήμη της φόρμας θα
-    // έσβηνε ό,τι δεν κρατά εκείνη (ψευδώνυμο) και θα ξεδένε το τηλέφωνο
-    // που μόλις συνδέθηκε πιο πάνω.
+    // έσβηνε ό,τι δεν κρατά εκείνη (ψευδώνυμο).
     await UserRepository(db).updateUser(work.userId, <String, dynamic>{
       'department_id': departmentId,
     }, expected: null);
@@ -644,7 +706,6 @@ class AssociationCallerFlows {
           ? EquipmentModel(
               id: s.selectedEquipment?.id,
               code: eqCode,
-              type: s.selectedEquipment?.type,
               notes: s.selectedEquipment?.notes,
             )
           : s.selectedEquipment,
@@ -657,9 +718,8 @@ class AssociationCallerFlows {
       departments: departmentChanged || work.newDepartmentRow,
     );
     if (!ref.mounted) return _containerGone;
-    final refreshedLookup = (await ref.read(
-      lookupServiceProvider.future,
-    )).service;
+    final refreshedLookup = (await ref.read(lookupServiceProvider.future))
+        .service;
     final matchedEquipment = work.hadEqWork
         ? refreshedLookup.findEquipmentsByCode(eqCode!)
         : const <EquipmentModel>[];

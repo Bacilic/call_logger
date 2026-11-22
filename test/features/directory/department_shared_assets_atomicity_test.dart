@@ -10,6 +10,7 @@ import 'package:call_logger/core/database/phone_repository.dart';
 import 'package:call_logger/core/services/lookup_service.dart';
 import 'package:call_logger/features/calls/provider/lookup_provider.dart';
 import 'package:call_logger/features/directory/providers/department_directory_provider.dart';
+import 'package:call_logger/features/directory/services/asset_disconnect_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,5 +87,94 @@ void main() {
         );
       },
     );
+
+    // Τα νέα τμήματα μεταφοράς γεννιούνται ΜΟΝΟ στην εγγραφή, στην ίδια
+    // συναλλαγή: μια ερώτηση που ακυρώνεται πριν, ή μια εγγραφή που σκάει,
+    // δεν αφήνει άδειο τμήμα στον Κατάλογο.
+    group('μεταφορά σε νέο τμήμα', () {
+      Future<int> seed() async {
+        final db = await DatabaseHelper.instance.database;
+        final deptRows = await db.query(
+          'departments',
+          where: 'name = ? AND COALESCE(is_deleted, 0) = 0',
+          whereArgs: [kTestDepartmentName],
+          limit: 1,
+        );
+        final deptId = deptRows.first['id'] as int;
+        await db.insert('equipment', {
+          'code_equipment': 'EQ-ΜΕΤΑΦΟΡΑ',
+          'type': 'Desktop',
+          'department_id': deptId,
+          'is_deleted': 0,
+        });
+        await LookupService.instance.loadFromDatabase(forceRefresh: true);
+        return deptId;
+      }
+
+      Future<int> departmentsNamed(String name) async {
+        final db = await DatabaseHelper.instance.database;
+        return (await db.query(
+          'departments',
+          where: 'name = ? AND COALESCE(is_deleted, 0) = 0',
+          whereArgs: [name],
+        )).length;
+      }
+
+      test(
+        'το νέο τμήμα δημιουργείται με την εγγραφή και παίρνει τον εξοπλισμό',
+        () async {
+          final container = ProviderContainer(
+            overrides: callLoggerTestProviderOverrides(),
+          );
+          addTearDown(container.dispose);
+          await container.read(lookupServiceProvider.future);
+          final deptId = await seed();
+          final notifier = container.read(departmentDirectoryProvider.notifier);
+
+          await notifier.updateDepartmentSharedAssets(
+            deptId,
+            sharedPhones: const [],
+            sharedEquipmentCodes: const [],
+            equipmentTransfers: const {
+              'EQ-ΜΕΤΑΦΟΡΑ': SharedAssetTransferTarget.createNew('Αποθήκη Β'),
+            },
+          );
+
+          expect(await departmentsNamed('Αποθήκη Β'), 1);
+        },
+      );
+
+      test('αποτυχία της εγγραφής δεν αφήνει το νέο τμήμα πίσω', () async {
+        final container = ProviderContainer(
+          overrides: callLoggerTestProviderOverrides(),
+        );
+        addTearDown(container.dispose);
+        await container.read(lookupServiceProvider.future);
+        final deptId = await seed();
+        final db = await DatabaseHelper.instance.database;
+        await db.execute(
+          'CREATE TRIGGER refuse_eq_update BEFORE UPDATE ON equipment '
+          "BEGIN SELECT RAISE(ABORT, 'database is locked'); END",
+        );
+        addTearDown(
+          () => db.execute('DROP TRIGGER IF EXISTS refuse_eq_update'),
+        );
+        final notifier = container.read(departmentDirectoryProvider.notifier);
+
+        await expectLater(
+          notifier.updateDepartmentSharedAssets(
+            deptId,
+            sharedPhones: const [],
+            sharedEquipmentCodes: const [],
+            equipmentTransfers: const {
+              'EQ-ΜΕΤΑΦΟΡΑ': SharedAssetTransferTarget.createNew('Αποθήκη Γ'),
+            },
+          ),
+          throwsA(anything),
+        );
+
+        expect(await departmentsNamed('Αποθήκη Γ'), 0);
+      });
+    });
   });
 }

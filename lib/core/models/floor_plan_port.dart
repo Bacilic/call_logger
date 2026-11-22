@@ -470,16 +470,25 @@ class FloorPlanPortConnection {
 const String kFloorPlanCableBack = 'back';
 const String kFloorPlanCableFront = 'front';
 
-/// Οι τύποι καλωδίου που διαλέγονται (απόφαση 14/11/2026).
+/// Η οπτική ίνα, χωρίς διάκριση μονότροπης/πολύτροπης ή συνδέσμου (απόφαση
+/// Διευθυντή 17/11/2026): στον οργανισμό ενώνει καμπίνες ανάμεσα σε ορόφους.
+const String kFloorPlanFiberCableType = 'Οπτική ίνα';
+
+/// Οι τύποι καλωδίου που διαλέγονται (αποφάσεις 14/11 και 17/11/2026).
 const List<String> kFloorPlanCableTypes = [
   'Cat 5e',
   'Cat 6',
   'Cat 6A',
   'Cat 7',
+  kFloorPlanFiberCableType,
 ];
 
 /// Ο τύπος καλωδίου όταν δεν έχει οριστεί άλλος.
 const String kFloorPlanDefaultCableType = 'Cat 5e';
+
+/// Είναι οπτική ίνα; Τότε ο χάρτης τη ζωγραφίζει με δικό της χρώμα.
+bool floorPlanCableIsFiber(String? type) =>
+    floorPlanCableTypeLabel(type) == kFloorPlanFiberCableType;
 
 /// Ο τύπος όπως φαίνεται: κενό = [kFloorPlanDefaultCableType].
 String floorPlanCableTypeLabel(String? type) {
@@ -532,6 +541,7 @@ class FloorPlanCableEnd {
     required this.floorId,
     this.writtenName,
     this.objectName,
+    this.cabinetId,
     this.cabinetName,
     this.symbol,
     this.kindName,
@@ -549,6 +559,9 @@ class FloorPlanCableEnd {
   final int floorId;
   final String? writtenName;
   final String? objectName;
+
+  /// Η καμπίνα της συσκευής — εκεί ανοίγει το σήμα του άλλου ορόφου.
+  final int? cabinetId;
   final String? cabinetName;
   final FloorPlanSymbol? symbol;
   final String? kindName;
@@ -659,4 +672,43 @@ class FloorPlanPatchPortOption {
   /// Το διαχωριστικό θυρών του patch panel (`null` = αυτόματο).
   final String? panelSeparator;
   final String? cabinetName;
+}
+
+/// Η πλευρά της θύρας που πιάνει η σύνδεση με καμπίνα άλλου ορόφου. Στο patch
+/// panel η πίσω, όπως η πρίζα, ώστε η μπροστινή να μένει για το switch
+/// (απόφαση Διευθυντή 17/11/2026)· στις άλλες συσκευές η μοναδική, μπροστά.
+String floorPlanOtherFloorSide(FloorPlanSymbol? symbol) =>
+    symbol == FloorPlanSymbol.patchPanel
+    ? kFloorPlanCableBack
+    : kFloorPlanCableFront;
+
+/// Μια θύρα συσκευής σε καμπίνα άλλου ορόφου — για τη σύνδεση καμπίνας με
+/// καμπίνα.
+class FloorPlanOtherFloorPort {
+  const FloorPlanOtherFloorPort({
+    required this.port,
+    required this.floorId,
+    required this.cabinetId,
+    required this.frontTaken,
+    required this.backTaken,
+    this.objectName,
+    this.kindName,
+    this.symbol,
+    this.cabinetName,
+  });
+
+  final FloorPlanPort port;
+  final int floorId;
+  final int cabinetId;
+  final bool frontTaken;
+  final bool backTaken;
+  final String? objectName;
+  final String? kindName;
+  final FloorPlanSymbol? symbol;
+  final String? cabinetName;
+
+  /// Ελεύθερη στην πλευρά που θα έπιανε η σύνδεση.
+  bool get free => floorPlanOtherFloorSide(symbol) == kFloorPlanCableBack
+      ? !backTaken
+      : !frontTaken;
 }

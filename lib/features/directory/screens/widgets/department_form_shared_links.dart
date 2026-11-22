@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/database/database_helper.dart';
-import '../../../../core/database/department_repository.dart';
 import '../../../../core/services/lookup_service.dart';
 import '../../services/department_deletion_messages.dart';
 import 'department_form_dialog.dart';
@@ -423,8 +421,8 @@ class DepartmentFormSharedLinks {
     ({
       List<String> sharedPhones,
       List<String> sharedEquipmentCodes,
-      Map<String, int> phoneTransfers,
-      Map<String, int> equipmentTransfers,
+      Map<String, SharedAssetTransferTarget> phoneTransfers,
+      Map<String, SharedAssetTransferTarget> equipmentTransfers,
       List<String> phonesToDelete,
       List<String> equipmentToDelete,
     })?
@@ -462,8 +460,8 @@ class DepartmentFormSharedLinks {
       return (
         sharedPhones: phones,
         sharedEquipmentCodes: equipment,
-        phoneTransfers: <String, int>{},
-        equipmentTransfers: <String, int>{},
+        phoneTransfers: <String, SharedAssetTransferTarget>{},
+        equipmentTransfers: <String, SharedAssetTransferTarget>{},
         phonesToDelete: <String>[],
         equipmentToDelete: <String>[],
       );
@@ -485,7 +483,6 @@ class DepartmentFormSharedLinks {
     var equipmentToDelete = <String>[];
     final phoneTransferTargets = <String, SharedAssetTransferTarget>{};
     final equipmentTransferTargets = <String, SharedAssetTransferTarget>{};
-    final newDeptNames = <String>{};
 
     // Τηλέφωνα και εξοπλισμός είναι γνωστά και τα δύο από τώρα, οπότε ο
     // μετρητής μετρά και τις δύο ερωτήσεις μαζί αντί για «1 από 1» δύο φορές.
@@ -528,7 +525,6 @@ class DepartmentFormSharedLinks {
         ..sort();
       phonesToDelete = phoneBatch.phonesToDelete;
       phoneTransferTargets.addAll(phoneBatch.phoneTransfers);
-      newDeptNames.addAll(phoneBatch.newDepartmentNamesToCreate);
     }
 
     if (sharedOnlyEqRemoved.isNotEmpty) {
@@ -547,48 +543,16 @@ class DepartmentFormSharedLinks {
       // Χωρίς keep: δεν επαναφέρουμε κωδικούς στη λίστα κοινόχρηστων.
       equipmentToDelete = equipmentBatch.equipmentToDelete;
       equipmentTransferTargets.addAll(equipmentBatch.equipmentTransfers);
-      newDeptNames.addAll(equipmentBatch.newDepartmentNamesToCreate);
     }
 
-    final db = await DatabaseHelper.instance.database;
-    final dir = DepartmentRepository(db);
-    final phoneTransfers = <String, int>{};
-    final equipmentTransfers = <String, int>{};
-
-    for (final newName in newDeptNames) {
-      final deptId = await dir.getOrCreateDepartmentIdByName(newName);
-      if (deptId == null) continue;
-      for (final entry in phoneTransferTargets.entries) {
-        if (entry.value.newDepartmentName?.trim() == newName.trim()) {
-          phoneTransfers[entry.key] = deptId;
-        }
-      }
-      for (final entry in equipmentTransferTargets.entries) {
-        if (entry.value.newDepartmentName?.trim() == newName.trim()) {
-          equipmentTransfers[entry.key] = deptId;
-        }
-      }
-    }
-    for (final entry in phoneTransferTargets.entries) {
-      final id = entry.value.departmentId;
-      if (id != null) phoneTransfers[entry.key] = id;
-    }
-    for (final entry in equipmentTransferTargets.entries) {
-      final id = entry.value.departmentId;
-      if (id != null) equipmentTransfers[entry.key] = id;
-    }
-
-    if (newDeptNames.isNotEmpty) {
-      LookupService.instance.resetForReload();
-      await LookupService.instance.loadFromDatabase();
-      await host.widget.notifier.loadDepartments();
-    }
-
+    // Καμία εγγραφή εδώ: τα νέα τμήματα επιστρέφουν ως ΟΝΟΜΑΤΑ και
+    // δημιουργούνται μαζί με την αποθήκευση. Ακύρωση σε επόμενη ερώτηση ή
+    // στη διένεξη δεν αφήνει άδειο τμήμα στον Κατάλογο.
     return (
       sharedPhones: phones,
       sharedEquipmentCodes: equipment,
-      phoneTransfers: phoneTransfers,
-      equipmentTransfers: equipmentTransfers,
+      phoneTransfers: phoneTransferTargets,
+      equipmentTransfers: equipmentTransferTargets,
       phonesToDelete: phonesToDelete,
       equipmentToDelete: equipmentToDelete,
     );
@@ -606,7 +570,7 @@ class DepartmentFormSharedLinks {
   /// `null` σημαίνει ότι ο χρήστης διέκοψε: η αποθήκευση δεν προχωρά.
   Future<
     ({
-      Map<String, int> equipmentTransfers,
+      Map<String, SharedAssetTransferTarget> equipmentTransfers,
       List<String> equipmentToDelete,
       Map<String, Set<int>> equipmentOwnersToUnlink,
     })?
@@ -628,7 +592,7 @@ class DepartmentFormSharedLinks {
     }
     if (ownersByCode.isEmpty) {
       return (
-        equipmentTransfers: <String, int>{},
+        equipmentTransfers: <String, SharedAssetTransferTarget>{},
         equipmentToDelete: <String>[],
         equipmentOwnersToUnlink: <String, Set<int>>{},
       );
@@ -657,29 +621,10 @@ class DepartmentFormSharedLinks {
     );
     if (!host.mounted || batch == null) return null;
 
-    final db = await DatabaseHelper.instance.database;
-    final dir = DepartmentRepository(db);
-    final transfers = <String, int>{};
-    final newDeptNames = <String>{...batch.newDepartmentNamesToCreate};
-    for (final newName in newDeptNames) {
-      final createdId = await dir.getOrCreateDepartmentIdByName(newName);
-      if (createdId == null) continue;
-      for (final entry in batch.equipmentTransfers.entries) {
-        if (entry.value.newDepartmentName?.trim() == newName.trim()) {
-          transfers[entry.key] = createdId;
-        }
-      }
-    }
-    for (final entry in batch.equipmentTransfers.entries) {
-      final id = entry.value.departmentId;
-      if (id != null) transfers[entry.key] = id;
-    }
-
-    if (newDeptNames.isNotEmpty) {
-      LookupService.instance.resetForReload();
-      await LookupService.instance.loadFromDatabase();
-      await host.widget.notifier.loadDepartments();
-    }
+    // Καμία εγγραφή εδώ: τα νέα τμήματα δημιουργούνται με την αποθήκευση.
+    final transfers = <String, SharedAssetTransferTarget>{
+      ...batch.equipmentTransfers,
+    };
 
     // Αποδεσμεύονται μόνο όσα πήραν προορισμό: ό,τι έμεινε αναπάντητο δεν
     // ξεκρεμιέται από τον κάτοχό του.

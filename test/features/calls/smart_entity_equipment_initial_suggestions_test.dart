@@ -40,7 +40,6 @@ EquipmentModel _ownedEquipment() {
   return EquipmentModel(
     id: _kOwnedEquipmentId,
     code: _kOwnedEquipmentCode,
-    type: 'PC',
   );
 }
 
@@ -48,7 +47,6 @@ EquipmentModel _sharedDepartmentEquipment() {
   return EquipmentModel(
     id: _kSharedEquipmentId,
     code: _kSharedEquipmentCode,
-    type: 'PC',
     departmentId: _kDepartmentId,
   );
 }
@@ -170,7 +168,6 @@ void main() {
         final sharedWithOwner = EquipmentModel(
           id: 300,
           code: 'PC-MIXED',
-          type: 'PC',
           departmentId: _kDepartmentId,
         );
         lookup.injectInMemoryCatalogForTests(
@@ -210,7 +207,6 @@ void main() {
       final phoneEquipment = EquipmentModel(
         id: 400,
         code: 'PC-PHONE',
-        type: 'PC',
       );
       lookup.injectInMemoryCatalogForTests(
         users: [userWithPhone],

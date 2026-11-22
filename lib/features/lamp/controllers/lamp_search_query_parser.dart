@@ -56,7 +56,6 @@ class LampSearchQueryParser {
     'ip',
     'mac',
     'vlan',
-    'κόμβος',
     'hostname',
     'υπάλληλος',
     'email',
@@ -168,7 +167,6 @@ class LampSearchQueryParser {
     register(<String>['ip'], <String>['ip_address']);
     register(<String>['mac'], <String>['network_mac']);
     register(<String>['vlan'], <String>['network_vlan']);
-    register(<String>['κόμβος', 'κομβος'], <String>['network_node']);
     register(
       <String>['hostname', 'υπολογιστής', 'υπολογιστης'],
       <String>['network_name'],
@@ -300,15 +298,15 @@ class LampSearchQueryParser {
     );
     final matches = canonicalKeys
         .where(
-          (key) => SearchTextNormalizer.normalizeDictionaryForm(
-            key,
-          ).startsWith(normalizedPrefix),
+          (key) =>
+              SearchTextNormalizer.normalizeDictionaryForm(key)
+                  .startsWith(normalizedPrefix),
         )
         .toList();
     matches.sort(
-      (a, b) => SearchTextNormalizer.normalizeDictionaryForm(
-        a,
-      ).compareTo(SearchTextNormalizer.normalizeDictionaryForm(b)),
+      (a, b) =>
+          SearchTextNormalizer.normalizeDictionaryForm(a)
+              .compareTo(SearchTextNormalizer.normalizeDictionaryForm(b)),
     );
     return matches;
   }

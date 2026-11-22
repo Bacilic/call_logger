@@ -28,8 +28,8 @@ void main() {
     await _pumpChips(
       tester,
       entries: [
-        _entry(EquipmentModel(id: 1, code: '3917', type: 'Υπολογιστής')),
-        _entry(EquipmentModel(id: 2, code: '4102', type: 'Εκτυπωτής')),
+        _entry(EquipmentModel(id: 1, code: '3917')),
+        _entry(EquipmentModel(id: 2, code: '4102')),
       ],
     );
 
@@ -84,16 +84,15 @@ void main() {
           EquipmentModel(
             id: 1,
             code: '3917',
-            type: 'Υπολογιστής',
             location: '1ος - Γραφεία',
           ),
         ),
       );
 
-      expect(text, 'Υπολογιστής — 1ος - Γραφεία');
+      expect(text, '1ος - Γραφεία');
     });
 
-    test('σκέτος κωδικός χωρίς τύπο και τοποθεσία δεν δίνει υπόδειξη', () {
+    test('σκέτος κωδικός χωρίς τοποθεσία δεν δίνει υπόδειξη', () {
       expect(
         userEquipmentChipTooltip(_entry(EquipmentModel(id: 1, code: '3698'))),
         isNull,
@@ -108,15 +107,15 @@ void main() {
       expect(text, 'Κοινόχρηστος: τον κρατούν 3 υπάλληλοι.');
     });
 
-    test('τύπος και κοινόχρηστος μπαίνουν σε δικές τους γραμμές', () {
+    test('τοποθεσία και κοινόχρηστος μπαίνουν σε δικές τους γραμμές', () {
       final text = userEquipmentChipTooltip(
         _entry(
-          EquipmentModel(id: 1, code: '4102', type: 'Εκτυπωτής'),
+          EquipmentModel(id: 1, code: '4102', location: 'Διάδρομος'),
           owners: 2,
         ),
       );
 
-      expect(text, 'Εκτυπωτής\nΚοινόχρηστος: τον κρατούν 2 υπάλληλοι.');
+      expect(text, 'Διάδρομος\nΚοινόχρηστος: τον κρατούν 2 υπάλληλοι.');
     });
   });
 }

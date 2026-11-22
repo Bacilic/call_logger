@@ -422,4 +422,72 @@ void main() {
       );
     });
   });
+
+  /// Οι εγγραφές Ιστορικού που αφορούν τα [ids] του τύπου [entityType].
+  Future<int> auditRowsFor(String entityType, List<int> ids) async {
+    final rows = await db.query(
+      'audit_log',
+      where:
+          'entity_type = ? AND entity_id IN (${List.filled(ids.length, '?').join(',')})',
+      whereArgs: [entityType, ...ids],
+    );
+    return rows.length;
+  }
+
+  group('Ιστορικό: μία εγγραφή ανά μηχάνημα', () {
+    test('μαζική αλλαγή σημειώσεων και η αναίρεσή της', () async {
+      final a = await insertEquipment('EQ-H1', notes: 'παλιά');
+      final b = await insertEquipment('EQ-H2');
+      await db.delete('audit_log');
+
+      late BulkActionUndoRecord record;
+      await db.transaction((txn) async {
+        record = await applyBulkEquipmentFieldInTxn(
+          txn,
+          db,
+          rows: [
+            row(EquipmentModel(id: a, code: 'EQ-H1', notes: 'παλιά')),
+            row(EquipmentModel(id: b, code: 'EQ-H2')),
+          ],
+          column: 'notes',
+          value: 'αντικαταστάθηκε τροφοδοτικό',
+        );
+      });
+      expect(await auditRowsFor('equipment', [a]), 1);
+      expect(await auditRowsFor('equipment', [b]), 1);
+
+      await applyBulkActionUndo(db, record);
+      expect(await auditRowsFor('equipment', [a]), 2);
+      expect(await auditRowsFor('equipment', [b]), 2);
+    });
+
+    test('μαζική μεταφορά σε τμήμα γράφει την αλλαγή τμήματος', () async {
+      final from = await insertDepartment('Παλιό Τμήμα');
+      final to = await insertDepartment('Νέο Τμήμα');
+      final a = await insertEquipment('EQ-H3', departmentId: from);
+      await db.delete('audit_log');
+
+      final plan = buildBulkEquipmentTransferPlan(
+        selectedRows: [
+          row(EquipmentModel(id: a, code: 'EQ-H3', departmentId: from)),
+        ],
+        target: SharedAssetTransferTarget.existing(to),
+        targetDisplayName: 'Νέο Τμήμα',
+        ownersByEquipmentId: const {},
+      );
+      await db.transaction(
+        (txn) => applyBulkEquipmentTransferInTxn(txn, db, plan),
+      );
+
+      final rows = await db.query(
+        'audit_log',
+        where: 'entity_type = ? AND entity_id = ?',
+        whereArgs: ['equipment', a],
+      );
+      expect(
+        rows.where((r) => '${r['new_values_json']}'.contains('department_id')),
+        hasLength(1),
+      );
+    });
+  });
 }

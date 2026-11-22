@@ -578,6 +578,37 @@ Future<void> snoozeTask(BuildContext context, WidgetRef ref, Task task) async {
   }
 }
 
+/// Η διαγραφή με τον φρουρό «άλλαξε από άλλον στο μεταξύ;». Ο χρήστης
+/// μαθαίνει ποιος τον πρόλαβε και αποφασίζει· αν η οθόνη έχει ήδη κλείσει και
+/// δεν υπάρχει πού να ρωτηθεί, η διαγραφή **δεν** γίνεται.
+///
+/// Επιστρέφει `true` μόνο όταν η εκκρεμότητα διαγράφηκε.
+Future<bool> _deleteTaskGuarded(
+  BuildContext context,
+  TasksNotifier tasksNotifier,
+  Task task,
+) async {
+  final taskId = task.id!;
+  try {
+    await tasksNotifier.deleteTask(taskId, expected: task);
+    return true;
+  } on TaskStaleException catch (conflict) {
+    if (!context.mounted) {
+      await tasksNotifier.refresh();
+      throw TaskSaveException(
+        'Η διαγραφή δεν έγινε: η εκκρεμότητα άλλαξε από άλλον σταθμό.',
+      );
+    }
+    final deleteAnyway = await showTaskDeleteConflictDialog(context, conflict);
+    if (!deleteAnyway) {
+      await tasksNotifier.refresh();
+      return false;
+    }
+    await tasksNotifier.deleteTask(taskId, expected: task, force: true);
+    return true;
+  }
+}
+
 Future<void> deleteTaskWithCountdown(
   BuildContext context,
   WidgetRef ref,
@@ -632,10 +663,13 @@ Future<void> deleteTaskWithCountdown(
         onExpired: () async {
           messenger.hideCurrentSnackBar();
           try {
-            await tasksNotifier.deleteTask(taskId);
-            messenger.showSnackBar(
-              const SnackBar(content: Text('Η εκκρεμότητα διαγράφηκε.')),
-            );
+            if (await _deleteTaskGuarded(context, tasksNotifier, task)) {
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Η εκκρεμότητα διαγράφηκε.')),
+              );
+            }
+          } on TaskSaveException catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text(e.message)));
           } finally {
             pendingDelete.clear();
           }

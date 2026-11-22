@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../../../../core/services/lansweeper_asset_page.dart';
 import '../../../../../core/utils/run_after_next_frame.dart';
 import '../../../../../core/widgets/compact_tooltip.dart';
+import '../../../../../core/widgets/lexicon_spell_text_form_field.dart';
+import '../../../../../core/widgets/spell_check_controller.dart';
 import '../../../../calls/utils/vnc_remote_target.dart';
 import '../../../screens/widgets/lansweeper_asset_page_button.dart';
 import '../floor_plan_object_fields.dart';
@@ -115,7 +117,9 @@ class FloorPlanObjectEditorState extends State<FloorPlanObjectEditor> {
   late final _assetId = TextEditingController(
     text: widget.initial.lansweeperAssetId,
   );
-  late final _notes = TextEditingController(text: widget.initial.notes);
+  // Οι σημειώσεις είναι ελεύθερο ελληνικό κείμενο: ορθογράφος. Τα υπόλοιπα
+  // πεδία είναι ονόματα και κωδικοί («RC6», IP), όπου θα κοκκίνιζαν όλα.
+  late final _notes = SpellCheckController()..text = widget.initial.notes;
   late final List<_PortGroupFields> _groups = [
     for (final g in widget.initial.portGroups) _PortGroupFields(g),
     if (widget.initial.portGroups.isEmpty) _PortGroupFields.empty(),
@@ -235,38 +239,57 @@ class FloorPlanObjectEditorState extends State<FloorPlanObjectEditor> {
     Widget? suffix,
     ValueChanged<String>? onChanged,
   }) {
+    final type = multiline
+        ? TextInputType.multiline
+        : (keyboardType ?? (digits ? TextInputType.number : null));
+    final formatters = [
+      if (digits) FilteringTextInputFormatter.digitsOnly,
+      if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
+      ...?inputFormatters,
+    ];
+    final decoration = InputDecoration(
+      labelText: label,
+      isDense: true,
+      border: const OutlineInputBorder(),
+      errorText: _showErrors ? error : null,
+      errorMaxLines: 2,
+      helperText: helper,
+      helperMaxLines: 2,
+      suffixIcon: suffix,
+    );
+    void changed(String value) {
+      onChanged?.call(value);
+      // Ό,τι διορθώνεται, ξανακρίνεται αμέσως.
+      if (_showErrors) setState(() {});
+    }
+
+    final submit = multiline ? null : (String _) => _commit();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        maxLines: multiline ? 3 : 1,
-        minLines: 1,
-        keyboardType: multiline
-            ? TextInputType.multiline
-            : (keyboardType ?? (digits ? TextInputType.number : null)),
-        inputFormatters: [
-          if (digits) FilteringTextInputFormatter.digitsOnly,
-          if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
-          ...?inputFormatters,
-        ],
-        decoration: InputDecoration(
-          labelText: label,
-          isDense: true,
-          border: const OutlineInputBorder(),
-          errorText: _showErrors ? error : null,
-          errorMaxLines: 2,
-          helperText: helper,
-          helperMaxLines: 2,
-          suffixIcon: suffix,
-        ),
-        onChanged: (value) {
-          onChanged?.call(value);
-          // Ό,τι διορθώνεται, ξανακρίνεται αμέσως.
-          if (_showErrors) setState(() {});
-        },
-        onSubmitted: multiline ? null : (_) => _commit(),
-      ),
+      // Ο ελεγκτής ορθογράφου φέρνει μαζί του και το πεδίο που υπογραμμίζει.
+      child: controller is SpellCheckController
+          ? LexiconSpellTextFormField(
+              controller: controller,
+              focusNode: focusNode,
+              maxLines: multiline ? 3 : 1,
+              minLines: 1,
+              keyboardType: type,
+              inputFormatters: formatters,
+              decoration: decoration,
+              onChanged: changed,
+              onFieldSubmitted: submit,
+            )
+          : TextField(
+              controller: controller,
+              focusNode: focusNode,
+              maxLines: multiline ? 3 : 1,
+              minLines: 1,
+              keyboardType: type,
+              inputFormatters: formatters,
+              decoration: decoration,
+              onChanged: changed,
+              onSubmitted: submit,
+            ),
     );
   }
 

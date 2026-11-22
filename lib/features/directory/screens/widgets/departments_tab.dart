@@ -12,11 +12,13 @@ import '../../../../core/widgets/database_persistence_error_snackbar.dart';
 import '../../../calls/layout/call_form_clear.dart';
 import '../../services/department_deletion_inventory.dart';
 import '../../services/department_deletion_messages.dart';
+import '../../providers/catalog_validation_provider.dart';
+import '../../models/catalog_validation_rules.dart';
 import '../../services/department_deletion_orchestrator.dart';
+import '../../services/department_left_behind_assets.dart';
+import 'department_left_behind_questions.dart';
 import '../../services/department_deletion_undo_policy.dart';
-import '../../services/department_deletion_undo_record.dart';
 import '../../services/department_rename_heuristic.dart';
-import '../../services/user_deletion_undo_record.dart';
 import 'shared_asset_disconnect_dialog.dart';
 import 'bulk_deletion_partial_dialog.dart';
 import 'department_deletion_partial_dialog.dart';
@@ -337,6 +339,11 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
 
     final lookup = LookupService.instance;
     final deletingIds = keptIds;
+    // Τι μετράει ως «εσωτερικό του νοσοκομείου» — ίδια κρίση με τη μετακίνηση
+    // υπαλλήλου από τη φόρμα του.
+    final validationRules =
+        ref.read(catalogValidationRulesProvider).value ??
+        const CatalogValidationRules();
     // Δεν αρκεί να λείπουν από τον κατάλογο προορισμών: αν ο χρήστης γράψει το
     // όνομα με το χέρι, ο επιλυτής βρίσκει το ζωντανό ακόμα τμήμα και στέλνει
     // εκεί τα στοιχεία — λίγο πριν αυτό διαγραφεί.
@@ -449,6 +456,16 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
         final phones = lookup.getDirectPhonesByDepartment(deptId);
         final equipment = lookup.getSharedEquipmentCodesByDepartment(deptId);
 
+        // Ό,τι δεν ακολουθεί όσους πάνε σε εταιρεία ή εξωτερική μονάδα: το
+        // τμήμα τους διαγράφεται, οπότε δεν «μένει πίσω» — ρωτιέται.
+        final leftBehindCandidates = findLeftBehindAssets(
+          transfers: employeeBatch.transfers,
+          deletedUserIds: userIdsToDelete.toSet(),
+          deletingDepartmentIds: deletingIds,
+          lookup: lookup,
+          rules: validationRules,
+        );
+
         // Σταθερός μετρητής: το σύνολο των ερωτήσεων αυτού του τμήματος είναι
         // πλέον γνωστό πριν ανοίξει ο πρώτος διάλογος, οπότε το «X από Y» δεν
         // μεγαλώνει στη μέση. Με τη σειρά που θα καταναλωθούν.
@@ -475,6 +492,22 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
                     departmentId: deptId,
                     departmentName: dept.name,
                   ),
+            ],
+            for (final c in leftBehindCandidates) ...[
+              for (final p in c.askPhones)
+                AssetDisconnectItem.phone(
+                  p,
+                  ownerName: nameByUserId[c.userId],
+                  departmentId: deptId,
+                  departmentName: dept.name,
+                ),
+              for (final code in c.askEquipmentCodes)
+                AssetDisconnectItem.equipment(
+                  code,
+                  ownerName: nameByUserId[c.userId],
+                  departmentId: deptId,
+                  departmentName: dept.name,
+                ),
             ],
             for (final p in phones)
               AssetDisconnectItem.phone(
@@ -580,6 +613,25 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
           );
         }
 
+        if (!context.mounted) return false;
+        final leftBehind = await askDepartmentLeftBehind(
+          context,
+          candidates: leftBehindCandidates,
+          sourceDepartmentId: deptId,
+          sourceDepartmentName: dept.name,
+          availableDepartments: availableDepartments,
+          blockedDepartmentNames: deletingNames,
+          session: disconnectSession,
+        );
+        if (!context.mounted) return false;
+        if (leftBehind == null) {
+          final r = await handleAbort(
+            alreadyAnswered: disconnectSession.stopKind,
+          );
+          if (r != null) return r;
+          break collectLoop;
+        }
+
         var sharedBatch = const SharedAssetDisconnectBatchResult();
         if (phones.isNotEmpty || equipment.isNotEmpty) {
           if (!context.mounted) return false;
@@ -616,6 +668,7 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
             employeeBatch: employeeBatch,
             sharedBatch: sharedBatch,
             deletedEmployees: deletedEmployees,
+            leftBehind: leftBehind,
           ),
         );
       }
@@ -744,11 +797,34 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
           movedOrDeletedAssetCount += phones.length + equipment.length;
         }
 
+        if (!context.mounted) return false;
+        final leftBehind = await askDepartmentLeftBehind(
+          context,
+          candidates: findLeftBehindAssets(
+            transfers: employeeBatch.transfers,
+            deletedUserIds: const {},
+            deletingDepartmentIds: deletingIds,
+            lookup: lookup,
+            rules: validationRules,
+          ),
+          sourceDepartmentId: deptId,
+          sourceDepartmentName: dept.name,
+          availableDepartments: availableDepartments,
+          blockedDepartmentNames: deletingNames,
+        );
+        if (!context.mounted) return false;
+        if (leftBehind == null) {
+          final r = await handleAbort();
+          if (r != null) return r;
+          return false;
+        }
+
         plans.add(
           DepartmentDeletionPlan(
             departmentId: deptId,
             employeeBatch: employeeBatch,
             sharedBatch: sharedBatch,
+            leftBehind: leftBehind,
           ),
         );
       }
@@ -779,6 +855,14 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
       for (final target in plan.sharedBatch.equipmentTransfers.values) {
         collectCreateNewName(target, candidateNewNames);
       }
+      for (final left in plan.leftBehind) {
+        for (final target in left.phoneBatch.phoneTransfers.values) {
+          collectCreateNewName(target, candidateNewNames);
+        }
+        for (final target in left.equipmentBatch.equipmentTransfers.values) {
+          collectCreateNewName(target, candidateNewNames);
+        }
+      }
       for (final deleted in plan.deletedEmployees) {
         for (final target in deleted.phoneBatch.phoneTransfers.values) {
           collectCreateNewName(target, candidateNewNames);
@@ -804,12 +888,9 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
       if (existingId == null) namesTrulyCreated.add(name);
     }
 
-    final UserDeletionUndoRecord deletedEmployeesUndo;
+    final DepartmentDeletionOutcome deletionOutcome;
     try {
-      deletedEmployeesUndo = await applyDepartmentDeletionPlansAtomic(
-        db,
-        plans,
-      );
+      deletionOutcome = await applyDepartmentDeletionPlansAtomic(db, plans);
     } catch (e, st) {
       if (!context.mounted) return false;
       showDatabasePersistenceErrorSnackBar(
@@ -826,79 +907,10 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
       if (id != null) createdDepartmentIds.add(id);
     }
 
-    Future<int?> resolveTransferDeptId(SharedAssetTransferTarget target) async {
-      if (target.departmentId != null) return target.departmentId;
-      return departmentsRepo.findActiveDepartmentIdByName(
-        target.newDepartmentName,
-      );
-    }
-
-    final reassignedEmployees = <DepartmentDeletionReassignedEmployee>[];
-    final phoneTransfers = <DepartmentDeletionPhoneTransfer>[];
-    final softDeletedPhones = <DepartmentDeletionSoftDeletedPhone>[];
-    final equipmentTransfers = <DepartmentDeletionEquipmentTransfer>[];
-    final softDeletedEquipment = <DepartmentDeletionSoftDeletedEquipment>[];
-
-    for (final plan in plans) {
-      final deletedDeptId = plan.departmentId;
-      for (final entry in plan.employeeBatch.transfers.entries) {
-        reassignedEmployees.add(
-          DepartmentDeletionReassignedEmployee(
-            userId: entry.key,
-            originalDeletedDeptId: deletedDeptId,
-          ),
-        );
-      }
-      for (final entry in plan.sharedBatch.phoneTransfers.entries) {
-        final toId = await resolveTransferDeptId(entry.value);
-        if (toId == null) continue;
-        phoneTransfers.add(
-          DepartmentDeletionPhoneTransfer(
-            phoneNumber: entry.key,
-            fromDeletedDeptId: deletedDeptId,
-            toTargetDeptId: toId,
-          ),
-        );
-      }
-      for (final phone in plan.sharedBatch.phonesToDelete) {
-        softDeletedPhones.add(
-          DepartmentDeletionSoftDeletedPhone(
-            phoneNumber: phone,
-            deletedDeptId: deletedDeptId,
-          ),
-        );
-      }
-      for (final entry in plan.sharedBatch.equipmentTransfers.entries) {
-        final toId = await resolveTransferDeptId(entry.value);
-        if (toId == null) continue;
-        equipmentTransfers.add(
-          DepartmentDeletionEquipmentTransfer(
-            code: entry.key,
-            deletedDeptId: deletedDeptId,
-            toTargetDeptId: toId,
-          ),
-        );
-      }
-      for (final code in plan.sharedBatch.equipmentToDelete) {
-        softDeletedEquipment.add(
-          DepartmentDeletionSoftDeletedEquipment(
-            code: code,
-            deletedDeptId: deletedDeptId,
-          ),
-        );
-      }
-    }
-
-    final undoRecord = DepartmentDeletionUndoRecord(
-      deletedDepartmentIds: [for (final p in plans) p.departmentId],
-      reassignedEmployees: reassignedEmployees,
-      phoneTransfers: phoneTransfers,
-      softDeletedPhones: softDeletedPhones,
-      equipmentTransfers: equipmentTransfers,
-      softDeletedEquipment: softDeletedEquipment,
-      deletedEmployeesUndo: deletedEmployeesUndo.deletedUserIds.isEmpty
-          ? null
-          : deletedEmployeesUndo,
+    final undoRecord = await buildDepartmentDeletionUndoRecord(
+      db,
+      plans: plans,
+      outcome: deletionOutcome,
       createdDepartmentIds: createdDepartmentIds,
     );
 

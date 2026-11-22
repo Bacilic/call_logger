@@ -285,7 +285,6 @@ class IntegrityDebugSeederService {
 
     await txn.insert('equipment', {
       'code_equipment': 'DEBUG-VALID-PC',
-      'type': 'Desktop',
       'is_deleted': 0,
     });
 
@@ -485,7 +484,6 @@ class IntegrityDebugSeederService {
     });
     final equipmentId = await txn.insert('equipment', {
       'code_equipment': 'DEBUG-JUNCTION-EQ',
-      'type': 'Laptop',
       'is_deleted': 0,
     });
     await txn.insert('user_equipment', {
@@ -498,7 +496,6 @@ class IntegrityDebugSeederService {
   Future<void> _insertEquipmentInvalidDepartment(Transaction txn) async {
     await txn.insert('equipment', {
       'code_equipment': 'DEBUG-EQ-MISSING-DEPT',
-      'type': 'Desktop',
       'department_id': 990301,
       'is_deleted': 0,
     });
@@ -510,7 +507,6 @@ class IntegrityDebugSeederService {
     });
     await txn.insert('equipment', {
       'code_equipment': 'DEBUG-EQ-SOFTDEL-DEPT',
-      'type': 'Laptop',
       'department_id': softDeletedDeptId,
       'is_deleted': 0,
     });

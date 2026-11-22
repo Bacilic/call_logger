@@ -28,16 +28,7 @@ void main() {
       expect(text, '2792');
     });
 
-    test('εξοπλισμός χωρίς κωδικό πέφτει στον τύπο του', () {
-      final text = UserEquipmentCodes.joinCodes([
-        _equipment(id: 1, code: '2792'),
-        EquipmentModel(id: 7, type: 'Εκτυπωτής'),
-      ]);
-
-      expect(text, '2792, Εκτυπωτής');
-    });
-
-    test('εξοπλισμός χωρίς κωδικό και χωρίς τύπο παραλείπεται εντελώς', () {
+    test('εξοπλισμός χωρίς κωδικό παραλείπεται εντελώς', () {
       final text = UserEquipmentCodes.joinCodes([
         _equipment(id: 6, code: '   '),
         _equipment(id: 2, code: '3917'),
