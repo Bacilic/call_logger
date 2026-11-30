@@ -330,9 +330,7 @@ class MiniMapDataLoader {
     if (query.isEmpty) return null;
     final lookup = LookupService.instance;
     await lookup.loadFromDatabase();
-    final found = lookup.findEquipmentsByCode(query);
-    if (found.length == 1) return found.first;
-    return null;
+    return lookup.findEquipmentByCode(query);
   }
 
   Future<List<int>> _departmentIdsForEquipment(

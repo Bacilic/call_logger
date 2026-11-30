@@ -67,7 +67,10 @@ CatalogRowSearchResult evaluateCatalogSearchRow(
     var foundAnywhere = false;
     final hiddenHits = <String>{};
     for (final fact in normalized) {
-      if (fact.text.isEmpty || !fact.text.contains(token)) continue;
+      if (fact.text.isEmpty ||
+          !SearchTextNormalizer.containsWord(fact.text, token)) {
+        continue;
+      }
       foundAnywhere = true;
       if (fact.isVisible) {
         foundVisible = true;

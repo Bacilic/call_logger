@@ -19,6 +19,7 @@ import 'package:call_logger/core/providers/spell_check_provider.dart';
 import 'package:call_logger/core/services/core_lexicon_service.dart';
 import 'package:call_logger/core/services/dictionary_service.dart';
 import 'package:call_logger/core/services/spell_check_service.dart';
+import 'package:call_logger/features/database/services/maintenance_table_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +52,77 @@ class _DictionaryMutatorState extends ConsumerState<_DictionaryMutator> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
+/// Ρόλος της Συντήρησης: μόλις καθάρισε ολόκληρο έναν πίνακα.
+class _MaintenanceClear extends ConsumerStatefulWidget {
+  const _MaintenanceClear();
+
+  @override
+  ConsumerState<_MaintenanceClear> createState() => _MaintenanceClearState();
+}
+
+class _MaintenanceClearState extends ConsumerState<_MaintenanceClear> {
+  void cleared(String table) => refreshAfterTableCleared(ref, table);
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 void main() {
+  group('πλήρες καθάρισμα πίνακα από τη Συντήρηση', () {
+    late int spellBuilds;
+
+    Future<ProviderContainer> pumpClear(WidgetTester tester) async {
+      spellBuilds = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            greekDictionaryServiceProvider.overrideWith(
+              (ref) => DictionaryService.empty(),
+            ),
+            spellCheckServiceProvider.overrideWith((ref) async {
+              spellBuilds++;
+              return LexiconSpellCheckService();
+            }),
+          ],
+          child: const MaterialApp(home: _MaintenanceClear()),
+        ),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_MaintenanceClear)),
+      );
+      await container.read(spellCheckServiceProvider.future);
+      return container;
+    }
+
+    testWidgets(
+      'το λεξικό χρήστη ξαναφορτώνει τον ορθογράφο: οι σβησμένες λέξεις '
+      'δεν μένουν «σωστές» ως την επανεκκίνηση',
+      (tester) async {
+        await pumpClear(tester);
+        expect(spellBuilds, 1);
+
+        tester
+            .state<_MaintenanceClearState>(find.byType(_MaintenanceClear))
+            .cleared('user_dictionary');
+
+        expect(spellBuilds, 2);
+        await tester.pump();
+      },
+      semanticsEnabled: false,
+    );
+
+    testWidgets('άλλος πίνακας δεν ξαναφορτώνει τον ορθογράφο', (tester) async {
+      await pumpClear(tester);
+
+      tester
+          .state<_MaintenanceClearState>(find.byType(_MaintenanceClear))
+          .cleared('audit_log');
+
+      expect(spellBuilds, 1);
+      await tester.pump();
+    }, semanticsEnabled: false);
+  });
+
   testWidgets(
     'μετά από μετάλλαξη λεξικού η αλυσίδα ορθογράφου ξεπλένεται αμέσως',
     (tester) async {

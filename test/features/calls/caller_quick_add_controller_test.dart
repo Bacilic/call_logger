@@ -304,6 +304,67 @@ void main() {
 
       expect(prompts.announcements, ['Σφάλμα αποθήκευσης: κλειδωμένη βάση']);
     });
+
+    // Το μισό όνομα δεν είναι τμήμα: πριν φτιαχτεί νέο, ρωτιέται ο χρήστης —
+    // όπως και με καλούντα.
+    group('νέο τμήμα που μοιάζει με υπάρχον', () {
+      final clerks = DepartmentModel(id: 1, name: 'Γραμματεία ΤΕΠ');
+      _FakeActions orphanActions() => _FakeActions(
+        initialHeader: CallHeaderState(
+          departmentText: 'ΤΕΠ',
+          selectedPhone: '2201',
+        ),
+        orphanPreview: const OrphanQuickAddResult(
+          requiresConfirmation: false,
+          message: 'ok',
+          successMessage: 'Προστέθηκε ως κοινόχρηστο.',
+        ),
+      );
+      Future<void> run(_FakeActions actions, _FakePrompts prompts) =>
+          CallerQuickAddController(
+            actions: actions,
+            prompts: prompts,
+          ).run(_FakeLookup(depts: [clerks]));
+
+      test('ακύρωση: δεν γράφεται τίποτα', () async {
+        final actions = orphanActions();
+        final prompts = _FakePrompts(
+          departmentsAnswer: const SimilarDepartmentDialogResult.cancelled(),
+        );
+        await run(actions, prompts);
+
+        expect(prompts.askedDepartmentName, 'ΤΕΠ');
+        expect(actions.orphanCalls, 0);
+      });
+
+      test('επιλογή υπάρχοντος: εκεί γράφονται τα κοινόχρηστα', () async {
+        final actions = orphanActions();
+        await run(
+          actions,
+          _FakePrompts(
+            departmentsAnswer: SimilarDepartmentDialogResult.pickExisting(
+              clerks,
+            ),
+          ),
+        );
+
+        expect(actions.pickedDepartment, 'Γραμματεία ΤΕΠ');
+        expect(actions.orphanCalls, 1);
+      });
+
+      test('«νέο τμήμα»: προχωρά όπως γράφτηκε', () async {
+        final actions = orphanActions();
+        await run(
+          actions,
+          _FakePrompts(
+            departmentsAnswer: const SimilarDepartmentDialogResult.createNew(),
+          ),
+        );
+
+        expect(actions.pickedDepartment, isNull);
+        expect(actions.orphanCalls, 1);
+      });
+    });
   });
 
   group('παρόμοιοι καλούντες', () {

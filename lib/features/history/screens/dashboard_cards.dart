@@ -402,14 +402,15 @@ class TopCallersCard extends ConsumerWidget {
                           // το κόψιμο έσβηνε ακριβώς το επώνυμο — το μέρος που
                           // ξεχωρίζει τον έναν άνθρωπο από τον άλλον.
                           Text(
-                            c.name,
+                            c.displayName,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             softWrap: true,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w500,
                               fontSize: 13.5,
                               height: 1.15,
+                              fontStyle: c.isDeleted ? FontStyle.italic : null,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -471,7 +472,7 @@ class TopCallersCard extends ConsumerWidget {
               if (hideUnknown && hiddenUnknown != null)
                 Expanded(
                   child: Text(
-                    '+ ${hiddenUnknown.count} κλήσεις χωρίς '
+                    '+ ${formatKpiCallCountLabel(hiddenUnknown.count)} χωρίς '
                     'καταγεγραμμένο καλούντα',
                     style: TextStyle(fontSize: 11, color: colors.kpiSubtitle),
                     maxLines: 2,
@@ -773,7 +774,8 @@ class LongestCallsCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     '+ ${formatAggregateDuration(hiddenUnknown.totalDurationSeconds)} '
-                    'σε ${hiddenUnknown.callCount} κλήσεις χωρίς καταγεγραμμένο καλούντα',
+                    'σε ${formatKpiCallCountLabel(hiddenUnknown.callCount)} '
+                    'χωρίς καταγεγραμμένο καλούντα',
                     style: TextStyle(fontSize: 11, color: colors.kpiSubtitle),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1016,9 +1018,8 @@ class MoreSection extends StatelessWidget {
             children: [
               Text(
                 'Κατανομές',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const Spacer(),
               IconButton(
@@ -1157,9 +1158,8 @@ class SectionHeader extends StatelessWidget {
         const SizedBox(width: 10),
         Text(
           title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
       ],
     );

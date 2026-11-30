@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../calls/models/equipment_model.dart';
-import '../../calls/models/user_model.dart';
 import '../models/equipment_column.dart';
 import '../providers/equipment_directory_provider.dart';
 import '../screens/widgets/equipment_form_dialog.dart';
@@ -37,11 +35,11 @@ class EquipmentFormLauncher {
   ) {
     final code = equipmentCode.trim();
     if (code.isEmpty) return Future.value(false);
-    final codeNorm = code.toLowerCase();
     return _open(
       context,
       ref,
-      matches: (row) => (row.$1.code ?? '').trim().toLowerCase() == codeNorm,
+      matches: (row) => row.$1.hasCode(code),
+      preferred: (row) => (row.$1.code ?? '').trim() == code,
       missingMessage: 'Δεν βρέθηκε εξοπλισμός με κωδικό $code στον κατάλογο.',
     );
   }
@@ -50,25 +48,26 @@ class EquipmentFormLauncher {
     BuildContext context,
     WidgetRef ref, {
     required bool Function(EquipmentRow row) matches,
+    bool Function(EquipmentRow row)? preferred,
     required String missingMessage,
   }) async {
     final notifier = ref.read(equipmentDirectoryProvider.notifier);
     await notifier.load();
     if (!context.mounted) return false;
 
-    EquipmentModel? equipment;
-    UserModel? owner;
-    for (final row in ref.read(equipmentDirectoryProvider).allItems) {
-      if (matches(row)) {
-        equipment = row.$1;
-        owner = row.$2;
-        break;
-      }
-    }
+    final candidates = ref
+        .read(equipmentDirectoryProvider)
+        .allItems
+        .where(matches)
+        .toList();
+    final row = preferred == null
+        ? candidates.firstOrNull
+        : candidates.where(preferred).firstOrNull ?? candidates.firstOrNull;
+    final equipment = row?.$1;
+    final owner = row?.$2;
     if (equipment == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(missingMessage)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(missingMessage)));
       return false;
     }
 

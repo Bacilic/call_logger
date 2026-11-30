@@ -7,6 +7,7 @@ import '../../../core/database/catalog_counts.dart';
 import '../../../core/database/database_helper.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/utils/background_task.dart';
+import '../../../core/utils/int_setting_input.dart';
 import '../../directory/services/mass_deletion_guard.dart';
 
 /// Το ποσοστό από το οποίο μια διαγραφή καταλόγου προειδοποιεί — κοινό για
@@ -26,6 +27,9 @@ class MassDeletionSettingSection extends StatefulWidget {
 class _MassDeletionSettingSectionState
     extends State<MassDeletionSettingSection> {
   final TextEditingController _controller = TextEditingController();
+
+  /// Η τιμή που ισχύει — ό,τι ξαναδείχνει το πεδίο όταν αδειάσει.
+  int _current = 0;
   bool _loading = true;
   String? _coverage;
 
@@ -48,6 +52,7 @@ class _MassDeletionSettingSectionState
     final counts = await activeCatalogCounts(db);
     if (!mounted) return;
     setState(() {
+      _current = percent;
       _controller.text = '$percent';
       _coverage = massDeletionCoverageText({
         MassDeletionCatalog.users: counts.users,
@@ -60,11 +65,18 @@ class _MassDeletionSettingSectionState
 
   /// Γράφει ό,τι στέκει, και επαναφέρει ό,τι δεν στέκει: αν γραφτεί 100,
   /// φαίνεται αμέσως το 90 που πράγματι αποθηκεύτηκε.
+  /// Άδειο πεδίο: καμία εγγραφή, ξαναφαίνεται ό,τι ίσχυε (όχι η προεπιλογή).
   Future<void> _commit() async {
-    final normalized = normalizeMassDeletionPercent(
-      int.tryParse(_controller.text.trim()),
+    final normalized = intSettingToStore(
+      _controller.text,
+      normalizeMassDeletionPercent,
     );
+    if (normalized == null) {
+      _controller.text = '$_current';
+      return;
+    }
     await SettingsService().catalogs.setMassDeletionWarningPercent(normalized);
+    _current = normalized;
     if (!mounted) return;
     if (_controller.text.trim() != '$normalized') {
       _controller.text = '$normalized';

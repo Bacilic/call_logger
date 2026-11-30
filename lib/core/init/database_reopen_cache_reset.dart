@@ -40,61 +40,73 @@ import '../database/shared_database_refresh.dart';
 /// `lookupServiceProvider`), οπότε αν έμενε «dirty» θα ξεπλενόταν σύγχρονα μέσα
 /// στο επόμενο build της οθόνης κλήσεων και θα προκαλούσε «setState during build».
 void invalidateDatabaseScopedCaches(WidgetRef ref) {
+  if (!ref.context.mounted) return;
+  invalidateDatabaseScopedCachesOn(
+    ProviderScope.containerOf(ref.context, listen: false),
+  );
+}
+
+/// Το ίδιο, μέσω του κατόχου των providers.
+///
+/// Η αλλαγή βάσης κρατά δευτερόλεπτα και την ξεκινά συχνά ένα παράθυρο που
+/// μπορεί να κλείσει στο μεταξύ. Ο καθαρισμός δεν εξαρτάται από εκείνο το
+/// παράθυρο: αλλιώς παραλειπόταν σιωπηλά και οι οθόνες κρατούσαν δεδομένα της
+/// παλιάς βάσης (`FlowAnchor`).
+void invalidateDatabaseScopedCachesOn(ProviderContainer container) {
   void run() {
-    if (!ref.context.mounted) return;
     // Ο ρυθμός των στατιστικών αφορούσε την ΠΡΟΗΓΟΥΜΕΝΗ βάση: χωρίς μηδενισμό,
     // η νέα θα περίμενε ως ένα λεπτό δείχνοντας τα νούμερα της παλιάς.
     resetSharedDatabaseStatsThrottle();
-    ref.invalidate(databaseBrowserStatsProvider);
+    container.invalidate(databaseBrowserStatsProvider);
     // Η υπογραφή του σπορέα ζει ΜΕΣΑ στη βάση: μετά την αλλαγή, η οθόνη
     // σεναρίων πρέπει να ξαναρωτήσει τη νέα και όχι να θυμάται την παλιά.
-    ref.invalidate(activeDatabaseHasDebugScenariosProvider);
-    ref.invalidate(lookupServiceProvider);
-    ref.invalidate(tasksProvider);
-    ref.invalidate(totalTasksCountProvider);
-    ref.invalidate(orphanCallsProvider);
-    ref.invalidate(callSmartEntityProvider);
-    ref.invalidate(taskSmartEntityProvider);
-    ref.invalidate(historyEditSmartEntityProvider);
-    ref.invalidate(callEntryProvider);
+    container.invalidate(activeDatabaseHasDebugScenariosProvider);
+    container.invalidate(lookupServiceProvider);
+    container.invalidate(tasksProvider);
+    container.invalidate(totalTasksCountProvider);
+    container.invalidate(orphanCallsProvider);
+    container.invalidate(callSmartEntityProvider);
+    container.invalidate(taskSmartEntityProvider);
+    container.invalidate(historyEditSmartEntityProvider);
+    container.invalidate(callEntryProvider);
     // Οι επιβεβαιώσεις πεδίων και το μάνταλο μεγάλης προβολής ανήκουν στην ίδια
     // αδιαίρετη εκκαθάριση φόρμας — αλλιώς μένουν «κολλημένα» από την παλιά βάση.
-    ref.invalidate(callsFieldConfirmationsProvider);
-    ref.invalidate(callsScreenExpandedLatchProvider);
+    container.invalidate(callsFieldConfirmationsProvider);
+    container.invalidate(callsScreenExpandedLatchProvider);
     // Καρτέλες Καταλόγου: κρατούν φορτωμένες γραμμές ΚΑΙ τη λίστα `lastDeleted`
     // για την αναίρεση — και τα δύο με ids της προηγούμενης βάσης. Το `build()`
     // τους είναι σύγχρονο (κενή κατάσταση), οπότε το invalidate είναι ασφαλές:
     // η κάθε καρτέλα ξαναφορτώνει όταν ανοίξει.
-    ref.invalidate(directoryProvider);
-    ref.invalidate(departmentDirectoryProvider);
-    ref.invalidate(equipmentDirectoryProvider);
-    ref.invalidate(categoryDirectoryProvider);
+    container.invalidate(directoryProvider);
+    container.invalidate(departmentDirectoryProvider);
+    container.invalidate(equipmentDirectoryProvider);
+    container.invalidate(categoryDirectoryProvider);
     // Οι κοινοί κατάλογοι (τύποι εξοπλισμού, κτίρια) ζουν στο app_settings
     // της βάσης — η νέα βάση έχει τους δικούς της.
-    ref.invalidate(buildingCatalogProvider);
-    ref.invalidate(departmentGroupCatalogProvider);
-    ref.invalidate(departmentGroupUsageProvider);
-    ref.invalidate(buildingUsageProvider);
+    container.invalidate(buildingCatalogProvider);
+    container.invalidate(departmentGroupCatalogProvider);
+    container.invalidate(departmentGroupUsageProvider);
+    container.invalidate(buildingUsageProvider);
     // Οι κανόνες επικύρωσης ζουν στο app_settings της βάσης — η νέα βάση
     // έχει τους δικούς της. Ο [catalogValidationServiceProvider] τους
     // παρακολουθεί με watch, οπότε η ακύρωση συνοδεύεται ΑΜΕΣΑ από ξέπλυμα
     // της αλυσίδας — αλλιώς μένει «dirty» και ξεπλένεται σύγχρονα μέσα στο
     // build της επόμενης οθόνης που τη διαβάζει (initState των Κανόνων
     // Επικύρωσης ή φόρμα καταλόγου) → «setState() called during build».
-    ref.invalidate(catalogValidationRulesProvider);
-    flushCatalogValidationProviderChain(ref);
-    ref.read(taskServiceProvider).resetSnoozeHistoryColumnCache();
+    container.invalidate(catalogValidationRulesProvider);
+    flushCatalogValidationProviderChainOn(container);
+    container.read(taskServiceProvider).resetSnoozeHistoryColumnCache();
     // Άμεσο flush του lookup ΕΚΤΟΣ φάσης build: το single-flight lock της
     // αρχικοποίησης ([runDatabaseInitChecks]) σειριοποιεί τυχόν παράλληλο άνοιγμα.
-    ref.read(lookupServiceProvider);
+    container.read(lookupServiceProvider);
     // Ξέπλυμα ΟΛΗΣ της αλυσίδας της οθόνης κλήσεων, όχι μόνο του lookup: το
     // [callsFieldGroupsProvider] εξαρτάται και από το [callSmartEntityProvider]
     // που μόλις ακυρώθηκε παραπάνω.
-    flushCallsScreenProviderChain(ref);
+    flushCallsScreenProviderChainOn(container);
     // ΤΕΛΕΥΤΑΙΟ, αφού όλα τα caches είναι πια φρέσκα: οι οθόνες που ακούν το
     // σήμα ξαναφορτώνουν αμέσως, και δεν επιτρέπεται να προλάβουν να διαβάσουν
     // provider που δεν έχει ξεπλυθεί ακόμα.
-    ref.read(activeDatabaseGenerationProvider.notifier).bump();
+    container.read(activeDatabaseGenerationProvider.notifier).bump();
   }
 
   final phase = SchedulerBinding.instance.schedulerPhase;

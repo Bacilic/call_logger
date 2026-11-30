@@ -158,7 +158,7 @@ DashboardExportTable _topCallersTable(DashboardSummaryModel data) {
     columns: const ['#', 'Καλών', 'Κλήσεις'],
     rows: [
       for (final (index, caller) in data.topCallers.indexed)
-        ['${index + 1}', caller.name, '${caller.count}'],
+        ['${index + 1}', caller.displayName, '${caller.count}'],
     ],
   );
 }
@@ -225,7 +225,7 @@ DashboardExportTable _trendTable(DashboardSummaryModel data) {
     title: 'Ανά ημέρα',
     columns: const ['Ημερομηνία', 'Κλήσεις', 'Συνολική διάρκεια'],
     rows: [
-      for (final day in data.dailyTrend)
+      for (final day in data.dailyBreakdown)
         [
           DateFormat('dd/MM/yyyy').format(day.date),
           '${day.callCount}',

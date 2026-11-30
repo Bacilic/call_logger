@@ -30,7 +30,13 @@ class ReleasePublisherCard extends ConsumerStatefulWidget {
     this.networkFolderClassifier,
     this.networkClassifyDebounce = const Duration(milliseconds: 400),
     this.serviceFactory,
+    this.folderValidator,
   });
+
+  /// Προαιρετικός έλεγχος φακέλου (τεστ)· αλλιώς
+  /// [BackupDestinationFolderValidator.validate], που τρέχει στο παρασκήνιο.
+  final Future<BackupDestinationValidationResult> Function(String raw)?
+  folderValidator;
 
   /// Προαιρετικός classifier (τεστ / έγχυση)· αλλιώς [NetworkFolderClassifier.system].
   final NetworkFolderClassifier? networkFolderClassifier;
@@ -93,6 +99,11 @@ class _ReleasePublisherCardState extends ConsumerState<ReleasePublisherCard> {
       (_canPublish || ref.read(releasePublishRunProvider).running)
       ? description
       : '$description\n\n$_folderRequirement';
+
+  Future<BackupDestinationValidationResult> _validateFolder(String raw) =>
+      (widget.folderValidator ?? BackupDestinationFolderValidator.validate)(
+        raw,
+      );
 
   NetworkFolderClassifier get _classifier =>
       widget.networkFolderClassifier ?? NetworkFolderClassifier.system();
@@ -230,7 +241,7 @@ class _ReleasePublisherCardState extends ConsumerState<ReleasePublisherCard> {
       return;
     }
 
-    var result = await BackupDestinationFolderValidator.validate(raw);
+    var result = await _validateFolder(raw);
     if (!mounted || gen != _validationGen) return;
 
     if (result.kind == BackupDestinationValidationKind.missingDirectory) {
@@ -244,7 +255,7 @@ class _ReleasePublisherCardState extends ConsumerState<ReleasePublisherCard> {
           });
           return;
         }
-        result = await BackupDestinationFolderValidator.validate(raw);
+        result = await _validateFolder(raw);
         if (!mounted || gen != _validationGen) return;
       } else {
         setState(() {

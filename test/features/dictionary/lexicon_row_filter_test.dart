@@ -32,11 +32,13 @@ bool _matches(
   LexiconListFiltersModel filters = const LexiconListFiltersModel(),
   String search = '',
   String letters = '',
+  int? maxLetters = 19,
 }) => lexiconRowMatchesFilters(
   row,
   filters: filters,
   search: search,
   lettersText: letters,
+  maxLetters: maxLetters,
 );
 
 void main() {
@@ -48,6 +50,13 @@ void main() {
     expect(_matches(_row(), search: 'ΒΗΤ'), isTrue);
     expect(_matches(_row(), search: 'Βήτ'), isTrue);
     expect(_matches(_row(), search: 'αλφα'), isFalse);
+  });
+
+  test('κεφαλαία, τόνοι και τελικό σίγμα δεν διώχνουν τη γραμμή', () {
+    final row = _row(word: 'Νοσοκομείος', norm: 'νοσοκομειος');
+    for (final search in ['ΝΟΣΟΚΟΜΕΙΟΣ', 'ΝΟΣΟΚΟΜΕΊΟΣ', 'νοσοκομείοσ']) {
+      expect(_matches(row, search: search), isTrue, reason: search);
+    }
   });
 
   test('«Πρόχειρο» κρατά μόνο πρόχειρα, «Διπλές» μόνο τις διπλές', () {
@@ -72,14 +81,19 @@ void main() {
     expect(_matches(_row(), filters: english), isFalse);
   });
 
-  test('ο αριθμός γραμμάτων μετρά μόνο από 1 έως 100', () {
+  test('ο αριθμός γραμμάτων μετρά από 1 έως τη μεγαλύτερη λέξη', () {
     const atLeast = LexiconListFiltersModel(lettersCompareOp: '>=');
     expect(_matches(_row(letters: 4), filters: atLeast, letters: '5'), isFalse);
     expect(_matches(_row(letters: 5), filters: atLeast, letters: '5'), isTrue);
     expect(_matches(_row(letters: 4), filters: atLeast, letters: '0'), isTrue);
     expect(
-      _matches(_row(letters: 4), filters: atLeast, letters: '101'),
+      _matches(_row(letters: 4), filters: atLeast, letters: '19'),
+      isFalse,
+    );
+    expect(
+      _matches(_row(letters: 4), filters: atLeast, letters: '20'),
       isTrue,
+      reason: 'πάνω από το όριο το φίλτρο δεν εφαρμόζεται — το λέει το μήνυμα',
     );
   });
 

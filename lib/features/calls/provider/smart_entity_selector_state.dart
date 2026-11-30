@@ -491,7 +491,7 @@ class SmartEntitySelectorState {
       return !usage.hasUserOwners && !usage.hasDepartmentLocation;
     }
 
-    bool equipmentIsNew() => lookup.findEquipmentsByCode(equipment).isEmpty;
+    bool equipmentIsNew() => lookup.findEquipmentByCode(equipment) == null;
     bool departmentIsNew() =>
         department.isNotEmpty &&
         lookup.findDepartmentByName(department) == null;

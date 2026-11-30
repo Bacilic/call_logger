@@ -31,6 +31,7 @@ class CallModel {
     this.callerLinkedDeleted = false,
     this.equipmentLinkedDeleted = false,
     this.departmentLinkedDeleted = false,
+    this.categoryLinkedDeleted = false,
   });
 
   final int? id;
@@ -99,6 +100,10 @@ class CallModel {
   /// μένει `false`, δηλαδή «δεν ξέρω», που είναι και η ασφαλής σιωπή.
   final bool departmentLinkedDeleted;
 
+  /// Η κατηγορία της κλήσης έχει διαγραφεί από τον Κατάλογο. Μόνο ερωτήματα
+  /// που φέρνουν `category_is_deleted` τη γεμίζουν· αλλιώς μένει `false`.
+  final bool categoryLinkedDeleted;
+
   factory CallModel.fromMap(Map<String, dynamic> map) {
     return CallModel(
       id: map['id'] as int?,
@@ -132,6 +137,7 @@ class CallModel {
       departmentLinkedDeleted: historyEntityIsDeleted(
         map['department_is_deleted'],
       ),
+      categoryLinkedDeleted: historyEntityIsDeleted(map['category_is_deleted']),
     );
   }
 

@@ -7,6 +7,7 @@ import '../../history/widgets/lansweeper/lansweeper_state_badge.dart';
 import '../models/task.dart';
 import '../utils/task_duration_format.dart';
 import 'task_card_callbacks.dart';
+import 'task_due_badge.dart';
 import 'task_due_date_label.dart';
 import 'task_person_chip.dart';
 
@@ -20,6 +21,7 @@ class TaskCardActions extends StatelessWidget {
     required this.task,
     required this.callbacks,
     required this.status,
+    this.dueBadge,
     this.ticketViewUrlTemplate,
     required this.assigneeName,
     required this.creatorName,
@@ -36,6 +38,10 @@ class TaskCardActions extends StatelessWidget {
   final Task task;
   final TaskCardCallbacks callbacks;
   final TaskStatus status;
+
+  /// Το σήμα προθεσμίας, στη θέση του σήματος κατάστασης. `null` στη «Ουδέτερη»
+  /// παλέτα, που κρατά το παλιό σήμα.
+  final TaskDueBadge? dueBadge;
 
   /// Το πρότυπο URL προβολής αιτήματος, από τις ρυθμίσεις Lansweeper.
   ///
@@ -347,13 +353,15 @@ class TaskCardActions extends StatelessWidget {
       message: _statusTooltip(),
       // Πάνω από το chip: από κάτω σκέπαζε το κουμπί «Λύση».
       preferBelow: false,
-      child: Chip(
-        backgroundColor: _statusChipColor(status, theme.colorScheme),
-        label: Text(label, style: theme.textTheme.labelSmall),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
+      child:
+          dueBadge ??
+          Chip(
+            backgroundColor: _statusChipColor(status, theme.colorScheme),
+            label: Text(label, style: theme.textTheme.labelSmall),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
     );
   }
 

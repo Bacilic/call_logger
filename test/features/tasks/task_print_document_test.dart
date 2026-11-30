@@ -22,6 +22,7 @@ Task _task({
   String? snoozeHistoryJson,
   String? completedAt,
   String status = 'open',
+  bool linksDeleted = false,
 }) {
   return Task(
     id: id,
@@ -39,6 +40,9 @@ Task _task({
     createdAt: '2026-09-02T10:34:21.000',
     dueDate: '2026-09-02T11:32:12.000',
     status: status,
+    callerLinkedDeleted: linksDeleted,
+    departmentLinkedDeleted: linksDeleted,
+    equipmentLinkedDeleted: linksDeleted,
   );
 }
 
@@ -91,6 +95,21 @@ void main() {
         containsAll(['Τηλέφωνο', 'Εξοπλισμός']),
       );
     });
+
+    test(
+      'ό,τι έχει διαγραφεί από τον Κατάλογο γράφεται με «(διαγραμμένο)»',
+      () {
+        final doc = buildTaskPrintDocument(
+          _task(equipmentText: '3505', linksDeleted: true),
+        );
+        final values = {for (final f in doc.fields) f.label: f.value};
+
+        expect(values['Ποιος'], 'Θάνια Αναγνωστοπούλου (διαγραμμένο)');
+        expect(values['Πού'], 'Γραμματεία Κίνησης (διαγραμμένο)');
+        expect(values['Εξοπλισμός'], '3505 (διαγραμμένο)');
+        expect(values['Τηλέφωνο'], '2531');
+      },
+    );
   });
 
   group('οι δεσμοί', () {

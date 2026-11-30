@@ -77,7 +77,9 @@ void main() {
         );
 
         List<String>? settledLabels;
-        notifier.settleAll().then((labels) => settledLabels = labels);
+        notifier.settleAll().then(
+          (outcome) => settledLabels = outcome.completed,
+        );
         async.flushMicrotasks();
 
         expect(executed, 1);

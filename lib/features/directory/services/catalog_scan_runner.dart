@@ -27,18 +27,31 @@ class CatalogScanRunner {
   ///
   /// Φορτώνει ρητά τους τρεις καταλόγους: η οθόνη των κανόνων μπορεί να
   /// ανοίξει χωρίς να έχει επισκεφθεί ποτέ ο χρήστης τις καρτέλες τους.
-  static Future<List<CatalogValidationFinding>> scan(WidgetRef ref) async {
-    final service = await ref.read(catalogValidationServiceProvider.future);
-    await ref.read(lookupServiceProvider.future);
+  /// Δέχεται τον κάτοχο των providers και όχι το `ref` της οθόνης: η
+  /// ανάγνωση κρατά δευτερόλεπτα και ο χρήστης μπορεί να φύγει στο μεταξύ
+  /// (`FlowAnchor`).
+  static Future<List<CatalogValidationFinding>> scan(
+    ProviderContainer container,
+  ) async {
+    final service = await container.read(
+      catalogValidationServiceProvider.future,
+    );
+    await container.read(lookupServiceProvider.future);
 
-    final directoryNotifier = ref.read(directoryProvider.notifier);
-    final departmentNotifier = ref.read(departmentDirectoryProvider.notifier);
-    final equipmentNotifier = ref.read(equipmentDirectoryProvider.notifier);
+    final directoryNotifier = container.read(directoryProvider.notifier);
+    final departmentNotifier = container.read(
+      departmentDirectoryProvider.notifier,
+    );
+    final equipmentNotifier = container.read(
+      equipmentDirectoryProvider.notifier,
+    );
     await directoryNotifier.loadUsers();
     await departmentNotifier.loadDepartments();
     await equipmentNotifier.load();
 
-    final departments = ref.read(departmentDirectoryProvider).allDepartments;
+    final departments = container
+        .read(departmentDirectoryProvider)
+        .allDepartments;
     final lookup = LookupService.instance;
     final sharedPhones = <int, List<String>>{
       for (final department in departments)
@@ -46,7 +59,7 @@ class CatalogScanRunner {
           department.id!: lookup.getDirectPhonesByDepartment(department.id!),
     };
 
-    final equipment = ref
+    final equipment = container
         .read(equipmentDirectoryProvider)
         .allItems
         .map((row) => row.$1)
@@ -78,7 +91,7 @@ class CatalogScanRunner {
       sharedPhonesByDepartmentId: sharedPhones,
       ownerUserIdsByEquipmentId: owners,
       lansweeperAgentIdentity: await readLansweeperAgentIdentity(),
-      remoteTools: await ref.read(remoteToolsCatalogProvider.future),
+      remoteTools: await container.read(remoteToolsCatalogProvider.future),
     );
 
     return _withAuditStamps(findings);
@@ -210,8 +223,7 @@ class CatalogScanRunner {
 
   static void _notFound(BuildContext context, String message) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }

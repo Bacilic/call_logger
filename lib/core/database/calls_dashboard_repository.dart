@@ -4,9 +4,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../features/calls/models/call_model.dart';
 import '../../features/history/models/dashboard_filter_model.dart';
 import '../../features/history/models/dashboard_summary_model.dart';
-import '../utils/search_text_normalizer.dart';
+import '../utils/calendar_day.dart';
+import '../utils/history_entity_display_utils.dart';
 import 'call_entity_filters.dart';
-import 'sql_like.dart';
+import 'call_department_deleted_flag.dart';
 
 /// Στατιστικά και λίστες κλήσεων για τον πίνακα ελέγχου (μόνο αναγνώσεις).
 class CallsDashboardRepository {
@@ -38,6 +39,7 @@ class CallsDashboardRepository {
     // στην ίδια μέρα. Ως τις 19/09/2026 υπολογίζονταν με δύο χωριστά ερωτήματα
     // που έδιναν πάντα ταυτόσημο αποτέλεσμα — τώρα ρωτιέται μία φορά.
     final sevenDayTrend = await _readSevenDayTrend(scope);
+    final dailyBreakdown = await _readDailyBreakdown(scope, filter);
 
     final extras = await _readAllDatesExtras(
       scope,
@@ -61,6 +63,7 @@ class CallsDashboardRepository {
       historyDateTo: extras.historyDateTo,
       allDatesBarSparklines: extras.bars,
       dailyTrend: sevenDayTrend,
+      dailyBreakdown: dailyBreakdown,
       sparklineLast7Days: sevenDayTrend,
       topCallers: topCallers,
       longestCalls: longestCalls,
@@ -88,14 +91,7 @@ class CallsDashboardRepository {
 
     appendCallCategoryFilter(baseWhere, baseArgs, category: filter.category);
 
-    final keyword = filter.keyword.trim();
-    if (keyword.isNotEmpty) {
-      final normalized = SearchTextNormalizer.normalizeForSearch(keyword);
-      if (normalized.isNotEmpty) {
-        baseWhere.add('calls.search_index ${SqlLike.op}');
-        baseArgs.add(SqlLike.contains(normalized));
-      }
-    }
+    appendCallSearchFilter(baseWhere, baseArgs, keyword: filter.keyword);
 
     final where = List<String>.from(baseWhere);
     final args = List<dynamic>.from(baseArgs);
@@ -164,9 +160,7 @@ class CallsDashboardRepository {
     } else {
       where.add('calls.date = ?');
       args.add(
-        DateFormat(
-          'yyyy-MM-dd',
-        ).format(scope.anchorDay.subtract(const Duration(days: 1))),
+        DateFormat('yyyy-MM-dd').format(scope.anchorDay.addCalendarDays(-1)),
       );
     }
 
@@ -208,7 +202,9 @@ class CallsDashboardRepository {
   /// Η κάρτα «Κατανομή ανά κατηγορία».
   ///
   /// Ομαδοποιεί κατά **κατηγορία** — κλειστή λίστα — και όχι κατά τη βλάβη, που
-  /// είναι ελεύθερο κείμενο και δεν ομαδοποιείται χρήσιμα.
+  /// είναι ελεύθερο κείμενο και δεν ομαδοποιείται χρήσιμα. Φέρνει **όλες** τις
+  /// κατηγορίες: τα ποσοστά της κάρτας είναι επί του συνόλου όλων, όσες κι αν
+  /// εμφανίζονται.
   Future<List<CategoryStat>> _readCategoryStats(_DashboardScope scope) async {
     const rawExpr =
         "COALESCE(NULLIF(TRIM(cat.name), ''), NULLIF(TRIM(calls.category_text), ''))";
@@ -225,7 +221,6 @@ class CallsDashboardRepository {
       ${scope.fromJoin}
       GROUP BY $labelExpr
       ORDER BY cnt DESC
-      LIMIT 15
       ''', scope.args);
 
     return rows
@@ -244,7 +239,7 @@ class CallsDashboardRepository {
   Future<List<DailyTrendPoint>> _readSevenDayTrend(
     _DashboardScope scope,
   ) async {
-    final start = scope.anchorDay.subtract(const Duration(days: 6));
+    final start = scope.anchorDay.addCalendarDays(-6);
     final where = List<String>.from(scope.baseWhere)
       ..add('calls.date >= ?')
       ..add('calls.date <= ?');
@@ -265,7 +260,7 @@ class CallsDashboardRepository {
       for (final row in rows) (row['day'] as String? ?? ''): row,
     };
     return List<DailyTrendPoint>.generate(7, (index) {
-      final day = start.add(Duration(days: index));
+      final day = start.addCalendarDays(index);
       final row = byDate[DateFormat('yyyy-MM-dd').format(day)];
       return DailyTrendPoint(
         date: day,
@@ -275,10 +270,64 @@ class CallsDashboardRepository {
     });
   }
 
+  /// Κάθε μέρα του φίλτρου, για τον πίνακα «Ανά ημέρα» της εξαγωγής.
+  ///
+  /// Με ορισμένο «από» και «έως» γεμίζει και τις μέρες χωρίς κλήσεις με 0·
+  /// αλλιώς επιστρέφει μόνο τις μέρες με κλήσεις.
+  Future<List<DailyTrendPoint>> _readDailyBreakdown(
+    _DashboardScope scope,
+    DashboardFilterModel filter,
+  ) async {
+    final rows = await db.rawQuery('''
+      SELECT calls.date AS day,
+             COUNT(*) AS cnt,
+             COALESCE(SUM(calls.duration), 0) AS sum_dur
+      ${scope.fromJoin}
+      GROUP BY calls.date
+      ORDER BY calls.date ASC
+      ''', scope.args);
+
+    DailyTrendPoint pointFor(DateTime day, Map<String, Object?>? row) =>
+        DailyTrendPoint(
+          date: day,
+          callCount: (row?['cnt'] as num?)?.toInt() ?? 0,
+          totalDurationSeconds: (row?['sum_dur'] as num?)?.toInt() ?? 0,
+        );
+
+    final from = filter.dateFrom;
+    final to = filter.dateTo;
+    if (from == null || to == null) {
+      return [
+        for (final row in rows)
+          if (DateTime.tryParse(row['day'] as String? ?? '') case final day?)
+            pointFor(day, row),
+      ];
+    }
+
+    final byDate = <String, Map<String, Object?>>{
+      for (final row in rows) (row['day'] as String? ?? ''): row,
+    };
+    final start = DashboardFilterModel.dayOnly(from);
+    final days = start.calendarDaysUntil(DashboardFilterModel.dayOnly(to)) + 1;
+    return [
+      for (var i = 0; i < days; i++)
+        pointFor(
+          start.addCalendarDays(i),
+          byDate[DateFormat('yyyy-MM-dd').format(start.addCalendarDays(i))],
+        ),
+    ];
+  }
+
   Future<List<CallerStat>> _readTopCallers(_DashboardScope scope) async {
     final rows = await db.rawQuery('''
       SELECT $kCallCallerLabelExpr AS caller_name,
-             COUNT(*) AS cnt
+             COUNT(*) AS cnt,
+             -- Διαγραμμένος μόνο όταν ΟΛΟΙ οι συνδεδεμένοι υπάλληλοι με αυτό
+             -- το όνομα είναι διαγραμμένοι: συνονόματος ζωντανός ακυρώνει την
+             -- ένδειξη, και κλήσεις χωρίς σύνδεση δεν μετρούν.
+             CASE WHEN MIN(CASE WHEN users.id IS NOT NULL
+                                THEN COALESCE(users.is_deleted, 0) END) = 1
+                  THEN 1 ELSE 0 END AS caller_deleted
       ${scope.fromJoin}
       GROUP BY $kCallCallerLabelExpr
       ORDER BY cnt DESC, caller_name ASC
@@ -293,6 +342,7 @@ class CallsDashboardRepository {
               kDashboardUnknownCallerLabel,
             ),
             count: (row['cnt'] as num?)?.toInt() ?? 0,
+            isDeleted: historyEntityIsDeleted(row['caller_deleted']),
           ),
         )
         .toList();
@@ -322,7 +372,9 @@ class CallsDashboardRepository {
   }
 
   /// Συγκεντρωτικός χρόνος ανά καλούντα: άλλο ερώτημα από τις μεμονωμένες
-  /// κλήσεις — λίγες μεγάλες ζυγίζουν διαφορετικά από πολλές σύντομες.
+  /// κλήσεις — λίγες μεγάλες ζυγίζουν διαφορετικά από πολλές σύντομες. Φέρνει
+  /// **όλους** τους καλούντες: η κάρτα ταξινομεί και κατά μέσο όρο ή πλήθος, και
+  /// ένα όριο κατά σύνολο θα έκρυβε όποιον έχει ψηλό μέσο όρο σε λίγες κλήσεις.
   Future<List<CallerTimeStat>> _readCallerTimeTotals(
     _DashboardScope scope,
   ) async {
@@ -333,7 +385,6 @@ class CallsDashboardRepository {
       ${scope.fromJoin}
       GROUP BY $kCallCallerLabelExpr
       ORDER BY total_dur DESC, caller_name ASC
-      LIMIT 20
       ''', scope.args);
 
     return rows
@@ -512,14 +563,7 @@ class CallsDashboardRepository {
 
     appendCallCategoryFilter(whereClauses, args, category: filter.category);
 
-    final kw = filter.keyword.trim();
-    if (kw.isNotEmpty) {
-      final nk = SearchTextNormalizer.normalizeForSearch(kw);
-      if (nk.isNotEmpty) {
-        whereClauses.add('calls.search_index ${SqlLike.op}');
-        args.add(SqlLike.contains(nk));
-      }
-    }
+    appendCallSearchFilter(whereClauses, args, keyword: filter.keyword);
 
     final df = filter.dateFromSql;
     final dt = filter.dateToSql;
@@ -557,7 +601,9 @@ class CallsDashboardRepository {
         calls.lansweeper_main_ticket_id,
         calls.lansweeper_last_sync_at,
         calls.created_by_operator_id,
-        calls.is_deleted
+        calls.is_deleted,
+        COALESCE(equipment.is_deleted, 0) AS equipment_is_deleted,
+        $kCallDepartmentIsDeletedSql
       FROM calls
       LEFT JOIN users ON calls.caller_id = users.id
       LEFT JOIN (

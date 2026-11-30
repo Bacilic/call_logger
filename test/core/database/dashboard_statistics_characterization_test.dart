@@ -18,6 +18,7 @@ import 'package:call_logger/core/database/calls_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/features/calls/models/call_model.dart';
 import 'package:call_logger/features/history/models/dashboard_filter_model.dart';
+import 'package:call_logger/features/history/services/dashboard_export_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -397,5 +398,109 @@ void main() {
     // Οι δύο σταθερού μήκους μένουν γεμάτες με μηδενικά, όχι άδειες.
     expect(s.dailyTrend.length, 7);
     expect(s.hourlyDistribution.length, 24);
+  });
+
+  // Ο πίνακας «Ανά ημέρα» της εξαγωγής καλύπτει το διάστημα του φίλτρου και
+  // αθροίζει όσο το σύνολο της αναφοράς — όχι τις εφτά μέρες του γραφήματος.
+  // Απόφαση χρήστη 26/11/2026: με φίλτρο ημερομηνιών κάθε μέρα έχει γραμμή
+  // (και οι άδειες, με 0)· στο «όλες οι ημερομηνίες» μόνο οι μέρες με κλήσεις.
+  List<List<String>> dailyRowsOf(DashboardFilterModel filter, dynamic s) =>
+      buildDashboardExportDocument(
+        data: s,
+        filter: filter,
+        now: DateTime(2026, 11, 26),
+      ).tables.singleWhere((t) => t.title == 'Ανά ημέρα').rows;
+
+  int sumOf(List<List<String>> rows) =>
+      rows.fold(0, (sum, row) => sum + int.parse(row[1]));
+
+  test('ο πίνακας «Ανά ημέρα» της εξαγωγής καλύπτει όλο τον μήνα', () async {
+    await seed();
+    final april = DashboardFilterModel(
+      dateFrom: DateTime(2026, 4, 1),
+      dateTo: DateTime(2026, 4, 30),
+    );
+    final s = await dashboard.getDashboardStatistics(april);
+    final rows = dailyRowsOf(april, s);
+
+    expect(rows.length, 30);
+    expect(rows.first.first, '01/04/2026');
+    expect(rows.last.first, '30/04/2026');
+    expect(sumOf(rows), s.totalCalls);
+  });
+
+  test('στο «όλες οι ημερομηνίες» μπαίνουν μόνο οι μέρες με κλήσεις', () async {
+    await seed();
+    final s = await dashboard.getDashboardStatistics(allDates);
+    final rows = dailyRowsOf(allDates, s);
+
+    expect(rows.map((r) => r.first).toList(), [
+      '02/03/2026',
+      '03/03/2026',
+      '10/04/2026',
+      '13/04/2026',
+    ]);
+    expect(sumOf(rows), 5);
+  });
+
+  // Απόφαση 04/11/2026: μετρούν ΟΛΕΣ οι κατηγορίες και ΟΛΟΙ οι καλούντες. Η
+  // βάση έφερνε το πολύ 15 κατηγορίες και 20 καλούντες, οπότε τα ποσοστά
+  // έβγαιναν στις 15, και ο καλών με ψηλό μέσο όρο αλλά μικρό σύνολο δεν
+  // εμφανιζόταν ποτέ.
+  Future<void> seedMany({required int categories, required int callers}) async {
+    for (var i = 0; i < categories; i++) {
+      await calls.insertCall(
+        CallModel(
+          callerText: 'Καλών $i',
+          category: 'Κατηγορία $i',
+          issue: 'Δοκιμή',
+          status: 'completed',
+          duration: 600,
+          date: '2026-05-04',
+          time: '10:00',
+        ),
+      );
+    }
+    for (var i = categories; i < callers; i++) {
+      await calls.insertCall(
+        CallModel(
+          callerText: 'Καλών $i',
+          category: 'Κατηγορία 0',
+          issue: 'Δοκιμή',
+          status: 'completed',
+          duration: 600,
+          date: '2026-05-04',
+          time: '10:00',
+        ),
+      );
+    }
+  }
+
+  test('μετρούν όλες οι κατηγορίες, και πάνω από 15', () async {
+    await seedMany(categories: 20, callers: 20);
+    final s = await dashboard.getDashboardStatistics(allDates);
+
+    expect(s.byCategory.length, 20);
+    expect(s.byCategory.fold<int>(0, (sum, c) => sum + c.count), s.totalCalls);
+  });
+
+  test('μετρούν όλοι οι καλούντες, και πάνω από 20', () async {
+    await seedMany(categories: 1, callers: 24);
+    // Μία σύντομη κλήση: μικρότερο σύνολο από όλους, αλλά δικός της καλών.
+    await calls.insertCall(
+      CallModel(
+        callerText: 'Σύντομος Καλών',
+        category: 'Κατηγορία 0',
+        issue: 'Δοκιμή',
+        status: 'completed',
+        duration: 30,
+        date: '2026-05-04',
+        time: '11:00',
+      ),
+    );
+    final s = await dashboard.getDashboardStatistics(allDates);
+
+    expect(s.callerTimeTotals.length, 25);
+    expect(s.callerTimeTotals.map((c) => c.name), contains('Σύντομος Καλών'));
   });
 }

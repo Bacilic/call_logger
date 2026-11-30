@@ -7,6 +7,7 @@ import 'audit_service.dart';
 import '../utils/department_display_utils.dart';
 import '../utils/department_floor_sync.dart';
 import '../utils/search_text_normalizer.dart';
+import 'calls_search_index.dart';
 import 'database_helper.dart';
 import 'directory_support.dart';
 
@@ -549,6 +550,10 @@ class DepartmentRepository {
         whereArgs: [id],
       );
       if (n <= 0) return 0;
+      if (map.containsKey('name') && map['name'] != oldRow['name']) {
+        await CallsSearchIndex(db)
+            .rebuildSearchIndexForCallsByCallerDepartmentId(txn, id);
+      }
       final diff = _departmentAuditDiff(oldRow, map);
       if (diff.oldDiff.isNotEmpty) {
         // Πάντα μέσω του txn: ανάγνωση στο γυμνό db όσο η συναλλαγή είναι

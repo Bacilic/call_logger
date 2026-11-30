@@ -1,3 +1,5 @@
+import '../../../core/utils/calendar_day.dart';
+
 /// Φίλτρα λίστας ιστορικού εφαρμογής.
 class AuditFilterModel {
   const AuditFilterModel({
@@ -88,7 +90,7 @@ class AuditFilterModel {
       dateTo!.year,
       dateTo!.month,
       dateTo!.day,
-    ).add(const Duration(days: 1));
+    ).addCalendarDays(1);
     return next.toIso8601String();
   }
 }

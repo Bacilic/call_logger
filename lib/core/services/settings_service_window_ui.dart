@@ -61,6 +61,20 @@ class SettingsServiceWindowUi {
     await ScopedSettings.setBool(ProfileSettingKeys.taskPrintPreview, value);
   }
 
+  /// Χρωματική παλέτα εκκρεμοτήτων· `null` όταν ο χρήστης δεν διάλεξε ποτέ.
+  Future<String?> getTaskColorPalette() =>
+      ScopedSettings.getString(ProfileSettingKeys.taskColorPalette);
+
+  Future<void> setTaskColorPalette(String value) =>
+      ScopedSettings.setString(ProfileSettingKeys.taskColorPalette, value);
+
+  /// Όριο «κοντά στη λήξη»· `null` όταν ο χρήστης δεν διάλεξε ποτέ.
+  Future<String?> getTaskDueSoonThreshold() =>
+      ScopedSettings.getString(ProfileSettingKeys.taskDueSoonThreshold);
+
+  Future<void> setTaskDueSoonThreshold(String value) =>
+      ScopedSettings.setString(ProfileSettingKeys.taskDueSoonThreshold, value);
+
   /// Ερώτηση πριν ανοίξει σύνδεσμος ή διαδρομή από σημείωση. Προεπιλογή: true
   /// — μια διαδρομή δικτύου συστήνει τον υπολογιστή στο ξένο μηχάνημα μόλις
   /// την αγγίξουμε, οπότε ο προορισμός κρίνεται πριν, όχι μετά.

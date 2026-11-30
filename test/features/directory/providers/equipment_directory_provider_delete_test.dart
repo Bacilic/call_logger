@@ -217,6 +217,65 @@ void main() {
 
       expect(await ownersOf(eqId), [goneId, liveId]..sort());
     });
+
+    // Ο διαγραμμένος υπάλληλος δεν είναι κάτοχος: η γραμμή δείχνει τον
+    // ενεργό, και η διαγραφή αποσυνδέει μόνο εκείνον — ο δεύτερος ενεργός
+    // κάτοχος κρατά το μηχάνημά του.
+    test('σύνδεσμος σε διαγραμμένο: η γραμμή δείχνει τον ενεργό κάτοχο και η διαγραφή μετρά μόνο ενεργούς', () async {
+      final container = ProviderContainer(
+        overrides: callLoggerTestProviderOverrides(),
+      );
+      addTearDown(container.dispose);
+
+      final db = await DatabaseHelper.instance.database;
+      final goneId = await db.insert('users', {
+        'first_name': 'Παλιός',
+        'last_name': 'Διαγραμμένος',
+        'is_deleted': 1,
+      });
+      final liveId = await db.insert('users', {
+        'first_name': 'Ζωντανή',
+        'last_name': 'Κάτοχος',
+        'is_deleted': 0,
+      });
+      final otherId = await db.insert('users', {
+        'first_name': 'Δεύτερη',
+        'last_name': 'Κάτοχος',
+        'is_deleted': 0,
+      });
+      final eqId = await db.insert('equipment', {
+        'code_equipment': 'PR-STALE2',
+        'is_deleted': 0,
+      });
+      for (final userId in [goneId, liveId, otherId]) {
+        await db.insert('user_equipment', {
+          'user_id': userId,
+          'equipment_id': eqId,
+        });
+      }
+      await container.read(lookupServiceProvider.future);
+
+      final notifier = container.read(equipmentDirectoryProvider.notifier);
+      await notifier.load();
+      final row = container
+          .read(equipmentDirectoryProvider)
+          .allItems
+          .singleWhere((r) => r.$1.id == eqId);
+      expect(row.$2?.id, liveId, reason: 'η γραμμή δείχνει τον ενεργό κάτοχο');
+
+      notifier.toggleSelection(eqId);
+      await notifier.deleteSelected().timeout(const Duration(seconds: 10));
+
+      final eqRow = (await db.query(
+        'equipment',
+        columns: ['is_deleted'],
+        where: 'id = ?',
+        whereArgs: [eqId],
+      )).single;
+      expect(eqRow['is_deleted'], 0, reason: 'το μηχάνημα δεν σβήστηκε');
+      expect(await ownersOf(eqId), contains(otherId));
+      expect(await ownersOf(eqId), isNot(contains(liveId)));
+    });
   });
 
   group(

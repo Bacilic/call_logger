@@ -243,6 +243,54 @@ void main() {
       deptId = await _seedFantasmaMixedSharedAssetsScenario();
     });
 
+    testWidgets(
+      'κωδικός με άλλα κεφαλαία γράφεται όπως τον ξέρει ο Κατάλογος',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: callLoggerTestProviderOverrides(),
+        );
+        addTearDown(container.dispose);
+        await tester.runAsync(() async {
+          final db = await DatabaseHelper.instance.database;
+          await db.insert('equipment', {
+            'code_equipment': 'ΠΙΣΊ15',
+            'is_deleted': 0,
+          });
+          await LookupService.instance.loadFromDatabase(forceRefresh: true);
+          await container.read(lookupServiceProvider.future);
+          final notifier = container.read(departmentDirectoryProvider.notifier);
+          await notifier.loadDepartments();
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                home: Scaffold(
+                  body: DepartmentFormDialog(
+                    initialDepartment: DepartmentModel(
+                      id: deptId,
+                      name: _kFantasmaDepartmentName,
+                    ),
+                    notifier: notifier,
+                    focusedField: 'equipment',
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await pumpUntilSettledLong(tester);
+        });
+
+        await tester.enterText(_sharedEquipmentInputField(), 'πισι15,πισι16');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await pumpUntilSettled(tester);
+
+        expect(find.widgetWithText(InputChip, 'ΠΙΣΊ15'), findsOneWidget);
+        expect(find.widgetWithText(InputChip, 'πισι15'), findsNothing);
+        expect(find.widgetWithText(InputChip, 'πισι16'), findsOneWidget);
+      },
+    );
+
     // Μικτή σύγκρουση: κοινόχρηστο 333 (και ιδιοκτησία χρήστη) + νέοι κωδικοί εξοπλισμού χωρίς σύγκρουση.
     //   flutter test test/features/directory/screens/widgets/department_form_dialog_test.dart --plain-name "μικτή σύγκρουση"
     testWidgets(

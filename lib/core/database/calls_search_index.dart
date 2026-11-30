@@ -93,6 +93,7 @@ class CallsSearchIndex {
     for (final row in rows) {
       final map = Map<String, dynamic>.from(row);
       final si = await buildCallSearchIndex(executor, map);
+      if (si == row['search_index']) continue;
       await executor.update(
         'calls',
         {'search_index': si},
@@ -146,6 +147,22 @@ class CallsSearchIndex {
       'calls',
       where: 'caller_id = ? AND COALESCE(is_deleted, 0) = 0',
       whereArgs: [callerId],
+    );
+    await _rebuildSearchIndexForCallRows(executor, rows);
+  }
+
+  /// Επαναδόμηση `search_index` για μη-διαγραμμένες κλήσεις υπαλλήλων του
+  /// [departmentId] — το κείμενο περιέχει το σημερινό όνομα του τμήματός τους.
+  Future<void> rebuildSearchIndexForCallsByCallerDepartmentId(
+    DatabaseExecutor executor,
+    int departmentId,
+  ) async {
+    final rows = await executor.query(
+      'calls',
+      where:
+          'caller_id IN (SELECT id FROM users WHERE department_id = ?) '
+          'AND COALESCE(is_deleted, 0) = 0',
+      whereArgs: [departmentId],
     );
     await _rebuildSearchIndexForCallRows(executor, rows);
   }

@@ -52,6 +52,9 @@ Future<AppInitRetryOutcome> runAppInitRetry({
   required WidgetRef ref,
   required String? failedDatabasePath,
 }) async {
+  // Η επαναδοκιμή κλείνει και ξανανοίγει τη βάση· η οθόνη σφάλματος που την
+  // ζήτησε μπορεί να αντικατασταθεί στο μεταξύ (`FlowAnchor`).
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   Object? closeFailure;
   try {
     await DatabaseHelper.instance.closeConnection();
@@ -71,7 +74,7 @@ Future<AppInitRetryOutcome> runAppInitRetry({
     );
   }
 
-  ref.invalidate(applicationResetPendingProvider);
+  container.invalidate(applicationResetPendingProvider);
 
   try {
     await completeDatabaseSwitch(

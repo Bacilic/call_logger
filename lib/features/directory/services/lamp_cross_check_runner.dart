@@ -19,10 +19,7 @@ import 'lamp_cross_check_service.dart';
 /// μην έχει ρυθμιστεί σε αυτό το μηχάνημα, και η οθόνη οφείλει να το πει
 /// καθαρά αντί να δείξει «καμία απόκλιση» — που θα ήταν ψέμα.
 class LampCrossCheckResult {
-  const LampCrossCheckResult({
-    required this.findings,
-    this.unavailableReason,
-  });
+  const LampCrossCheckResult({required this.findings, this.unavailableReason});
 
   const LampCrossCheckResult.unavailable(String reason)
     : findings = const [],
@@ -41,8 +38,11 @@ class LampCrossCheckResult {
 class LampCrossCheckRunner {
   const LampCrossCheckRunner._();
 
-  static Future<LampCrossCheckResult> run(WidgetRef ref) async {
-    final rules = await ref.read(lampCrossCheckRulesProvider.future);
+  /// Δέχεται τον κάτοχο των providers και όχι το `ref` της οθόνης: η
+  /// ανάγνωση κρατά δευτερόλεπτα και ο χρήστης μπορεί να φύγει στο μεταξύ
+  /// (`FlowAnchor`).
+  static Future<LampCrossCheckResult> run(ProviderContainer container) async {
+    final rules = await container.read(lampCrossCheckRulesProvider.future);
     if (rules.allDisabled) {
       return const LampCrossCheckResult.unavailable(
         'Δεν είναι ενεργός κανένας έλεγχος. Ανάψτε τουλάχιστον έναν παραπάνω.',
@@ -74,15 +74,21 @@ class LampCrossCheckRunner {
 
     // Οι τρεις κατάλογοι φορτώνονται ρητά: η οθόνη μπορεί να ανοίξει χωρίς
     // να έχει επισκεφθεί ποτέ ο χρήστης τις καρτέλες τους.
-    await ref.read(lookupServiceProvider.future);
-    final directoryNotifier = ref.read(directoryProvider.notifier);
-    final departmentNotifier = ref.read(departmentDirectoryProvider.notifier);
-    final equipmentNotifier = ref.read(equipmentDirectoryProvider.notifier);
+    await container.read(lookupServiceProvider.future);
+    final directoryNotifier = container.read(directoryProvider.notifier);
+    final departmentNotifier = container.read(
+      departmentDirectoryProvider.notifier,
+    );
+    final equipmentNotifier = container.read(
+      equipmentDirectoryProvider.notifier,
+    );
     await directoryNotifier.loadUsers();
     await departmentNotifier.loadDepartments();
     await equipmentNotifier.load();
 
-    final departments = ref.read(departmentDirectoryProvider).allDepartments;
+    final departments = container
+        .read(departmentDirectoryProvider)
+        .allDepartments;
     final lookup = LookupService.instance;
     final sharedPhones = <int, List<String>>{
       for (final department in departments)
@@ -90,7 +96,7 @@ class LampCrossCheckRunner {
           department.id!: lookup.getDirectPhonesByDepartment(department.id!),
     };
 
-    final equipment = ref
+    final equipment = container
         .read(equipmentDirectoryProvider)
         .allItems
         .map((row) => row.$1)

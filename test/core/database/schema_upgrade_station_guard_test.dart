@@ -13,6 +13,7 @@ import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_state_notice.dart';
 import 'package:call_logger/core/database/schema_upgrade_station_guard.dart';
 import 'package:call_logger/core/models/operator_presence.dart';
+import 'package:call_logger/core/utils/future_stamp_reference.dart';
 import 'package:call_logger/core/services/session_liveness_mark.dart';
 import 'package:call_logger/core/services/settings_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +82,70 @@ void main() {
         myStation: 'PICINIO',
       );
       expect(holders, isEmpty);
+    });
+
+    // Σταθμός με ρολόι δύο ώρες μπροστά καταρρέει. Το ίχνος του γράφει ώρα στο
+    // μέλλον, που δεν αποδεικνύει ότι ζει: μετρά από τη στιγμή που το είδαμε
+    // πρώτη φορά, και σβήνει σε 3 λεπτά όπως κάθε φάντασμα.
+    test('ίχνος με ώρα στο μέλλον που δεν ανανεώνεται σβήνει σε 3 λεπτά', () {
+      resetFutureStampReferenceForTests();
+      final frozen = SessionLivenessMark(
+        station: 'POPINIO',
+        version: '4.1',
+        startedAt: now,
+        lastSeen: now.add(const Duration(hours: 2)),
+      );
+      List<SessionLivenessMark> holdersAt(DateTime at) =>
+          freshMarksFromOtherStations(
+            marks: [frozen],
+            now: at,
+            myStation: 'PICINIO',
+          );
+
+      expect(holdersAt(now), hasLength(1), reason: 'πρώτη ματιά: ίσως ζει');
+      expect(
+        holdersAt(now.add(const Duration(minutes: 4))),
+        isEmpty,
+        reason: 'δεν ανανεώθηκε επί 4 λεπτά: είναι φάντασμα',
+      );
+    });
+
+    test('σταθμός με ρολόι μπροστά που ζει μένει συνδεδεμένος', () {
+      resetFutureStampReferenceForTests();
+      SessionLivenessMark beat(DateTime at) => SessionLivenessMark(
+        station: 'POPINIO',
+        version: '4.1',
+        startedAt: now,
+        lastSeen: at.add(const Duration(hours: 2)),
+      );
+      for (var minute = 0; minute <= 10; minute++) {
+        final at = now.add(Duration(minutes: minute));
+        expect(
+          freshMarksFromOtherStations(
+            marks: [beat(at)],
+            now: at,
+            myStation: 'PICINIO',
+          ),
+          hasLength(1),
+          reason: 'λεπτό $minute',
+        );
+      }
+    });
+
+    test('άφιξη αιτήματος σε σταθμό με ρολόι μπροστά: το πολύ ένας παλμός', () {
+      resetFutureStampReferenceForTests();
+      final wait = shutdownRequestArrivalIn(
+        SessionLivenessMark(
+          station: 'POPINIO',
+          version: '4.1',
+          startedAt: now,
+          lastSeen: now.add(const Duration(days: 365)),
+          listensForShutdownRequests: true,
+        ),
+        now: now,
+      );
+      expect(wait, isNotNull);
+      expect(wait! <= const Duration(minutes: 1), isTrue, reason: '$wait');
     });
 
     test('το μήνυμα λέει ποιον σταθμό να κλείσει ο χρήστης', () {
@@ -216,9 +281,9 @@ void main() {
           dbPath: dbPath,
           latestCallDate: profile.latestCallDate,
           callCount: profile.callCount,
-          fileModifiedMs: File(
-            dbPath,
-          ).lastModifiedSync().millisecondsSinceEpoch,
+          fileModifiedMs: File(dbPath)
+              .lastModifiedSync()
+              .millisecondsSinceEpoch,
         ),
       );
       DatabaseHelper.instance.otherStationsProbeForTest = () async => [

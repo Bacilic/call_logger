@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../models/windows_events.dart';
 import 'windows_event_collector.dart';
+import '../../../core/utils/calendar_day.dart';
 
 /// Τι ζητάμε από τα ημερολόγια των Windows. Απλά δεδομένα, ώστε να περνούν
 /// στο νήμα της ανάγνωσης.
@@ -43,9 +44,8 @@ Future<WindowsEventsReport> readWindowsEvents(
   Duration timeout = const Duration(minutes: 2),
 }) async {
   try {
-    return await Isolate.run(
-      () => readWindowsEventsSync(request),
-    ).timeout(timeout);
+    return await Isolate.run(() => readWindowsEventsSync(request))
+        .timeout(timeout);
   } on Object catch (error) {
     return _failed(request, 'Η ανάγνωση των συμβάντων διέκοψε: $error');
   }
@@ -111,7 +111,7 @@ WindowsEventsReport readWindowsEventsSync(WindowsEventsRequest request) {
 /// ενδιαφέρουν σε κάθε επίπεδο, μέσα στην περίοδο.
 String _query(String log, WindowsEventsRequest request) {
   final from = request.from.toUtc().toIso8601String();
-  final to = request.to.add(const Duration(days: 1)).toUtc().toIso8601String();
+  final to = request.to.addCalendarDays(1).toUtc().toIso8601String();
   final wanted = <String>[
     for (final level in request.levels) 'Level=${level.code}',
     if (log == 'Application')

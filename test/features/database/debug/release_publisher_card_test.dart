@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:call_logger/core/about/providers/app_version_provider.dart';
 import 'package:call_logger/core/services/settings_service.dart';
 import 'package:call_logger/core/updates/network_folder_classifier.dart';
+import 'package:call_logger/features/database/utils/backup_destination_folder_validator.dart';
 import 'package:call_logger/core/widgets/draggable_dialog_shell.dart';
 import 'package:call_logger/features/database/debug/publish_cli.dart';
 import 'package:call_logger/features/database/debug/release_publisher_card.dart';
@@ -93,6 +94,13 @@ void main() {
                     fixedKind(NetworkFolderKind.unknown),
                 networkClassifyDebounce: Duration.zero,
                 serviceFactory: serviceFactory,
+                // Ο έλεγχος φακέλου τρέχει κανονικά στο παρασκήνιο, που δεν
+                // τελειώνει ποτέ κάτω από το τεχνητό ρολόι των τεστ οθόνης.
+                folderValidator: (raw) =>
+                    BackupDestinationFolderValidator.validate(
+                      raw,
+                      inBackground: false,
+                    ),
               ),
             ),
           ),
@@ -488,13 +496,11 @@ void main() {
   "sha256": "abc"
 }
 ''');
-      File(
-        p.join(currentDir.path, 'call_logger_0.23.1.zip'),
-      ).writeAsBytesSync([1]);
+      File(p.join(currentDir.path, 'call_logger_0.23.1.zip'))
+          .writeAsBytesSync([1]);
       File(p.join(appDir.path, 'call_logger.exe')).writeAsBytesSync([0x4D]);
-      File(
-        p.join(folder.path, 'install_call_logger.bat'),
-      ).writeAsBytesSync([1]);
+      File(p.join(folder.path, 'install_call_logger.bat'))
+          .writeAsBytesSync([1]);
     }
 
     testWidgets('άδειος φάκελος → προειδοποίηση με προτροπή δημοσίευσης', (

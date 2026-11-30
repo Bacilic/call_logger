@@ -24,13 +24,7 @@ bool openCallInvolvesSelectedEquipment(
   final equipmentId = smart.selectedEquipment?.id;
   if (equipmentId != null && selectedIds.contains(equipmentId)) return true;
 
-  final typed = smart.equipmentText.trim().toLowerCase();
-  if (typed.isEmpty) return false;
-  for (final row in selectedRows) {
-    final code = (row.$1.code ?? '').trim().toLowerCase();
-    if (code.isNotEmpty && code == typed) return true;
-  }
-  return false;
+  return selectedRows.any((row) => row.$1.hasCode(smart.equipmentText));
 }
 
 /// Φρουρός πριν από ενέργεια του Καταλόγου: όταν η ανοιχτή κλήση αφορά ό,τι

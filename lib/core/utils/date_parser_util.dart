@@ -24,20 +24,37 @@ class DateParserUtil {
       return (DateTimeRange(start: today, end: today), null);
     }
 
+    // Ολόκληρο το κείμενο είναι μία μέρα σε μορφή χωρίς «/»:
+    // - σκέτος αριθμός «7» → η 7η του τρέχοντος μήνα (όπως υπόσχεται η
+    //   υπόδειξη του πεδίου)·
+    // - μορφή αποθήκευσης «2026-03-05»·
+    // - «5-3-2026», η ελληνική γραφή με παύλες αντί για «/».
+    // Το εύρος γράφεται με κενά γύρω από την παύλα («1/1 - 5/1»), οπότε
+    // κείμενο χωρίς κενά δεν μπερδεύεται με εύρος.
+    final single = _parseWholeSingleDay(trimmed);
+    if (single != null) {
+      final (date, message) = single;
+      if (date == null) return (null, message ?? invalidDateMessage);
+      return (DateTimeRange(start: date, end: date), null);
+    }
+
     // b. Clusters: split by anything that is NOT digit, /, \, -
     final clusters = trimmed
         .split(RegExp(_rangeSeparatorRegex))
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
+        .expand(_splitGluedRange)
         .toList();
 
     // c. Εύρος: το " - " χωρίζει με κενά, οπότε το "-" μένει δικό του token·
     // παίρνουμε πρώτο/τελευταίο cluster που μοιάζει με ημερομηνία (έχει / ή \).
-    if (clusters.isEmpty) return (null, null);
+    // Κείμενο χωρίς ημερομηνία λέει ότι δεν καταλαβαίνει — ποτέ σιωπή, που
+    // αφήνει τον χρήστη να νομίζει ότι το φίλτρο εφαρμόστηκε.
+    if (clusters.isEmpty) return (null, invalidDateMessage);
     final dateClusters = clusters
         .where((c) => RegExp(r'[/\\]').hasMatch(c))
         .toList();
-    if (dateClusters.isEmpty) return (null, null);
+    if (dateClusters.isEmpty) return (null, invalidDateMessage);
     final cluster1 = dateClusters.first;
     final cluster2 = dateClusters.length > 1 ? dateClusters.last : null;
 
@@ -98,7 +115,41 @@ class DateParserUtil {
   /// Μήνυμα για κείμενο που δεν είναι ημερομηνία.
   static const String invalidDateMessage = 'Μη έγκυρη ημερομηνία.';
 
+  /// Εύρος γραμμένο χωρίς κενά, «1/1/2026-5/1/2026»: δύο ημερομηνίες με «/»
+  /// κολλημένες με παύλα γίνονται δύο κομμάτια. Ό,τι άλλο μένει ως έχει.
+  static Iterable<String> _splitGluedRange(String cluster) {
+    if (!cluster.contains('-')) return [cluster];
+    final parts = cluster.split('-');
+    final allDates =
+        parts.length == 2 &&
+        parts.every((p) => RegExp(r'^\d+[/\\]\d+([/\\]\d+)?$').hasMatch(p));
+    return allDates ? parts : [cluster];
+  }
+
+  /// Μία μέρα γραμμένη χωρίς «/», όταν αυτή είναι **όλο** το κείμενο του
+  /// πεδίου εύρους· `null` όταν το κείμενο δεν έχει αυτή τη μορφή.
+  static (DateTime?, String?)? _parseWholeSingleDay(String trimmed) {
+    final now = DateTime.now();
+    if (RegExp(r'^\d{1,2}$').hasMatch(trimmed)) {
+      return _parseCluster(trimmed, now.year, now.month);
+    }
+    final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(trimmed);
+    if (iso != null) {
+      return _validDate(
+        int.parse(iso.group(1)!),
+        int.parse(iso.group(2)!),
+        int.parse(iso.group(3)!),
+      );
+    }
+    if (RegExp(r'^\d{1,2}-\d{1,2}(-\d+)?$').hasMatch(trimmed)) {
+      return _parseCluster(trimmed, now.year, now.month);
+    }
+    return null;
+  }
+
   static (DateTime?, String?) _validDate(int year, int month, int day) {
+    // Έτος 0000 δεν είναι ημερομηνία κλήσης (απόφαση χρήστη 28/11/2026).
+    if (year < 1) return (null, 'Μη έγκυρο έτος');
     final res = DateTime(year, month, day);
     if (res.year != year || res.month != month || res.day != day) {
       return (null, 'Δεν υπάρχει αυτή η μέρα');
@@ -152,10 +203,13 @@ class DateParserUtil {
       if (y == null) return (null, 'Δεν υπάρχει αυτή η μέρα');
 
       if (yearLen == 1) {
-        year = 2020 + y; // 6 -> 2026
+        // Η τρέχουσα δεκαετία: «6» → 2026 σήμερα, «3» → 2033 το 2030
+        // (απόφαση χρήστη 28/11/2026).
+        year = currentYear ~/ 10 * 10 + y;
       } else if (yearLen == 2) {
         year = 2000 + y; // 26 -> 2026
       } else if (yearLen == 4) {
+        if (y < 1) return (null, 'Μη έγκυρο έτος');
         year = y;
       } else {
         return (null, 'Μη έγκυρο έτος');

@@ -38,40 +38,22 @@ class EquipmentRepository {
     return int.tryParse('$raw') ?? 0;
   }
 
-  /// Το τμήμα ενός (ενεργού) μηχανήματος· `null` όταν δεν έχει ή δεν βρέθηκε.
-  Future<int?> departmentIdOfEquipment(
-    String code, {
-    DatabaseExecutor? executor,
-  }) async {
-    final c = code.trim();
-    if (c.isEmpty) return null;
-    final rows = await (executor ?? db).query(
-      'equipment',
-      columns: ['department_id'],
-      where: 'code_equipment = ? AND ${DirectorySupport.notDeletedClause}',
-      whereArgs: [c],
-      limit: 1,
-    );
-    if (rows.isEmpty) return null;
-    return rows.first['department_id'] as int?;
-  }
-
   Future<int?> getEquipmentIdByCode(
     String code, {
     DatabaseExecutor? executor,
   }) async {
-    final e = executor ?? db;
-    final c = code.trim();
-    if (c.isEmpty) return null;
-    final rows = await e.query(
-      'equipment',
-      columns: ['id'],
-      where: 'code_equipment = ? AND ${DirectorySupport.notDeletedClause}',
-      whereArgs: [c],
-      limit: 1,
-    );
-    if (rows.isEmpty) return null;
-    return rows.first['id'] as int?;
+    final row = await _support.activeEquipmentByCode(executor ?? db, code);
+    return row?['id'] as int?;
+  }
+
+  /// Το τμήμα του (μη διαγραμμένου) εξοπλισμού [code]· null αν δεν βρεθεί ή
+  /// δεν έχει τμήμα.
+  Future<int?> getEquipmentDepartmentIdByCode(
+    String code, {
+    DatabaseExecutor? executor,
+  }) async {
+    final row = await _support.activeEquipmentByCode(executor ?? db, code);
+    return row?['department_id'] as int?;
   }
 
   /// Τα δύο πεδία από τα οποία προκύπτει ο στόχος `AddAsset` του Lansweeper:
@@ -98,21 +80,11 @@ class EquipmentRepository {
   Future<({String? assetName, String? code})?> getLansweeperAssetFieldsByCode(
     String code,
   ) async {
-    final c = code.trim();
-    if (c.isEmpty) return null;
-    final rows = await db.query(
-      'equipment',
-      columns: ['lansweeper_asset_name', 'code_equipment'],
-      where:
-          'code_equipment = ? COLLATE NOCASE AND '
-          '${DirectorySupport.notDeletedClause}',
-      whereArgs: [c],
-      limit: 1,
-    );
-    if (rows.isEmpty) return null;
+    final row = await _support.activeEquipmentByCode(db, code);
+    if (row == null) return null;
     return (
-      assetName: rows.first['lansweeper_asset_name'] as String?,
-      code: rows.first['code_equipment'] as String?,
+      assetName: row['lansweeper_asset_name'] as String?,
+      code: row['code_equipment'] as String?,
     );
   }
 
@@ -271,18 +243,8 @@ class EquipmentRepository {
     return a.isAfter(b) ? a : b;
   }
 
-  Future<bool> equipmentCodeExists(String equipmentCode) async {
-    final t = equipmentCode.trim();
-    if (t.isEmpty) return false;
-    final rows = await db.query(
-      'equipment',
-      columns: ['id'],
-      where: 'code_equipment = ? AND ${DirectorySupport.notDeletedClause}',
-      whereArgs: [t],
-      limit: 1,
-    );
-    return rows.isNotEmpty;
-  }
+  Future<bool> equipmentCodeExists(String equipmentCode) async =>
+      await _support.activeEquipmentByCode(db, equipmentCode) != null;
 
   Future<Map<int, int>> getEquipmentDefaultRemoteToolUsageCounts() async {
     final rows = await db.rawQuery('''
@@ -358,15 +320,9 @@ class EquipmentRepository {
     if (code.isEmpty) return;
 
     Future<void> run(DatabaseExecutor txn) async {
-      final rows = await txn.query(
-        'equipment',
-        columns: ['id', 'department_id'],
-        where: 'code_equipment = ? AND ${DirectorySupport.notDeletedClause}',
-        whereArgs: [code],
-        limit: 1,
-      );
+      final existing = await _support.activeEquipmentByCode(txn, code);
       final ap = _support.auditPerformingUser();
-      if (rows.isEmpty) {
+      if (existing == null) {
         final id = await txn.insert('equipment', {
           'code_equipment': code,
           'department_id': departmentId,
@@ -387,8 +343,8 @@ class EquipmentRepository {
         );
         return;
       }
-      final id = rows.first['id'] as int;
-      final oldDept = rows.first['department_id'] as int?;
+      final id = existing['id'] as int;
+      final oldDept = existing['department_id'] as int?;
       if (oldDept == departmentId) return;
       await txn.update(
         'equipment',
@@ -403,7 +359,7 @@ class EquipmentRepository {
         details: 'equipment id=$id',
         entityType: AuditEntityTypes.equipment,
         entityId: id,
-        entityName: code,
+        entityName: existing['code_equipment'] as String?,
         oldValues: await _support.departmentAuditSnapshot(txn, oldDept),
         newValues: await _support.departmentAuditSnapshot(txn, departmentId),
       );
@@ -422,17 +378,14 @@ class EquipmentRepository {
     if (code.isEmpty) return;
 
     Future<void> run(DatabaseExecutor txn) async {
-      final rows = await txn.query(
-        'equipment',
-        columns: ['id', 'department_id'],
-        where:
-            'code_equipment = ? AND department_id = ? AND ${DirectorySupport.notDeletedClause}',
-        whereArgs: [code, departmentId],
-        limit: 1,
+      final existing = await _support.activeEquipmentByCode(
+        txn,
+        code,
+        departmentId: departmentId,
       );
-      if (rows.isEmpty) return;
-      final id = rows.first['id'] as int;
-      final oldDept = rows.first['department_id'] as int?;
+      if (existing == null) return;
+      final id = existing['id'] as int;
+      final oldDept = existing['department_id'] as int?;
       await txn.update(
         'equipment',
         {'department_id': null},
@@ -448,7 +401,7 @@ class EquipmentRepository {
             'equipment id=$id (αφαίρεση κοινόχρηστου τμήματος $departmentId)',
         entityType: AuditEntityTypes.equipment,
         entityId: id,
-        entityName: code,
+        entityName: existing['code_equipment'] as String?,
         oldValues: await _support.departmentAuditSnapshot(txn, oldDept),
         newValues: const {'department_id': null},
       );
@@ -458,22 +411,42 @@ class EquipmentRepository {
     return db.transaction(run);
   }
 
+  /// Αναίρεση μιας αλλαγής τμήματος: ο εξοπλισμός [equipmentCode] γυρίζει από
+  /// το [from] στο [to] που είχε πριν. Αν στο μεταξύ βρίσκεται αλλού, δεν
+  /// αγγίζεται — η αναίρεση δεν σβήνει αλλαγή που έγινε μετά από αυτήν.
+  ///
+  /// [to] null σημαίνει «δεν είχε τμήμα πριν» (παλιά δεδομένα).
+  Future<void> restoreEquipmentDepartment(
+    String equipmentCode, {
+    required int from,
+    required int? to,
+    DatabaseExecutor? executor,
+  }) async {
+    if (from == to) return;
+    if (to == null) {
+      return clearEquipmentSharedDepartment(
+        equipmentCode,
+        from,
+        executor: executor,
+      );
+    }
+    final current = await getEquipmentDepartmentIdByCode(
+      equipmentCode,
+      executor: executor,
+    );
+    if (current != from) return;
+    await updateEquipmentDepartment(equipmentCode, to, executor: executor);
+  }
+
   Future<void> _removeEquipmentFromAllUsersInTxn(
     DatabaseExecutor txn,
     String equipmentCode,
   ) async {
     final code = equipmentCode.trim();
     if (code.isEmpty) return;
-    final rows = await txn.query(
-      'equipment',
-      columns: ['id'],
-      where: 'code_equipment = ? AND ${DirectorySupport.notDeletedClause}',
-      whereArgs: [code],
-      limit: 1,
-    );
-    if (rows.isEmpty) return;
-    final eid = rows.first['id'] as int?;
-    if (eid == null) return;
+    final existing = await _support.activeEquipmentByCode(txn, code);
+    if (existing == null) return;
+    final eid = existing['id'] as int;
     final oldUsers = await _support.linkedUserSnapshotsForEquipment(txn, eid);
     if (oldUsers.isEmpty) return;
     await txn.delete(
@@ -537,13 +510,17 @@ class EquipmentRepository {
     return db.query('user_equipment');
   }
 
+  /// Πόσοι **ενεργοί** υπάλληλοι κατέχουν τον εξοπλισμό. Σύνδεσμος σε
+  /// διαγραμμένο υπάλληλο δεν μετρά ως κάτοχος.
   Future<int> countUsersLinkedToEquipment(
     int equipmentId, {
     DatabaseExecutor? executor,
   }) async {
     final e = executor ?? db;
     final rows = await e.rawQuery(
-      'SELECT COUNT(*) AS c FROM user_equipment WHERE equipment_id = ?',
+      'SELECT COUNT(*) AS c FROM user_equipment ue '
+      'JOIN users u ON u.id = ue.user_id '
+      'WHERE ue.equipment_id = ? AND COALESCE(u.is_deleted, 0) = 0',
       [equipmentId],
     );
     if (rows.isEmpty) return 0;

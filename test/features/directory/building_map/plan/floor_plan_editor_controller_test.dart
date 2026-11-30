@@ -658,6 +658,30 @@ void main() {
         expect((await stored(table.id)).center, const Offset(200, 10));
       });
 
+      test('επικολλημένος τοίχος πάνω σε υπάρχον γραφείο το σπρώχνει· μία '
+          'αναίρεση γυρίζει και τα δύο', () async {
+        final original = await wall();
+        final table = await desk(const Offset(200, 110)); // y από 80 ως 140
+        editor.select(original.id);
+        editor.copySelected();
+
+        // Το αντίγραφο πέφτει 100 πιο κάτω: y από 92,5 ως 107,5, πάνω στο
+        // γραφείο που υπήρχε ήδη εκεί.
+        await editor.paste(step: const Offset(0, 100));
+
+        final pushed = (await stored(table.id)).center;
+        expect(
+          pushed,
+          isNot(const Offset(200, 110)),
+          reason: 'το γραφείο δεν μένει μέσα στον επικολλημένο τοίχο',
+        );
+        expect(pushed.dx, 200, reason: 'σπρώχνεται κάθετα στον τοίχο');
+
+        await editor.undo();
+        expect(await repo.listElements(1), hasLength(1));
+        expect((await stored(table.id)).center, const Offset(200, 110));
+      });
+
       test('έπιπλο που καθόταν ήδη σε τοίχο δεν αγγίζεται από άσχετη '
           'αλλαγή', () async {
         await wall();

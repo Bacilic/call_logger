@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/audit_retention_config.dart';
 import '../../../core/models/app_permission.dart';
+import '../../../core/providers/flow_anchor.dart';
 import '../../../core/services/permission_service.dart';
 import '../../../core/services/audit_retention_runner.dart';
 import '../../../core/services/audit_retention_plan.dart';
@@ -19,6 +20,7 @@ import '../../tasks/providers/tasks_provider.dart';
 import '../providers/database_browser_stats_provider.dart';
 import '../providers/database_maintenance_provider.dart';
 import '../services/database_maintenance_service.dart';
+import '../services/maintenance_table_refresh.dart';
 import 'other_sessions_gate.dart';
 
 /// Οι ενότητες συντήρησης της βάσης: εκκαθάριση ιστορικού, VACUUM, αναδόμηση
@@ -181,23 +183,47 @@ class _DatabaseMaintenanceSectionsState
     );
     if (!approved || !context.mounted) return;
 
+    // Η εκκαθάριση κρατά δευτερόλεπτα· ο χρήστης μπορεί να κλείσει τις
+    // Ρυθμίσεις στο μεταξύ. Η ανανέωση του Ιστορικού και το αποτέλεσμα δεν
+    // εξαρτώνται πια από την οθόνη.
+    final anchor = FlowAnchor.of(context);
     await _runGuarded(() async {
       try {
         final r = await AuditRetentionRunner.executePlan(plan, cfg);
-        ref.invalidate(auditListProvider);
+        anchor.container.invalidate(auditListProvider);
         final parts = <String>[];
         if (r.deleted > 0) parts.add('διαγράφηκαν ${r.deleted} εγγραφές');
         if (r.compacted > 0) {
           parts.add('συμπιέστηκαν ${r.compacted} χωρίς απώλεια');
         }
         if (r.exportPath != null) parts.add('αντίγραφο: ${r.exportPath}');
-        _showBanner(
+        _reportOutcome(
+          anchor,
           parts.isEmpty ? 'Δεν χρειάστηκε καμία αλλαγή.' : parts.join(' · '),
         );
       } catch (e) {
-        _showBanner('Σφάλμα: ${humanizeUserFacingError(e)}', error: true);
+        _reportOutcome(
+          anchor,
+          'Σφάλμα: ${humanizeUserFacingError(e)}',
+          error: true,
+        );
       }
     });
+  }
+
+  /// Το αποτέλεσμα στη λωρίδα της οθόνης αν ζει ακόμη, αλλιώς ως μήνυμα εκεί
+  /// που βρίσκεται ο χρήστης — ώστε να μη χαθεί.
+  void _reportOutcome(FlowAnchor anchor, String msg, {bool error = false}) {
+    if (mounted) {
+      _showBanner(msg, error: error);
+      return;
+    }
+    anchor.showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: error ? anchor.colorScheme.error : null,
+      ),
+    );
   }
 
   Future<void> _runGuarded(Future<void> Function() fn) async {
@@ -334,8 +360,7 @@ class _DatabaseMaintenanceSectionsState
     ref.invalidate(databaseBrowserStatsProvider);
     ref.invalidate(lookupServiceProvider);
     ref.invalidate(tasksProvider);
-    ref.invalidate(totalTasksCountProvider);
-    ref.invalidate(orphanCallsProvider);
+    ref.read(tasksChangedRefreshProvider)();
     ref.read(taskServiceProvider).resetSnoozeHistoryColumnCache();
     // Άμεσο flush ώστε το lookup να μη μείνει «βρόμικο» και ξεπλυθεί σύγχρονα
     // μέσα στο επόμενο build της οθόνης κλήσεων (setState during build).
@@ -400,6 +425,7 @@ class _DatabaseMaintenanceSectionsState
             .clearTableFull(table);
         _showBanner('Διαγράφηκαν $n εγγραφές από $label.');
         _invalidateCaches();
+        refreshAfterTableCleared(ref, table);
       } catch (e) {
         _showBanner('Σφάλμα: ${humanizeUserFacingError(e)}', error: true);
       }

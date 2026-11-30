@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/history_entity_display_utils.dart';
 import '../../../../core/providers/main_nav_request_provider.dart';
 import '../../../../core/widgets/main_nav_destination.dart';
 import '../../../directory/services/equipment_form_launcher.dart';
@@ -41,13 +42,26 @@ String _equipmentRecentDateTimeLabel(CallModel c) {
 }
 
 /// Κατηγορία· αν κενή → σημειώσεις (`issue`)· αν και αυτό κενό → παύλα.
+///
+/// Κατηγορία που διαγράφηκε από τον Κατάλογο φέρει «(διαγραμμένο)», όπως στο
+/// Ιστορικό κλήσεων.
 String _equipmentRecentCategoryOrNotesLine(CallModel c) {
   final category = (c.category ?? '').trim();
-  if (category.isNotEmpty) return category;
+  if (category.isNotEmpty) {
+    return historyDeletedDisplayLabel(
+      category,
+      isDeleted: c.categoryLinkedDeleted,
+      deletedSuffix: kCatalogEntityDeletedSuffix,
+    );
+  }
   final notes = (c.issue ?? '').trim();
   if (notes.isNotEmpty) return notes;
   return '—';
 }
+
+/// Η γραμμή δείχνει διαγραμμένη κατηγορία — όχι σημειώσεις στη θέση της.
+bool _categoryIsDeleted(CallModel c) =>
+    c.categoryLinkedDeleted && (c.category ?? '').trim().isNotEmpty;
 
 String _equipmentRecentCardClipboardText(
   String equipmentCode,
@@ -178,15 +192,14 @@ class EquipmentRecentCallsPanel extends ConsumerWidget {
                                       ClipboardData(text: text),
                                     );
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Το κείμενο αντιγράφηκε στο πρόχειρο.',
-                                          ),
-                                        ),
-                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Το κείμενο αντιγράφηκε στο πρόχειρο.',
+                                              ),
+                                            ),
+                                          );
                                     }
                                   case _EquipmentRecentTitleMenu.openHistory:
                                     final messenger = ScaffoldMessenger.of(
@@ -321,7 +334,11 @@ class EquipmentRecentCallsPanel extends ConsumerWidget {
                                     _equipmentRecentCategoryOrNotesLine(c),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontStyle: _categoryIsDeleted(c)
+                                          ? FontStyle.italic
+                                          : null,
+                                    ),
                                   ),
                                 ),
                               ],

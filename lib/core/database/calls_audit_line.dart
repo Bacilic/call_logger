@@ -1,6 +1,7 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../utils/history_entity_display_utils.dart';
+import 'call_department_deleted_flag.dart';
 
 /// Πεδία κλήσης που καταγράφονται στο audit — κοινά για δημιουργία,
 /// τροποποίηση και διαγραφή, ώστε οι ροές να μη διαφωνούν στο τι ιχνηλατείται.
@@ -52,7 +53,14 @@ class CallsAuditLine {
         deletedSuffix: kHistoryUserDeletedSuffix,
       );
     }
-    final dept = nz(r['user_department']);
+    var dept = nz(r['user_department']);
+    if (dept.isNotEmpty && historyEntityIsDeleted(r['department_is_deleted'])) {
+      dept = historyDeletedDisplayLabel(
+        dept,
+        isDeleted: true,
+        deletedSuffix: kCatalogEntityDeletedSuffix,
+      );
+    }
     var equip = nz(r['equipment_code']);
     if (equip.isNotEmpty && historyEntityIsDeleted(r['equipment_is_deleted'])) {
       equip = historyDeletedDisplayLabel(
@@ -82,6 +90,7 @@ class CallsAuditLine {
              COALESCE(cat.name, calls.category_text, '') AS category,
              $userPhoneExpr AS user_phone,
              COALESCE(departments.name, calls.department_text, '-') AS user_department,
+             $kCallDisplayedDepartmentIsDeletedSql,
              COALESCE(equipment.code_equipment, calls.equipment_text, '-') AS equipment_code
       FROM calls
       LEFT JOIN categories cat ON cat.id = calls.category_id

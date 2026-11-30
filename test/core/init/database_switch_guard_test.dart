@@ -123,9 +123,8 @@ void main() {
       session.minimize();
 
       expect(
-        collectDatabaseSwitchBlockers(
-          ref,
-        ).any((b) => b.kind == DatabaseSwitchBlockerKind.openCallForm),
+        collectDatabaseSwitchBlockers(ref)
+            .any((b) => b.kind == DatabaseSwitchBlockerKind.openCallForm),
         isTrue,
         reason: 'η ελαχιστοποιημένη καταγραφή είναι ανοιχτή κλήση',
       );
@@ -164,6 +163,65 @@ void main() {
       expect(collectDatabaseSwitchBlockers(ref), isEmpty);
     },
   );
+
+  // Η οθόνη που ζήτησε την αλλαγή βάσης κλείνει όσο ο διάλογος είναι ανοιχτός.
+  // Η «Διακοπή κλήσης» οφείλει να ολοκληρωθεί χωρίς την οθόνη: καθαρή φόρμα,
+  // τέλος γρήγορης καταγραφής, άδεια ουρά αναβολών, αλλαγή επιτρεπτή.
+  testWidgets('Διακοπή κλήσης αφού έκλεισε η οθόνη που τη ζήτησε', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final showRequester = ValueNotifier<bool>(true);
+    addTearDown(showRequester.dispose);
+
+    bool? allowed;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: showRequester,
+              builder: (_, show, _) => !show
+                  ? const SizedBox.shrink()
+                  : Consumer(
+                      builder: (context, ref, _) => TextButton(
+                        onPressed: () async {
+                          allowed = await ensureDatabaseSwitchAllowed(
+                            context,
+                            ref,
+                            canObserveOtherStations: () => true,
+                          );
+                        },
+                        child: const Text('trigger'),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    container
+        .read(callSmartEntityProvider.notifier)
+        .setCaller(UserModel(id: 7, firstName: 'Άννα', lastName: 'Δοκιμή'));
+    container.read(callEntryProvider.notifier).setCategory('Υλικό');
+
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+    expect(find.text('Διακοπή κλήσης'), findsOneWidget);
+
+    showRequester.value = false;
+    await tester.pump();
+    await tester.tap(find.text('Διακοπή κλήσης'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(allowed, isTrue);
+    expect(container.read(callSmartEntityProvider).selectedCaller, isNull);
+    expect(container.read(callEntryProvider).category, isEmpty);
+  });
 
   testWidgets(
     'ensureDatabaseSwitchAllowed · Διακοπή κλήσης → true και καθαρή φόρμα',

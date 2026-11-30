@@ -81,10 +81,18 @@ Future<UserDeletionUndoRecord> applyDepartmentEmployeeDeletionsInTxn(
         entry.key,
         executor: txn,
       );
+      final previousDeptId = await equipment.getEquipmentDepartmentIdByCode(
+        entry.key,
+        executor: txn,
+      );
       await equipment.updateEquipmentDepartment(entry.key, toId, executor: txn);
       if (eqId != null) {
         equipmentDeptSets.add(
-          EquipmentDeptSet(equipmentId: eqId, departmentId: toId),
+          EquipmentDeptSet(
+            equipmentId: eqId,
+            departmentId: toId,
+            previousDepartmentId: previousDeptId,
+          ),
         );
       }
     }

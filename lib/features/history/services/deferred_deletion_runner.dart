@@ -36,6 +36,7 @@ class DeferredDeletionRunner {
     required Future<void> Function() execute,
     Duration undoWindow = kDeferredDeletionUndoWindow,
     void Function(bool success)? onFinished,
+    String? failureMessage,
   }) {
     final runner = DeferredDeletionRunner._(
       deferredActions,
@@ -46,6 +47,7 @@ class DeferredDeletionRunner {
     runner._token = deferredActions.register(
       label: label,
       settle: runner._settleNow,
+      failureMessage: failureMessage,
     );
     runner._timer = Timer(undoWindow, runner._onWindowElapsed);
     return runner;

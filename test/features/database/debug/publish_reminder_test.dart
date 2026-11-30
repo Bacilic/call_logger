@@ -102,6 +102,18 @@ void main() {
     });
   });
 
+  test('η αλλαγή ώρας του Μαρτίου δεν κόβει μία μέρα', () {
+    // Η Κυριακή 29/03/2026 έχει 23 ώρες· έξι μεσάνυχτα πιο πέρα απέχουν 6
+    // μέρες μείον μία ώρα, που ως εικοσιτετράωρα μετρούσαν 5.
+    final status = evaluatePublishReminder(
+      unreleasedEntryCount: 2,
+      now: DateTime(2026, 3, 31, 9),
+      lastReleaseDate: DateTime(2026, 3, 25, 9),
+      lastReleaseVersion: '0.21.3',
+    );
+    expect(status.daysSinceLastRelease, 6);
+  });
+
   group('κείμενο σήματος και υπόδειξης', () {
     test('το πλήθος κόβεται στο 99+', () {
       expect(evaluate(entries: 99).badgeLabel, '99');

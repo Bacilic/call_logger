@@ -2,6 +2,8 @@
 //
 //   flutter test test/features/tasks/task_personal_settings_test.dart
 
+import 'package:call_logger/features/tasks/models/task_color_palette.dart';
+import 'package:call_logger/features/tasks/models/task_due_state.dart';
 import 'package:call_logger/features/tasks/models/task_personal_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,6 +12,8 @@ void main() {
     notifyHandovers: true,
     showBadge: true,
     printPreview: true,
+    palette: TaskColorPalette.trafficLight,
+    dueSoon: TaskDueSoonThreshold.today,
   );
 
   test('χωρίς αλλαγή, τίποτα προς αποθήκευση', () {
@@ -24,6 +28,20 @@ void main() {
     expect(changes, [
       'Μετρητής στο μενού Εκκρεμοτήτων: Ναι -> Όχι',
       'Προεπισκόπηση πριν την εκτύπωση: Ναι -> Όχι',
+    ]);
+  });
+
+  test('η παλέτα και το όριο αναφέρονται με τα ονόματά τους', () {
+    final changes = initial
+        .copyWith(
+          palette: TaskColorPalette.classic,
+          dueSoon: TaskDueSoonThreshold.twoHours,
+        )
+        .changesFrom(initial);
+
+    expect(changes, [
+      'Χρώματα εκκρεμοτήτων: Φανάρι -> Ουδέτερη',
+      'Κοντά στη λήξη: Λήγει σήμερα -> Τελευταίες 2 ώρες',
     ]);
   });
 

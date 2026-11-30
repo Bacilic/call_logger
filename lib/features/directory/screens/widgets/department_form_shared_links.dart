@@ -141,7 +141,10 @@ class DepartmentFormSharedLinks {
         ? pieces.length
         : pieces.length - 1;
     if (commitCount <= 0) return;
-    final toCommit = pieces.take(commitCount);
+    final committed = pieces.take(commitCount);
+    final toCommit = identical(target, host.sharedEquipmentCodes)
+        ? committed.map(_catalogEquipmentCode)
+        : committed;
     final remainder = (keepLastIncomplete && !endsWithDelimiter)
         ? pieces.last
         : '';
@@ -235,12 +238,9 @@ class DepartmentFormSharedLinks {
           (departmentId == null || usage.departmentId != departmentId);
       if (usage.hasUserOwners || hasDeptConflict) {
         final ownerLabels = <String>{};
-        final matches = lookup.findEquipmentsByCode(code);
-        for (final e in matches) {
-          if ((e.code ?? '').trim() != code) continue;
-          final eid = e.id;
-          if (eid == null) continue;
-          for (final u in lookup.findUsersForEquipment(eid)) {
+        final equipmentId = lookup.findEquipmentByCode(code)?.id;
+        if (equipmentId != null) {
+          for (final u in lookup.findUsersForEquipment(equipmentId)) {
             final full = (u.name ?? '').trim();
             if (full.isEmpty) continue;
             final dep = (u.departmentName ?? '').trim();
@@ -315,9 +315,9 @@ class DepartmentFormSharedLinks {
                               children: [
                                 Text(
                                   '${item.isPhone ? 'Τηλέφωνο' : 'Εξοπλισμός'}: ${item.value}',
-                                  style: Theme.of(
-                                    host.context,
-                                  ).textTheme.titleSmall,
+                                  style: Theme.of(host.context)
+                                      .textTheme
+                                      .titleSmall,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(item.ownerDetails),
@@ -654,12 +654,17 @@ class DepartmentFormSharedLinks {
     host.notifyFormChanged();
   }
 
+  /// Ο κωδικός όπως τον ξέρει ο Κατάλογος: με υπαρκτό «PC1», το «pc1» γίνεται
+  /// «PC1» και δεν φαίνεται σαν δεύτερο μηχάνημα.
+  static String _catalogEquipmentCode(String typed) =>
+      LookupService.instance.findEquipmentByCode(typed)?.code?.trim() ?? typed;
+
   void addSharedEquipmentFromInput(String raw) {
     final incoming = _splitCommaSeparated(raw);
     if (incoming.isEmpty) return;
     final set = host.sharedEquipmentCodes.toSet();
     for (final v in incoming) {
-      set.add(v);
+      set.add(_catalogEquipmentCode(v));
     }
     host.sharedEquipmentCodes = set.toList()..sort((a, b) => a.compareTo(b));
     host.sharedEquipmentInputController.clear();

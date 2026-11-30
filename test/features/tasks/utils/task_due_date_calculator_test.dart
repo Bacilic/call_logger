@@ -30,6 +30,16 @@ DateTime _due(
 }) => TaskDueDateCalculator.nextDueDate(config, option: option, fromDate: from);
 
 void main() {
+  test('άκυρες ώρες: η νωρίτερη πρέπει να είναι πριν από την αργότερη', () {
+    bool valid(int start, int end) => _config(
+      start: TimeOfDay(hour: start, minute: 0),
+      end: TimeOfDay(hour: end, minute: 0),
+    ).hasValidHours;
+    expect(valid(8, 13), isTrue);
+    expect(valid(13, 13), isFalse);
+    expect(valid(14, 13), isFalse);
+  });
+
   group('σε 1 ώρα', () {
     test('η προεπιλογή των ρυθμίσεων εφαρμόζεται χωρίς ρητή επιλογή', () {
       expect(
@@ -150,6 +160,19 @@ void main() {
           option: TaskSettingsConfig.kNextBusiness,
         ),
         DateTime(2026, 10, 17, 8),
+      );
+    });
+
+    // Η Κυριακή 25/10/2026 έχει 25 ώρες: τα μεσάνυχτα συν 24 ώρες ήταν ακόμη
+    // Κυριακή, και η «επόμενη εργάσιμη» έβγαινε ήδη περασμένη.
+    test('Κυριακή της αλλαγής ώρας: Δευτέρα, χωρίς παράλειψη', () {
+      expect(
+        _due(
+          _config(skipWeekends: false),
+          DateTime(2026, 10, 25, 10),
+          option: TaskSettingsConfig.kNextBusiness,
+        ),
+        DateTime(2026, 10, 26, 8),
       );
     });
 

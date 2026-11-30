@@ -51,14 +51,12 @@ class KnowledgeBaseRepository {
   }) async {
     final clauses = <String>[];
     final args = <Object?>[];
-    final normalized = SearchTextNormalizer.normalizeForSearch(keyword ?? '');
-    if (normalized.isNotEmpty) {
-      for (final token in normalized.split(' ')) {
-        if (token.isEmpty) continue;
-        clauses.add('kb.search_index ${SqlLike.op}');
-        args.add(SqlLike.contains(token));
-      }
-    }
+    SqlSearch.appendAllWords(
+      clauses,
+      args,
+      column: 'kb.search_index',
+      query: keyword,
+    );
     if (categoryId != null) {
       clauses.add('kb.category_id = ?');
       args.add(categoryId);

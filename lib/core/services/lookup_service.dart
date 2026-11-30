@@ -363,10 +363,37 @@ class LookupService {
     return out;
   }
 
-  /// Αναζήτηση εξοπλισμών με βάση κωδικό ή label (case-insensitive/normalized).
-  /// Επιστρέφει πολλαπλά αποτελέσματα όταν το query ταιριάζει σε περισσότερες εγγραφές.
-  List<EquipmentModel> findEquipmentsByCode(String query) {
-    final q = SearchTextNormalizer.normalizeForSearch(query);
+  /// Οι **προτάσεις** εξοπλισμού όσο γράφει ο χρήστης: όπως το
+  /// [findEquipmentsByCode], αλλά παύλες, τελείες και απόστροφοι δεν μετρούν.
+  ///
+  /// Χωριστά επίτηδες: όσα **δένονται** με την κατοχύρωση του πεδίου δεν
+  /// επιτρέπεται να θεωρήσουν το «ΕΚΤ12» ίδιο με το «ΕΚΤ-12».
+  List<EquipmentModel> searchEquipments(String query) {
+    final plain = SearchTextNormalizer.withoutIgnoredSymbols(
+      SearchTextNormalizer.normalizeForSearch(query),
+    );
+    if (plain.isEmpty) return findEquipmentsByCode(query);
+    return _rankEquipments(
+      plain,
+      (text) => SearchTextNormalizer.withoutIgnoredSymbols(
+        SearchTextNormalizer.normalizeForSearch(text),
+      ),
+    );
+  }
+
+  /// Υποψήφιοι εξοπλισμοί για το κείμενο του πεδίου — και με **μισό** κωδικό.
+  ///
+  /// Όχι για «ποιο μηχάνημα είναι αυτό;»: το πρώτο αποτέλεσμα του «519» είναι
+  /// το 5195. Εκεί απαντά το [findEquipmentByCode].
+  List<EquipmentModel> findEquipmentsByCode(String query) => _rankEquipments(
+    SearchTextNormalizer.normalizeForSearch(query),
+    SearchTextNormalizer.normalizeForSearch,
+  );
+
+  List<EquipmentModel> _rankEquipments(
+    String q,
+    String Function(String text) normalize,
+  ) {
     if (q.isEmpty) return [];
     final seen = <String>{};
     final exact = <EquipmentModel>[];
@@ -386,8 +413,8 @@ class LookupService {
       if (equipment.isDeleted) continue;
       final code = equipment.code ?? '';
       final label = equipment.displayLabel;
-      final normCode = SearchTextNormalizer.normalizeForSearch(code);
-      final normLabel = SearchTextNormalizer.normalizeForSearch(label);
+      final normCode = normalize(code);
+      final normLabel = normalize(label);
       if (normCode.isEmpty && normLabel.isEmpty) {
         continue;
       }
@@ -436,18 +463,23 @@ class LookupService {
     return null;
   }
 
-  /// Αναζήτηση εξοπλισμού με τον κωδικό του (ακριβής, χωρίς διαγραμμένους).
+  /// Ποιο μηχάνημα **έχει** τον κωδικό [code]; `null` όταν κανένα.
   ///
-  /// Τη χρειάζονται οι κάρτες της οθόνης κλήσεων, που κρατούν μόνο το κείμενο
-  /// του κωδικού και όχι την εγγραφή του Καταλόγου.
+  /// Ερώτηση ταυτότητας: κεφαλαία και τόνοι δεν μετρούν, ο μισός κωδικός δεν
+  /// αρκεί ποτέ. Όταν δύο διαφέρουν μόνο στα κεφαλαία, προηγείται ο ίδιος
+  /// γραπτός. Για «ποια ταιριάζουν;» υπάρχει το [searchEquipments].
   EquipmentModel? findEquipmentByCode(String code) {
-    final c = code.trim();
-    if (c.isEmpty) return null;
+    final written = code.trim();
+    if (written.isEmpty) return null;
+    EquipmentModel? sameIgnoringCase;
     for (final equipment in _equipment) {
       if (equipment.isDeleted) continue;
-      if ((equipment.code ?? '').trim() == c) return equipment;
+      if ((equipment.code ?? '').trim() == written) return equipment;
+      if (sameIgnoringCase == null && equipment.hasCode(written)) {
+        sameIgnoringCase = equipment;
+      }
     }
-    return null;
+    return sameIgnoringCase;
   }
 
   /// Αναζήτηση τμημάτων στη μνήμη βάσει ονόματος (case-insensitive, αγνοώντας τόνους).
@@ -465,15 +497,18 @@ class LookupService {
         .toList();
   }
 
-  /// Εύρεση τμήματος από όνομα (ακριβές ή κανονικοποιημένο match). Επιστρέφει null αν δεν βρεθεί.
+  /// Ποιο τμήμα **λέγεται** [name]; `null` όταν κανένα.
+  ///
+  /// Ερώτηση ταυτότητας, με το ίδιο κριτήριο που έχει και η βάση (`name_key`):
+  /// κεφαλαία, τόνοι και κενά δεν μετρούν, το μισό όνομα δεν αρκεί ποτέ. Με
+  /// μερική ταύτιση η «Χειρουργική» γινόταν «ΤΕΠ Χειρουργικής». Για «ποια
+  /// ταιριάζουν;» υπάρχει το [searchDepartments].
   DepartmentModel? findDepartmentByName(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return null;
-    final q = SearchTextNormalizer.normalizeForSearch(trimmed);
+    final key = SearchTextNormalizer.normalizeForSearch(name);
+    if (key.isEmpty) return null;
     for (final d in departments) {
       if (d.isDeleted) continue;
-      if (SearchTextNormalizer.normalizeForSearch(d.name) == q) return d;
-      if (SearchTextNormalizer.matchesNormalizedQuery(d.name, q)) return d;
+      if (SearchTextNormalizer.normalizeForSearch(d.name) == key) return d;
     }
     return null;
   }
@@ -669,7 +704,7 @@ class LookupService {
   /// Είναι ο [code] κοινόχρηστος εξοπλισμός του τμήματος [departmentId];
   /// Ίδιος κανόνας με το [isDepartmentSharedPhone].
   bool isDepartmentSharedEquipment(int departmentId, String code) =>
-      getSharedEquipmentCodesByDepartment(departmentId).contains(code.trim());
+      findEquipmentByCode(code)?.departmentId == departmentId;
 
   /// Κοινόχρηστος εξοπλισμός (equipment.department_id) του τμήματος.
   List<String> getSharedEquipmentCodesByDepartment(int departmentId) {
@@ -774,16 +809,7 @@ class LookupService {
 
   EquipmentUsageCheck checkEquipmentUsage(String code) {
     final raw = code.trim();
-    final target = SearchTextNormalizer.normalizeForSearch(raw);
-    EquipmentModel? match;
-    for (final e in _equipment) {
-      if (e.isDeleted) continue;
-      final c = SearchTextNormalizer.normalizeForSearch(e.code ?? '');
-      if (c.isNotEmpty && c == target) {
-        match = e;
-        break;
-      }
-    }
+    final match = findEquipmentByCode(raw);
     final owners = <String>[];
     final ownerDepartmentIds = <int>{};
     if (match?.id != null) {

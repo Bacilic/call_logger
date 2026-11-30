@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/quick_call_providers.dart';
 import '../../../../core/widgets/modal_route_tracker.dart';
 import '../../providers/department_directory_provider.dart';
+import '../../../calls/layout/call_form_clear.dart';
 import '../../../../core/widgets/quick_call_fab.dart';
 import '../../../../core/models/building_map_floor.dart';
 import '../controllers/building_map_controller.dart';
@@ -65,6 +66,10 @@ Future<void> showBuildingMapDialog(
     appModalRouteTracker.refreshTolerantWhile = previousTolerance;
     ref.read(buildingMapQuickCallBlockedProvider.notifier).setBlocked(false);
   }
+  // Ό,τι άλλαξε στον χάρτη ανανέωσε τον κατάλογο αναζήτησης· η αλυσίδα της
+  // οθόνης Κλήσεων ξεπλένεται εδώ, όπως μετά από κάθε αλλαγή του Καταλόγου.
+  // Όσο ο χάρτης ήταν ανοιχτός, η οθόνη Κλήσεων δεν φαινόταν — αρκεί μία φορά.
+  if (ref.context.mounted) flushCallsChainAfterDirectoryMutation(ref);
 }
 
 /// Κέλυφας fullscreen· εναλλαγή προβολής / επεξεργασίας μέσω [buildingMapUiEditModeProvider].

@@ -201,7 +201,11 @@ List<FloorPlanConnectionChoice> floorPlanConnectionMatches(
   final q = SearchTextNormalizer.normalizeForSearch(query.trim());
   if (q.isEmpty) return choices;
   bool matches(String? text) =>
-      text != null && SearchTextNormalizer.normalizeForSearch(text).contains(q);
+      text != null &&
+      SearchTextNormalizer.containsWord(
+        SearchTextNormalizer.normalizeForSearch(text),
+        q,
+      );
   return [
     for (final c in choices)
       if (matches(c.label) || matches(c.detail)) c,

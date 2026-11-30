@@ -51,6 +51,13 @@ class DictionaryService {
   static String canonicalLexiconKey(String input) =>
       stripDiacritics(input.trim()).toLowerCase();
 
+  /// Μορφή σύγκρισης της **αναζήτησης** στο Λεξικό: το κλειδί με ενιαίο σίγμα.
+  ///
+  /// Το «ΝΟΣΟΚΟΜΕΙΟΣ» με πεζά γίνεται «νοσοκομειοσ», ενώ το αποθηκευμένο κλειδί
+  /// τελειώνει σε «ς» — και οι δύο πλευρές περνούν από εδώ πριν συγκριθούν.
+  static String lexiconSearchForm(String input) =>
+      canonicalLexiconKey(input).replaceAll('ς', 'σ');
+
   /// Κύρια μορφή εμφάνισης ανά κλειδί (για προτάσεις / legacy API).
   Map<String, String> get stripKeyToDisplayMap {
     return UnmodifiableMapView({

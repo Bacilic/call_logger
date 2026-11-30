@@ -453,4 +453,16 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
     }, semanticsEnabled: false);
   });
+
+  // Με μία κλήση στο διάστημα η κεφαλίδα έγραφε «από 1 κλήσεις».
+  test('μία κλήση σε εκκρεμότητα: «από 1 κλήση»', () {
+    expect(
+      lansweeperQueueSummary(queued: 1, inRange: 1, rangeTitle: 'Σήμερα'),
+      'Εκκρεμεί 1 καταχώρηση από 1 κλήση',
+    );
+    expect(
+      lansweeperQueueSummary(queued: 1, inRange: 4, rangeTitle: 'Σήμερα'),
+      'Εκκρεμεί 1 καταχώρηση από 4 κλήσεις',
+    );
+  });
 }

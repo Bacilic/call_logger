@@ -2222,21 +2222,43 @@ class FloorPlanEditorController extends ChangeNotifier {
     final delta = step * _pasteCount.toDouble();
     final source = _clipboard;
     final objectSource = _objectClipboard;
-    // Τα αντίγραφα που πέφτουν σε τοίχο σπρώχνονται όλα μαζί έξω· αν δεν
-    // χωρούν, μένουν εκεί που έπεσαν, για να τα μετακινήσει ο χρήστης.
-    final objectDelta =
-        delta +
-        (floorPlanWallClearance(
-              [
-                for (final o in objectSource)
-                  ?_footprintOf(translateFloorPlanObject(o, delta)),
-              ],
-              _wallBodiesOf([
-                ..._elements,
-                for (final e in source) translateElement(e, delta),
-              ]),
-            ) ??
-            Offset.zero);
+    // Η επικόλληση περνά από την ίδια πύλη του κανόνα «κανένα αντικείμενο
+    // μέσα σε τοίχο» με κάθε άλλη κίνηση τοίχου:
+    // - τα αντίγραφα που πέφτουν σε τοίχο σπρώχνονται όλα μαζί έξω· αν δεν
+    //   χωρούν, μένουν εκεί που έπεσαν, για να τα μετακινήσει ο χρήστης·
+    // - ό,τι υπήρχε ήδη κάτω από επικολλημένο τοίχο σπρώχνεται στην πλευρά
+    //   του, στην ίδια κίνηση αναίρεσης.
+    // Τα αντίγραφα παίρνουν προσωρινά αρνητικό αριθμό: με τον αριθμό του
+    // πρωτοτύπου, η πύλη θα νόμιζε ότι το πρωτότυπο κινήθηκε και δεν θα το
+    // έσπρωχνε.
+    final pastedElements = [for (final e in source) translateElement(e, delta)];
+    final landed = [
+      for (final (i, o) in objectSource.indexed)
+        translateFloorPlanObject(o, delta).copyWith(id: -1 - i),
+    ];
+    final after = [..._elements, ...pastedElements];
+    final settled =
+        _settleInWalls(after: after, moved: landed) ??
+        // Τα αντίγραφα δεν χωρούν: μένουν όπου έπεσαν, ενώ τα υπάρχοντα
+        // σπρώχνονται κανονικά (χωρίς κάτι που κινείται, δεν αποτυγχάνει).
+        (() {
+          final pushedOnly = _settleInWalls(after: after)!;
+          return (
+            objects: [...landed, ...pushedOnly.objects],
+            placements: pushedOnly.placements,
+          );
+        })();
+    final copyCenters = [
+      for (final o in settled.objects.take(landed.length)) o.center,
+    ];
+    final pushedObjects = settled.objects.skip(landed.length).toList();
+    final pushedPlacements = settled.placements;
+    final pushedObjectsBefore = [
+      for (final o in pushedObjects) ?objectById(o.id),
+    ];
+    final pushedPlacementsBefore = [
+      for (final p in pushedPlacements) ?placementById(p.id),
+    ];
     final departments = <int>{};
     await _run(() async {
       final stored = <FloorPlanElement>[];
@@ -2263,7 +2285,7 @@ class FloorPlanEditorController extends ChangeNotifier {
       final storedPorts = <FloorPlanPort>[];
       final objectsRepo = _objectsRepo;
       if (objectsRepo != null) {
-        for (final o in objectSource) {
+        for (final (i, o) in objectSource.indexed) {
           // Χωρίς stack: το αντίγραφο είναι άλλο μηχάνημα, όχι δεύτερο μέλος
           // με τον ίδιο αριθμό. Κρατά μοντέλο και σημειώσεις· όνομα, IP και
           // σελίδα Lansweeper ανήκουν στο πρωτότυπο.
@@ -2271,7 +2293,7 @@ class FloorPlanEditorController extends ChangeNotifier {
             o
                 .withDetails(notes: o.notes, model: o.model)
                 .withStack(stackId: null, stackUnit: null),
-            objectDelta,
+            copyCenters[i] - o.center,
           );
           final id = await objectsRepo.insertObject(copy);
           storedObjects.add(copy.copyWith(id: id));
@@ -2293,15 +2315,27 @@ class FloorPlanEditorController extends ChangeNotifier {
           }
         }
       }
+      if (pushedObjects.isNotEmpty) {
+        await _objectsRepo?.restoreObjects(pushedObjects);
+      }
+      if (pushedPlacements.isNotEmpty) {
+        await _placementsRepo?.restorePlacements(pushedPlacements);
+      }
       _record(
         _PlanChange(
           after: stored,
-          objectsAfter: storedObjects,
+          objectsBefore: pushedObjectsBefore,
+          objectsAfter: [...storedObjects, ...pushedObjects],
+          placementsBefore: pushedPlacementsBefore,
+          placementsAfter: pushedPlacements,
           portsAfter: storedPorts,
         ),
       );
       _elements = [..._elements, ...stored];
       _objects = [..._objects, ...storedObjects];
+      if (pushedObjects.isNotEmpty || pushedPlacements.isNotEmpty) {
+        await _refreshElements();
+      }
       if (storedPorts.isNotEmpty) await _reloadPorts();
       _selected = {
         for (final e in stored)

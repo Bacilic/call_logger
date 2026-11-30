@@ -1,6 +1,11 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+
+import 'backup_destination_reachability.dart';
 
 /// Γιατί ο φάκελος δεν έχει να προσφέρει αρχείο επαναφοράς — ή ότι έχει.
 enum BackupFolderSurveyKind {
@@ -116,7 +121,16 @@ class BackupDestinationFolderValidator {
   static const _forbiddenCharsWindows = '<>"|?*/';
 
   /// Κενό μετά το trim → έγκυρο (χωρίς ορισμό φακέλου).
-  static Future<BackupDestinationValidationResult> validate(String raw) async {
+  static Future<BackupDestinationValidationResult> validate(
+    String raw, {
+    Duration timeout = kBackupDestinationProbeTimeout,
+    @visibleForTesting
+    BackupDestinationValidationResult Function(String path)? probe,
+
+    /// `false` μόνο σε τεστ οθόνης: το τεχνητό ρολόι τους δεν αφήνει την
+    /// ξεχωριστή εργασία να τελειώσει, και ο φάκελος εκεί είναι τοπικός.
+    @visibleForTesting bool inBackground = true,
+  }) async {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) {
       return BackupDestinationValidationResult.ok;
@@ -142,7 +156,20 @@ class BackupDestinationFolderValidator {
       }
     }
 
-    return Future(() => _validateFilesystem(trimmed));
+    // Ο έλεγχος αγγίζει τον δίσκο με σύγχρονες κλήσεις, και ο δίσκος μπορεί να
+    // είναι δικτύου: μετρημένο 23/11/2026, ο φάκελος σε διακομιστή που χάθηκε
+    // άργησε 72″ να απαντήσει. Τρέχει σε ξεχωριστή εργασία με όριο χρόνου,
+    // ώστε η οθόνη να μένει ζωντανή· μετά το όριο ο φάκελος «δεν είναι εδώ
+    // τώρα» — η ίδια απάντηση με τον άφταστο δίσκο που απαντά αμέσως.
+    final check = probe ?? _validateFilesystem;
+    if (!inBackground) return check(trimmed);
+    try {
+      return await Isolate.run(() => check(trimmed)).timeout(timeout);
+    } on TimeoutException {
+      return const BackupDestinationValidationResult(
+        BackupDestinationValidationKind.missingDirectory,
+      );
+    }
   }
 
   /// `.\\` ή `./` στην αρχή (Windows) — μη έγκυρη διαδρομή.

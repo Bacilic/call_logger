@@ -18,6 +18,7 @@ import '../../features/history/providers/history_application_audit_view_provider
 import '../../features/history/providers/lansweeper_report_grouping_provider.dart';
 import '../../features/history/providers/lansweeper_report_scope_provider.dart';
 import '../../features/tasks/providers/task_analytics_date_provider.dart';
+import '../../features/tasks/providers/task_appearance_provider.dart';
 import '../../features/tasks/providers/task_notifications_provider.dart';
 import '../providers/history_audit_immersive_provider.dart';
 import '../providers/settings_provider.dart';
@@ -82,6 +83,8 @@ void invalidateOperatorScopedCaches(
     // Πλευρική μπάρα και ορατότητα στοιχείων — ό,τι βλέπει ο χρήστης αμέσως.
     ref.invalidate(showActiveTimerProvider);
     ref.invalidate(showTasksBadgeProvider);
+    ref.invalidate(taskAppearanceProvider);
+    ref.invalidate(taskPrintPreviewProvider);
     // Ο παραλήπτης των ειδοποιήσεων ΕΙΝΑΙ ο συνδεδεμένος χρήστης: χωρίς αυτό,
     // ο επόμενος που θα καθίσει θα έβλεπε όσα περίμεναν τον προηγούμενο.
     ref.invalidate(notifyTaskHandoversProvider);

@@ -5,6 +5,7 @@ import '../screens/widgets/department_employee_reassign_dialog.dart';
 import '../screens/widgets/shared_asset_disconnect_dialog.dart';
 import 'department_employee_deletion_apply.dart';
 import 'department_employee_reassign_apply.dart';
+import 'department_deletion_messages.dart';
 import 'department_deletion_undo_record.dart';
 import 'department_left_behind_assets.dart';
 import 'shared_asset_disconnect_apply.dart';
@@ -217,5 +218,138 @@ Future<DepartmentDeletionUndoRecord> buildDepartmentDeletionUndoRecord(
         : deletedEmployeesUndo,
     createdDepartmentIds: createdDepartmentIds,
     leftBehindUndo: outcome.leftBehindUndo,
+  );
+}
+
+/// Τα ονόματα των **νέων** τμημάτων που ζήτησε ο χρήστης ως προορισμούς
+/// μεταφοράς, σε όλες τις αποφάσεις του σχεδίου.
+///
+/// Κάποιο μπορεί να υπάρχει ήδη στη βάση· το ποια δημιουργήθηκαν πραγματικά το
+/// κρίνει η [executeDepartmentDeletion], ώστε η αναίρεση να σβήσει μόνο αυτά.
+Set<String> requestedNewDepartmentNames(List<DepartmentDeletionPlan> plans) {
+  final names = <String>{};
+  void collect(SharedAssetTransferTarget target) {
+    final newName = target.newDepartmentName?.trim();
+    if (newName == null || newName.isEmpty) return;
+    names.add(newName);
+  }
+
+  for (final plan in plans) {
+    plan.employeeBatch.transfers.values.forEach(collect);
+    plan.sharedBatch.phoneTransfers.values.forEach(collect);
+    plan.sharedBatch.equipmentTransfers.values.forEach(collect);
+    for (final left in plan.leftBehind) {
+      left.phoneBatch.phoneTransfers.values.forEach(collect);
+      left.equipmentBatch.equipmentTransfers.values.forEach(collect);
+    }
+    for (final deleted in plan.deletedEmployees) {
+      deleted.phoneBatch.phoneTransfers.values.forEach(collect);
+      deleted.phoneBatch.equipmentTransfers.values.forEach(collect);
+      deleted.equipmentBatch.phoneTransfers.values.forEach(collect);
+      deleted.equipmentBatch.equipmentTransfers.values.forEach(collect);
+    }
+  }
+  return names;
+}
+
+/// Η ίδια η εγγραφή απέτυχε, οπότε καμία αλλαγή δεν έγινε (μία συναλλαγή).
+///
+/// Ξεχωρίζει από τα υπόλοιπα σφάλματα της [executeDepartmentDeletion]: μόνο
+/// γι' αυτό η οθόνη μπορεί να πει με βεβαιότητα «καμία αλλαγή δεν έγινε».
+class DepartmentDeletionApplyFailure implements Exception {
+  const DepartmentDeletionApplyFailure(this.error, this.stackTrace);
+
+  final Object error;
+  final StackTrace stackTrace;
+
+  @override
+  String toString() => '$error';
+}
+
+/// Εκτελεί τη διαγραφή τμημάτων και επιστρέφει το σημείωμα αναίρεσης.
+///
+/// Τα τρία βήματα ανήκουν μαζί: ποια από τα ζητούμενα νέα τμήματα δεν
+/// υπήρχαν (κρίνεται **πριν** την εγγραφή), η ίδια η εγγραφή, και η αναίρεση
+/// που σβήνει μόνο όσα πραγματικά δημιουργήθηκαν. Ίδιο σχήμα με τη διαγραφή
+/// υπαλλήλων, που επιστρέφει κι αυτή την αναίρεση έτοιμη.
+///
+/// Αποτυχία της εγγραφής φτάνει ως [DepartmentDeletionApplyFailure].
+Future<DepartmentDeletionUndoRecord> executeDepartmentDeletion(
+  Database db,
+  List<DepartmentDeletionPlan> plans,
+) async {
+  final departmentsRepo = DepartmentRepository(db);
+  final namesTrulyCreated = <String>[];
+  for (final name in requestedNewDepartmentNames(plans)) {
+    final existingId = await departmentsRepo.findActiveDepartmentIdByName(name);
+    if (existingId == null) namesTrulyCreated.add(name);
+  }
+
+  final DepartmentDeletionOutcome outcome;
+  try {
+    outcome = await applyDepartmentDeletionPlansAtomic(db, plans);
+  } catch (error, stack) {
+    throw DepartmentDeletionApplyFailure(error, stack);
+  }
+
+  final createdDepartmentIds = <int>[];
+  for (final name in namesTrulyCreated) {
+    final id = await departmentsRepo.findActiveDepartmentIdByName(name);
+    if (id != null) createdDepartmentIds.add(id);
+  }
+
+  return buildDepartmentDeletionUndoRecord(
+    db,
+    plans: plans,
+    outcome: outcome,
+    createdDepartmentIds: createdDepartmentIds,
+  );
+}
+
+/// Πού πήγαν τα στοιχεία των διαγραμμένων τμημάτων, για το μήνυμα.
+///
+/// Οι προορισμοί είναι μοναδικοί, με τη σειρά που πρωτοεμφανίζονται. Το
+/// [departmentName] δίνει το όνομα ενός υπάρχοντος τμήματος· κενό ή άγνωστο
+/// γράφεται «τμήμα».
+({
+  List<DepartmentTransferTarget> targets,
+  bool transferredPhones,
+  bool transferredEquipment,
+})
+summarizeDepartmentDeletionTransfers(
+  List<DepartmentDeletionPlan> plans, {
+  required String? Function(int departmentId) departmentName,
+}) {
+  final targets = <String, DepartmentTransferTarget>{};
+  var transferredPhones = false;
+  var transferredEquipment = false;
+  void collect(SharedAssetTransferTarget target) {
+    final newName = target.newDepartmentName?.trim();
+    if (newName != null && newName.isNotEmpty) {
+      targets['new:$newName'] = (name: newName, isNew: true);
+    } else if (target.departmentId != null) {
+      final name = departmentName(target.departmentId!)?.trim() ?? '';
+      targets['id:${target.departmentId}'] = (
+        name: name.isEmpty ? 'τμήμα' : name,
+        isNew: false,
+      );
+    }
+  }
+
+  for (final plan in plans) {
+    plan.employeeBatch.transfers.values.forEach(collect);
+    if (plan.sharedBatch.phoneTransfers.isNotEmpty) {
+      transferredPhones = true;
+      plan.sharedBatch.phoneTransfers.values.forEach(collect);
+    }
+    if (plan.sharedBatch.equipmentTransfers.isNotEmpty) {
+      transferredEquipment = true;
+      plan.sharedBatch.equipmentTransfers.values.forEach(collect);
+    }
+  }
+  return (
+    targets: targets.values.toList(),
+    transferredPhones: transferredPhones,
+    transferredEquipment: transferredEquipment,
   );
 }

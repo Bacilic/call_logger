@@ -7,7 +7,6 @@ import '../../../core/database/database_helper.dart';
 import '../../../core/database/directory_support.dart';
 import '../../../core/services/lookup_service.dart';
 import '../../../core/utils/phone_list_parser.dart';
-import '../../../core/utils/search_text_normalizer.dart';
 import 'conflict_engine.dart';
 import 'lookup_provider.dart';
 import '../models/equipment_model.dart';
@@ -427,9 +426,7 @@ class SmartEntitySelectorNotifier extends Notifier<SmartEntitySelectorState> {
         : null;
 
     final equipmentTextTrimmed = (call.equipmentText ?? '').trim();
-    final equipment = equipmentTextTrimmed.isEmpty
-        ? null
-        : lookupService.findEquipmentsByCode(equipmentTextTrimmed).firstOrNull;
+    final equipment = lookupService.findEquipmentByCode(equipmentTextTrimmed);
 
     final phoneRaw = call.phoneText?.trim();
     final phoneValue = phoneRaw != null && phoneRaw.isNotEmpty
@@ -736,19 +733,8 @@ class SmartEntitySelectorNotifier extends Notifier<SmartEntitySelectorState> {
 
   /// Το τμήμα που λέγεται **ακριβώς** [text] — το κριτήριο που κλειδώνει το
   /// πεδίο Τμήμα, είτε γράφεται είτε κατοχυρώνεται.
-  DepartmentModel? _departmentExactlyNamed(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return null;
-    final lookup = ref.read(lookupServiceProvider).value?.service;
-    if (lookup == null) return null;
-    final normalized = SearchTextNormalizer.normalizeForSearch(trimmed);
-    for (final dep in lookup.departments) {
-      if (SearchTextNormalizer.normalizeForSearch(dep.name) == normalized) {
-        return dep;
-      }
-    }
-    return null;
-  }
+  DepartmentModel? _departmentExactlyNamed(String text) =>
+      ref.read(lookupServiceProvider).value?.service.findDepartmentByName(text);
 
   /// Κατοχύρωση (Enter) κειμένου που γράφτηκε στο πεδίο Τμήμα: όταν ταυτίζεται
   /// με τμήμα, ισοδυναμεί με την επιλογή του από τη λίστα — ένα αναγνωρισμένο
@@ -985,19 +971,28 @@ final historyEditSmartEntityProvider =
 
 /// Ανανεώνει το `selectedEquipment` σε όλους τους ενεργούς επιλογείς (κλήση,
 /// εκκρεμότητα, επεξεργασία ιστορικού) μετά από invalidate του lookup.
-Future<void> refreshSelectedEquipmentInAllSelectors(WidgetRef ref) async {
+Future<void> refreshSelectedEquipmentInAllSelectors(WidgetRef ref) =>
+    refreshSelectedEquipmentInAllSelectorsOn(
+      ProviderScope.containerOf(ref.context, listen: false),
+    );
+
+/// Το ίδιο, για ροές που ίσως χάσουν την οθόνη τους μέσα στην αναμονή
+/// (`FlowAnchor`): ο κάτοχος των providers ζει όσο η εφαρμογή.
+Future<void> refreshSelectedEquipmentInAllSelectorsOn(
+  ProviderContainer container,
+) async {
   // Οι καλούντες μόλις έχουν κάνει invalidate το lookup. Τα επιμέρους refresh
   // επιστρέφουν νωρίς όταν δεν υπάρχει επιλεγμένος εξοπλισμός, οπότε το
   // ξέπλυμα πρέπει να γίνει εδώ — αλλιώς το lookup μένει «βρόμικο» και
   // ξεπλένεται σύγχρονα μέσα στο επόμενο build της οθόνης κλήσεων.
-  await ref.read(lookupServiceProvider.future);
-  await ref
+  await container.read(lookupServiceProvider.future);
+  await container
       .read(callSmartEntityProvider.notifier)
       .refreshSelectedEquipmentFromLookup();
-  await ref
+  await container
       .read(taskSmartEntityProvider.notifier)
       .refreshSelectedEquipmentFromLookup();
-  await ref
+  await container
       .read(historyEditSmartEntityProvider.notifier)
       .refreshSelectedEquipmentFromLookup();
 }

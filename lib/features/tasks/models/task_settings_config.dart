@@ -24,9 +24,19 @@ class TaskSettingsConfig {
   /// Όρισμα `option` στο `TaskService.calculateNextDueDate`: χρήση [defaultSnoozeOption].
   static const String kOptionDefault = 'default';
 
-  /// Ώρα λήξης του παραθύρου ωραρίου για την επιλογή «Μέσα στο ωράριο» (`kDayEnd`).
+  /// Αργότερη ώρα προθεσμίας, για την επιλογή «+1 ώρα εντός ωρών» (`kDayEnd`).
   final TimeOfDay dayEndTime;
+
+  /// Νωρίτερη ώρα προθεσμίας.
   final TimeOfDay nextBusinessHour;
+
+  /// Η νωρίτερη ώρα είναι πριν από την αργότερη — αλλιώς δεν μένει καμία ώρα
+  /// της μέρας για να μπει προθεσμία.
+  bool get hasValidHours {
+    int minutes(TimeOfDay t) => t.hour * 60 + t.minute;
+    return minutes(nextBusinessHour) < minutes(dayEndTime);
+  }
+
   final bool skipWeekends;
 
   /// Μία από: [kOneHour], [kDayEnd], [kNextBusiness].

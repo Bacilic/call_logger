@@ -111,303 +111,291 @@ void main() {
       );
     }
 
-    test(
-      '(α) τωρινό undo (μόνο restoreUsers): Υ επανέρχεται, P/E όχι στην προηγούμενη κατάσταση',
-      () async {
-        final seed = await seedExclusiveUser();
-        await deleteWithTransferAndKeep(
-          userId: seed.userId,
-          deptId: seed.deptId,
-          dept2Id: seed.dept2Id,
-        );
+    test('(α) τωρινό undo (μόνο restoreUsers): Υ επανέρχεται, P/E όχι στην προηγούμενη κατάσταση', () async {
+      final seed = await seedExclusiveUser();
+      await deleteWithTransferAndKeep(
+        userId: seed.userId,
+        deptId: seed.deptId,
+        dept2Id: seed.dept2Id,
+      );
 
-        await repo.restoreUsers([seed.userId]);
+      await repo.restoreUsers([seed.userId]);
 
-        final userRow = (await db.query(
-          'users',
-          where: 'id = ?',
-          whereArgs: [seed.userId],
-        )).single;
-        expect(userRow['is_deleted'], 0);
+      final userRow = (await db.query(
+        'users',
+        where: 'id = ?',
+        whereArgs: [seed.userId],
+      )).single;
+      expect(userRow['is_deleted'], 0);
 
-        final userPhoneLinks = await db.query(
-          'user_phones',
-          where: 'user_id = ? AND phone_id = ?',
-          whereArgs: [seed.userId, seed.phoneId],
-        );
-        expect(
-          userPhoneLinks,
-          isEmpty,
-          reason: 'το ελλιπές undo δεν επανασυνδέει το τηλέφωνο',
-        );
+      final userPhoneLinks = await db.query(
+        'user_phones',
+        where: 'user_id = ? AND phone_id = ?',
+        whereArgs: [seed.userId, seed.phoneId],
+      );
+      expect(
+        userPhoneLinks,
+        isEmpty,
+        reason: 'το ελλιπές undo δεν επανασυνδέει το τηλέφωνο',
+      );
 
-        final dept2Phone = await db.rawQuery(
-          '''
+      final dept2Phone = await db.rawQuery(
+        '''
           SELECT 1 AS ok FROM department_phones dp
           JOIN phones p ON p.id = dp.phone_id
           WHERE dp.department_id = ? AND p.number = ?
           LIMIT 1
           ''',
-          [seed.dept2Id, '2310111111'],
-        );
-        expect(
-          dept2Phone,
-          isNotEmpty,
-          reason: 'το P παραμένει direct-phone του Δ2',
-        );
+        [seed.dept2Id, '2310111111'],
+      );
+      expect(
+        dept2Phone,
+        isNotEmpty,
+        reason: 'το P παραμένει direct-phone του Δ2',
+      );
 
-        final eqLinks = await db.query(
-          'user_equipment',
-          where: 'user_id = ? AND equipment_id = ?',
-          whereArgs: [seed.userId, seed.equipmentId],
-        );
-        expect(
-          eqLinks,
-          isEmpty,
-          reason: 'το ελλιπές undo δεν επανασυνδέει τον εξοπλισμό',
-        );
+      final eqLinks = await db.query(
+        'user_equipment',
+        where: 'user_id = ? AND equipment_id = ?',
+        whereArgs: [seed.userId, seed.equipmentId],
+      );
+      expect(
+        eqLinks,
+        isEmpty,
+        reason: 'το ελλιπές undo δεν επανασυνδέει τον εξοπλισμό',
+      );
 
-        final eqRow = (await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [seed.equipmentId],
-        )).single;
-        expect(
-          eqRow['department_id'],
-          seed.deptId,
-          reason: 'το E κρατά λάθος τμήμα μετά το ελλιπές undo',
-        );
-      },
-    );
+      final eqRow = (await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [seed.equipmentId],
+      )).single;
+      expect(
+        eqRow['department_id'],
+        seed.deptId,
+        reason: 'το E κρατά λάθος τμήμα μετά το ελλιπές undo',
+      );
+    });
 
-    test(
-      '(β) πλήρες undo: Υ ενεργός, P ξανά του Υ (όχι Δ2), E ξανά του Υ με department_id NULL',
-      () async {
-        final seed = await seedExclusiveUser();
-        final record = UserDeletionUndoRecord(
-          deletedUserIds: [seed.userId],
-          originalUserPhones: {
-            seed.userId: ['2310111111'],
-          },
-          originalUserEquipmentIds: {
-            seed.userId: [seed.equipmentId],
-          },
-          phoneDeptAdds: [
-            PhoneDeptAdd(departmentId: seed.dept2Id, phoneNumber: '2310111111'),
-          ],
-          equipmentDeptSets: [
-            EquipmentDeptSet(
-              equipmentId: seed.equipmentId,
-              departmentId: seed.deptId,
-            ),
-          ],
-          softDeletedPhoneNumbers: const [],
-          softDeletedEquipmentCodes: const [],
-        );
+    test('(β) πλήρες undo: Υ ενεργός, P ξανά του Υ (όχι Δ2), E ξανά του Υ με department_id NULL', () async {
+      final seed = await seedExclusiveUser();
+      final record = UserDeletionUndoRecord(
+        deletedUserIds: [seed.userId],
+        originalUserPhones: {
+          seed.userId: ['2310111111'],
+        },
+        originalUserEquipmentIds: {
+          seed.userId: [seed.equipmentId],
+        },
+        phoneDeptAdds: [
+          PhoneDeptAdd(departmentId: seed.dept2Id, phoneNumber: '2310111111'),
+        ],
+        equipmentDeptSets: [
+          EquipmentDeptSet(
+            equipmentId: seed.equipmentId,
+            departmentId: seed.deptId,
+            // Παλιά δεδομένα: ο εξοπλισμός δεν είχε τμήμα πριν.
+            previousDepartmentId: null,
+          ),
+        ],
+        softDeletedPhoneNumbers: const [],
+        softDeletedEquipmentCodes: const [],
+      );
 
-        await deleteWithTransferAndKeep(
-          userId: seed.userId,
-          deptId: seed.deptId,
-          dept2Id: seed.dept2Id,
-        );
+      await deleteWithTransferAndKeep(
+        userId: seed.userId,
+        deptId: seed.deptId,
+        dept2Id: seed.dept2Id,
+      );
 
-        await applyUserDeletionUndo(db, record);
+      await applyUserDeletionUndo(db, record);
 
-        final userRow = (await db.query(
-          'users',
-          where: 'id = ?',
-          whereArgs: [seed.userId],
-        )).single;
-        expect(userRow['is_deleted'], 0);
+      final userRow = (await db.query(
+        'users',
+        where: 'id = ?',
+        whereArgs: [seed.userId],
+      )).single;
+      expect(userRow['is_deleted'], 0);
 
-        final userPhoneLinks = await db.query(
-          'user_phones',
-          where: 'user_id = ? AND phone_id = ?',
-          whereArgs: [seed.userId, seed.phoneId],
-        );
-        expect(userPhoneLinks, hasLength(1));
+      final userPhoneLinks = await db.query(
+        'user_phones',
+        where: 'user_id = ? AND phone_id = ?',
+        whereArgs: [seed.userId, seed.phoneId],
+      );
+      expect(userPhoneLinks, hasLength(1));
 
-        final dept2Phone = await db.rawQuery(
-          '''
+      final dept2Phone = await db.rawQuery(
+        '''
           SELECT 1 AS ok FROM department_phones dp
           JOIN phones p ON p.id = dp.phone_id
           WHERE dp.department_id = ? AND p.number = ?
           LIMIT 1
           ''',
-          [seed.dept2Id, '2310111111'],
-        );
-        expect(dept2Phone, isEmpty);
+        [seed.dept2Id, '2310111111'],
+      );
+      expect(dept2Phone, isEmpty);
 
-        final eqLinks = await db.query(
+      final eqLinks = await db.query(
+        'user_equipment',
+        where: 'user_id = ? AND equipment_id = ?',
+        whereArgs: [seed.userId, seed.equipmentId],
+      );
+      expect(eqLinks, hasLength(1));
+
+      final eqRow = (await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [seed.equipmentId],
+      )).single;
+      expect(eqRow['department_id'], isNull);
+      expect(eqRow['is_deleted'], 0);
+    });
+
+    test('(γ) διαγραφές P+E: μετά το undo un-soft-deleted και ξανασυνδεδεμένα στον Υ', () async {
+      final seed = await seedExclusiveUser();
+      final record = UserDeletionUndoRecord(
+        deletedUserIds: [seed.userId],
+        originalUserPhones: {
+          seed.userId: ['2310111111'],
+        },
+        originalUserEquipmentIds: {
+          seed.userId: [seed.equipmentId],
+        },
+        phoneDeptAdds: const [],
+        equipmentDeptSets: const [],
+        softDeletedPhoneNumbers: const ['2310111111'],
+        softDeletedEquipmentCodes: const ['EQ-UNDO-1'],
+      );
+
+      await repo.deleteUsers([seed.userId]);
+      await applyPersonalPhoneDisconnectBatch(
+        db,
+        const SharedAssetDisconnectBatchResult(phonesToDelete: ['2310111111']),
+        sourceDepartmentId: seed.deptId,
+      );
+      await applyPersonalEquipmentDisconnectBatch(
+        db,
+        const SharedAssetDisconnectBatchResult(
+          equipmentToDelete: ['EQ-UNDO-1'],
+        ),
+        sourceDepartmentId: seed.deptId,
+      );
+
+      final phoneBefore = (await db.query(
+        'phones',
+        where: 'id = ?',
+        whereArgs: [seed.phoneId],
+      )).single;
+      final eqBefore = (await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [seed.equipmentId],
+      )).single;
+      expect(phoneBefore['is_deleted'], 1);
+      expect(eqBefore['is_deleted'], 1);
+
+      await applyUserDeletionUndo(db, record);
+
+      final phoneAfter = (await db.query(
+        'phones',
+        where: 'id = ?',
+        whereArgs: [seed.phoneId],
+      )).single;
+      final eqAfter = (await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [seed.equipmentId],
+      )).single;
+      expect(phoneAfter['is_deleted'], 0);
+      expect(eqAfter['is_deleted'], 0);
+
+      expect(
+        await db.query(
+          'user_phones',
+          where: 'user_id = ? AND phone_id = ?',
+          whereArgs: [seed.userId, seed.phoneId],
+        ),
+        hasLength(1),
+      );
+      expect(
+        await db.query(
           'user_equipment',
           where: 'user_id = ? AND equipment_id = ?',
           whereArgs: [seed.userId, seed.equipmentId],
-        );
-        expect(eqLinks, hasLength(1));
+        ),
+        hasLength(1),
+      );
+    });
 
-        final eqRow = (await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [seed.equipmentId],
-        )).single;
-        expect(eqRow['department_id'], isNull);
-        expect(eqRow['is_deleted'], 0);
-      },
-    );
+    test('(δ) μη-αποκλειστικό τηλέφωνο: επανασύνδεση στον Υ χωρίς να χαλάει τον άλλον', () async {
+      final deptId = await insertDepartment('Τμήμα Κοινό');
+      final userY = await db.insert('users', {
+        'first_name': 'Υ',
+        'last_name': 'Διαγραφόμενος',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      final userOther = await db.insert('users', {
+        'first_name': 'Άλλος',
+        'last_name': 'Παραμένει',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      final phoneId = await insertPhone('2310222222');
+      await db.insert('user_phones', {'user_id': userY, 'phone_id': phoneId});
+      await db.insert('user_phones', {
+        'user_id': userOther,
+        'phone_id': phoneId,
+      });
 
-    test(
-      '(γ) διαγραφές P+E: μετά το undo un-soft-deleted και ξανασυνδεδεμένα στον Υ',
-      () async {
-        final seed = await seedExclusiveUser();
-        final record = UserDeletionUndoRecord(
-          deletedUserIds: [seed.userId],
-          originalUserPhones: {
-            seed.userId: ['2310111111'],
-          },
-          originalUserEquipmentIds: {
-            seed.userId: [seed.equipmentId],
-          },
-          phoneDeptAdds: const [],
-          equipmentDeptSets: const [],
-          softDeletedPhoneNumbers: const ['2310111111'],
-          softDeletedEquipmentCodes: const ['EQ-UNDO-1'],
-        );
+      final record = UserDeletionUndoRecord(
+        deletedUserIds: [userY],
+        originalUserPhones: {
+          userY: ['2310222222'],
+        },
+        originalUserEquipmentIds: {userY: const []},
+        phoneDeptAdds: const [],
+        equipmentDeptSets: const [],
+        softDeletedPhoneNumbers: const [],
+        softDeletedEquipmentCodes: const [],
+      );
 
-        await repo.deleteUsers([seed.userId]);
-        await applyPersonalPhoneDisconnectBatch(
-          db,
-          const SharedAssetDisconnectBatchResult(
-            phonesToDelete: ['2310111111'],
-          ),
-          sourceDepartmentId: seed.deptId,
-        );
-        await applyPersonalEquipmentDisconnectBatch(
-          db,
-          const SharedAssetDisconnectBatchResult(
-            equipmentToDelete: ['EQ-UNDO-1'],
-          ),
-          sourceDepartmentId: seed.deptId,
-        );
+      await repo.deleteUsers([userY]);
+      expect(
+        await db.query(
+          'user_phones',
+          where: 'user_id = ? AND phone_id = ?',
+          whereArgs: [userY, phoneId],
+        ),
+        isEmpty,
+      );
+      expect(
+        await db.query(
+          'user_phones',
+          where: 'user_id = ? AND phone_id = ?',
+          whereArgs: [userOther, phoneId],
+        ),
+        hasLength(1),
+      );
 
-        final phoneBefore = (await db.query(
-          'phones',
-          where: 'id = ?',
-          whereArgs: [seed.phoneId],
-        )).single;
-        final eqBefore = (await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [seed.equipmentId],
-        )).single;
-        expect(phoneBefore['is_deleted'], 1);
-        expect(eqBefore['is_deleted'], 1);
+      await applyUserDeletionUndo(db, record);
 
-        await applyUserDeletionUndo(db, record);
-
-        final phoneAfter = (await db.query(
-          'phones',
-          where: 'id = ?',
-          whereArgs: [seed.phoneId],
-        )).single;
-        final eqAfter = (await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [seed.equipmentId],
-        )).single;
-        expect(phoneAfter['is_deleted'], 0);
-        expect(eqAfter['is_deleted'], 0);
-
-        expect(
-          await db.query(
-            'user_phones',
-            where: 'user_id = ? AND phone_id = ?',
-            whereArgs: [seed.userId, seed.phoneId],
-          ),
-          hasLength(1),
-        );
-        expect(
-          await db.query(
-            'user_equipment',
-            where: 'user_id = ? AND equipment_id = ?',
-            whereArgs: [seed.userId, seed.equipmentId],
-          ),
-          hasLength(1),
-        );
-      },
-    );
-
-    test(
-      '(δ) μη-αποκλειστικό τηλέφωνο: επανασύνδεση στον Υ χωρίς να χαλάει τον άλλον',
-      () async {
-        final deptId = await insertDepartment('Τμήμα Κοινό');
-        final userY = await db.insert('users', {
-          'first_name': 'Υ',
-          'last_name': 'Διαγραφόμενος',
-          'department_id': deptId,
-          'is_deleted': 0,
-        });
-        final userOther = await db.insert('users', {
-          'first_name': 'Άλλος',
-          'last_name': 'Παραμένει',
-          'department_id': deptId,
-          'is_deleted': 0,
-        });
-        final phoneId = await insertPhone('2310222222');
-        await db.insert('user_phones', {'user_id': userY, 'phone_id': phoneId});
-        await db.insert('user_phones', {
-          'user_id': userOther,
-          'phone_id': phoneId,
-        });
-
-        final record = UserDeletionUndoRecord(
-          deletedUserIds: [userY],
-          originalUserPhones: {
-            userY: ['2310222222'],
-          },
-          originalUserEquipmentIds: {userY: const []},
-          phoneDeptAdds: const [],
-          equipmentDeptSets: const [],
-          softDeletedPhoneNumbers: const [],
-          softDeletedEquipmentCodes: const [],
-        );
-
-        await repo.deleteUsers([userY]);
-        expect(
-          await db.query(
-            'user_phones',
-            where: 'user_id = ? AND phone_id = ?',
-            whereArgs: [userY, phoneId],
-          ),
-          isEmpty,
-        );
-        expect(
-          await db.query(
-            'user_phones',
-            where: 'user_id = ? AND phone_id = ?',
-            whereArgs: [userOther, phoneId],
-          ),
-          hasLength(1),
-        );
-
-        await applyUserDeletionUndo(db, record);
-
-        expect(
-          await db.query(
-            'user_phones',
-            where: 'user_id = ? AND phone_id = ?',
-            whereArgs: [userY, phoneId],
-          ),
-          hasLength(1),
-        );
-        expect(
-          await db.query(
-            'user_phones',
-            where: 'user_id = ? AND phone_id = ?',
-            whereArgs: [userOther, phoneId],
-          ),
-          hasLength(1),
-        );
-      },
-    );
+      expect(
+        await db.query(
+          'user_phones',
+          where: 'user_id = ? AND phone_id = ?',
+          whereArgs: [userY, phoneId],
+        ),
+        hasLength(1),
+      );
+      expect(
+        await db.query(
+          'user_phones',
+          where: 'user_id = ? AND phone_id = ?',
+          whereArgs: [userOther, phoneId],
+        ),
+        hasLength(1),
+      );
+    });
   });
 }

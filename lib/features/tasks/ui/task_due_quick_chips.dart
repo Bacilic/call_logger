@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/greek_date_format.dart';
 import '../../../core/widgets/compact_tooltip.dart';
+import '../../../core/utils/calendar_day.dart';
 
 /// Προεπισκόπηση της στιγμής λήξης που δείχνει ένα chip γρήγορης επιλογής.
 ///
@@ -12,9 +13,7 @@ String formatTaskDuePreview(DateTime now, DateTime due) {
   final hm =
       '${due.hour.toString().padLeft(2, '0')}:'
       '${due.minute.toString().padLeft(2, '0')}';
-  final today = DateTime(now.year, now.month, now.day);
-  final dueDay = DateTime(due.year, due.month, due.day);
-  final days = dueDay.difference(today).inDays;
+  final days = now.calendarDaysUntil(due);
   if (days == 0) return hm;
   if (days > 0 && days <= 6) return '${weekdayShortEl(due)} $hm';
   return '${due.day.toString().padLeft(2, '0')}/'

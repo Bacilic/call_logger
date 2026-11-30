@@ -57,6 +57,9 @@ class _TaskNotificationsListenerState
   Future<void> _maybeShow(List<TaskNotification> notifications) async {
     if (_dialogOpen || notifications.isEmpty) return;
     if (!mounted) return;
+    // Η απάντηση του χρήστη γράφεται και ανακοινώνεται ακόμη κι αν ο
+    // ακροατής ξαναχτιστεί στο μεταξύ, π.χ. σε αλλαγή βάσης (`FlowAnchor`).
+    final container = ProviderScope.containerOf(context, listen: false);
 
     _dialogOpen = true;
     try {
@@ -76,10 +79,10 @@ class _TaskNotificationsListenerState
       // αλλαγή οθόνης θα μπορούσε να αφήσει τη διαγραφή στη μέση.
       final operatorId = CurrentOperator.active?.id;
       if (operatorId != null) {
-        await ref
+        await container
             .read(taskNotificationsRepositoryProvider)
             .clearFor(operatorId);
-        ref.invalidate(taskNotificationsProvider);
+        container.invalidate(taskNotificationsProvider);
       } else {
         // Χωρίς αναγνωρισμένο χρήστη δεν υπάρχει ουρά να αδειάσει — αλλά ο
         // άνθρωπος απάντησε, και ο διάλογος δεν επιτρέπεται να ξαναπεταχτεί.
@@ -88,7 +91,7 @@ class _TaskNotificationsListenerState
 
       if (result.silenceFuture) {
         await SettingsService().windowUi.setNotifyTaskHandovers(false);
-        ref.invalidate(notifyTaskHandoversProvider);
+        container.invalidate(notifyTaskHandoversProvider);
       }
 
       if (!result.openTasks || !mounted) return;

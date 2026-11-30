@@ -8,6 +8,8 @@ import 'package:call_logger/features/history/screens/dashboard_top_entity_select
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:leak_tracker_flutter_testing/leak_tracker_flutter_testing.dart';
+import 'package:call_logger/features/history/screens/dashboard_kpi_cards.dart';
+import 'package:call_logger/features/history/models/dashboard_summary_model.dart';
 
 /// Το `fl_chart` (sparkline της κάρτας) φτιάχνει τρεις αναγνωριστές χειρονομιών
 /// μέσα στο RenderBox του και δεν τους αποδεσμεύει ποτέ — δεν υπάρχει `dispose`
@@ -111,5 +113,49 @@ void main() {
     await tester.tap(find.byIcon(Icons.build_outlined));
     await tester.pump();
     expect(picked, TopEntityMode.category);
+  });
+
+  // Απόφαση 04/11/2026: από μηδέν η μεταβολή δεν είναι «100,0%» — είτε έρθει
+  // μία κλήση είτε χίλιες. Γράφει «νέο».
+  group('Μεταβολή από το μηδέν', () {
+    test('με τρέχουσα τιμή γράφει «νέο»', () {
+      expect(formatDashboardDeltaPercent(1, 0), 'νέο');
+      expect(formatDashboardDeltaPercent(1000, 0), 'νέο');
+    });
+
+    test('οι κανονικές μεταβολές μένουν όπως ήταν', () {
+      expect(formatDashboardDeltaPercent(30, 15), '+100,0%');
+      expect(formatDashboardDeltaPercent(10, 20), '-50,0%');
+    });
+  });
+
+  // Με μία κλήση οι αναφορές έγραφαν «1 ενεργές ημέρες».
+  group('Ενικός με μία ενεργή ημέρα', () {
+    DashboardSummaryModel oneDay() => DashboardSummaryModel(
+      totalCalls: 1,
+      totalDurationSeconds: 60,
+      avgDurationSeconds: 60,
+      previousPeriodTotalCalls: 0,
+      previousPeriodTotalDurationSeconds: 0,
+      previousPeriodAvgDurationSeconds: 0,
+      isAllDatesMode: true,
+      totalActiveDays: 1,
+      historyDateFrom: DateTime(2026, 11, 20),
+      historyDateTo: DateTime(2026, 11, 20),
+      dailyTrend: const [],
+      sparklineLast7Days: const [],
+      topCallers: const [],
+      longestCalls: const [],
+      hourlyDistribution: const [],
+      byDepartment: const [],
+      byCategory: const [],
+    );
+
+    test('ο τίτλος γράφει «1 ενεργή ημέρα»', () {
+      expect(
+        oneDay().totalCallsKpiTitleAllDates(now: DateTime(2026, 11, 26)),
+        contains('1 ενεργή ημέρα '),
+      );
+    });
   });
 }

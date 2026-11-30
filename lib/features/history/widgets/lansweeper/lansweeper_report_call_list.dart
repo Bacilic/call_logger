@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/history_entity_display_utils.dart';
 import '../../../calls/models/call_model.dart';
 import '../../models/lansweeper_report_grouping.dart';
 import 'lansweeper_call_summary.dart';
 import 'lansweeper_report_call_tile.dart';
 import 'lansweeper_report_row_metrics.dart';
+import '../../models/dashboard_summary_model.dart' show formatKpiCallCountLabel;
 
 /// Προ-υπολογισμένα δεδομένα μίας γραμμής κλήσης για την εικονική λίστα.
 class LansweeperReportCallRowData {
@@ -133,6 +135,8 @@ String _flattenCacheKey(
         ..write(item.call.departmentText ?? '')
         ..write('/')
         ..write(item.call.equipmentText ?? '')
+        ..write(item.call.equipmentLinkedDeleted ? '!' : '')
+        ..write(item.call.departmentLinkedDeleted ? '!' : '')
         ..write(';');
     }
     buffer.write('|');
@@ -141,13 +145,27 @@ String _flattenCacheKey(
 }
 
 /// Η μία γραμμή μεταδεδομένων που κρατά η κάρτα, ή `null` όταν δεν έχει τίποτα.
+///
+/// Εξοπλισμός ή τμήμα που διαγράφηκε από τον Κατάλογο φέρει «(διαγραμμένο)»,
+/// όπως στο Ιστορικό. Μόνο εδώ, στην οθόνη: το κείμενο του αιτήματος που
+/// στέλνεται στο Lansweeper μένει καθαρό (απόφαση χρήστη 28/11/2026).
 String? _inlineMetaFor(CallModel call, {required bool includeDepartment}) {
   final parts = <String>[];
-  final equipment = (call.equipmentText ?? '').trim();
-  if (equipment.isNotEmpty) parts.add(equipment);
+  void add(String? raw, bool deleted) {
+    final text = (raw ?? '').trim();
+    if (text.isEmpty) return;
+    parts.add(
+      historyDeletedDisplayLabel(
+        text,
+        isDeleted: deleted,
+        deletedSuffix: kCatalogEntityDeletedSuffix,
+      ),
+    );
+  }
+
+  add(call.equipmentText, call.equipmentLinkedDeleted);
   if (includeDepartment) {
-    final department = (call.departmentText ?? '').trim();
-    if (department.isNotEmpty) parts.add(department);
+    add(call.departmentText, call.departmentLinkedDeleted);
   }
   return parts.isEmpty ? null : parts.join(' · ');
 }
@@ -198,7 +216,8 @@ List<_LansweeperReportListEntry> _flattenGroupedCalls(
             (call) => call.departmentText,
           );
     final countLabel =
-        '${groupItems.length} κλήσεις • ${totalDurationLabel(groupSeconds)}';
+        '${formatKpiCallCountLabel(groupItems.length)} • '
+        '${totalDurationLabel(groupSeconds)}';
     entries.add(
       _GroupHeaderEntry(
         caller: entry.key,

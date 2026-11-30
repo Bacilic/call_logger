@@ -219,9 +219,8 @@ class DictionaryManagerActions {
     } catch (e) {
       if (context.mounted) {
         final msg = humanizeUserFacingError(e);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(msg)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
       }
       // Propagate so [DictionaryGridRow] can revert the word field and category UI.
       rethrow;
@@ -255,6 +254,9 @@ class DictionaryManagerActions {
       await writer.delete(row);
       if (!context.mounted) return;
       host.removeLexiconRowLocally(entryId: entryId, normKey: normKey);
+      // Η λέξη έφυγε και από το λεξικό χρήστη· ο ορθογράφος την κρατά στη
+      // μνήμη ώσπου να ξαναφορτωθεί.
+      refreshSpellCheckAfterUserWordsChanged(ref);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

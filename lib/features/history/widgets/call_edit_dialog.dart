@@ -1,4 +1,5 @@
 import '../../../core/widgets/dialog_snackbar_scope.dart';
+
 import 'package:call_logger/core/widgets/dialog_scrollable_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +10,9 @@ import '../../calls/services/call_save_conflict.dart';
 import 'call_conflict_dialog.dart';
 import '../../../core/services/save_confirmation_summary.dart';
 import '../../../core/utils/call_duration_format.dart';
-import '../../../core/utils/history_entity_display_utils.dart';
+import '../../../core/utils/deleted_links_still_shown.dart';
+import '../../../core/widgets/deleted_catalog_entity_text.dart';
+import '../../../core/widgets/deleted_catalog_links_line.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
 import '../../../core/widgets/resizable_text_area.dart';
 import '../../../core/widgets/lexicon_spell_text_form_field.dart';
@@ -119,9 +122,8 @@ class _CallEditDialogState extends ConsumerState<_CallEditDialog>
     if (!mounted) return;
     if (call == null) {
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Η κλήση δεν βρέθηκε.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Η κλήση δεν βρέθηκε.')));
       return;
     }
     await ref.read(historyEditSmartEntityProvider.notifier).loadFromCall(call);
@@ -404,6 +406,20 @@ class _CallEditDialogState extends ConsumerState<_CallEditDialog>
     }
   }
 
+  /// Η κατηγορία της κλήσης ως επιλογή της λίστας, όταν έχει διαγραφεί από τον
+  /// Κατάλογο και δεν βρίσκεται ανάμεσα στις ενεργές· αλλιώς `null`.
+  ({int? id, String name})? _deletedOriginalCategory(
+    List<({int id, String name})> active,
+  ) {
+    final call = _original;
+    final id = call?.categoryId;
+    final name = (call?.category ?? '').trim();
+    if (call == null || id == null || name.isEmpty) return null;
+    if (!call.categoryLinkedDeleted) return null;
+    if (active.any((e) => e.id == id)) return null;
+    return (id: id, name: name);
+  }
+
   @override
   Widget build(BuildContext context) {
     final categoryEntriesAsync = ref.watch(historyCategoryEntriesProvider);
@@ -514,12 +530,39 @@ class _CallEditDialogState extends ConsumerState<_CallEditDialog>
                             return selector;
                           },
                         ),
+                        if (original != null)
+                          DeletedCatalogLinksLine(
+                            texts: deletedLinksStillShown([
+                              (
+                                deleted: original.callerLinkedDeleted,
+                                saved: original.callerText,
+                                current: selector.callerDisplayText,
+                              ),
+                              (
+                                deleted: original.departmentLinkedDeleted,
+                                saved: original.departmentText,
+                                current: selector.departmentText,
+                              ),
+                              (
+                                deleted: original.equipmentLinkedDeleted,
+                                saved: original.equipmentText,
+                                current: selector.equipmentText,
+                              ),
+                            ]),
+                          ),
                         const SizedBox(height: 12),
                         categoryEntriesAsync.when(
                           data: (entries) {
+                            // Η διαγραμμένη κατηγορία της κλήσης δεν είναι
+                            // στη λίστα των ενεργών· χωρίς δική της επιλογή,
+                            // το πεδίο έδειχνε ψευδώς «Χωρίς κατηγορία».
+                            final deletedCategory = _deletedOriginalCategory(
+                              entries,
+                            );
                             final options = <({int? id, String name})>[
                               (id: null, name: '— Χωρίς κατηγορία —'),
                               ...entries.map((e) => (id: e.id, name: e.name)),
+                              ?deletedCategory,
                             ];
                             final selected =
                                 options.any((e) => e.id == _categoryId)
@@ -536,7 +579,13 @@ class _CallEditDialogState extends ConsumerState<_CallEditDialog>
                                   .map(
                                     (entry) => DropdownMenuItem<int?>(
                                       value: entry.id,
-                                      child: Text(entry.name),
+                                      child: identical(entry, deletedCategory)
+                                          ? DeletedCatalogEntityText(
+                                              text: entry.name,
+                                              isDeleted: true,
+                                              overflow: null,
+                                            )
+                                          : Text(entry.name),
                                     ),
                                   )
                                   .toList(),
@@ -627,9 +676,9 @@ class _CallEditDialogState extends ConsumerState<_CallEditDialog>
                                 _provenance,
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
                                     ),
                               ),
                             ],
@@ -669,15 +718,6 @@ class _CallEditDialogState extends ConsumerState<_CallEditDialog>
                           ),
                         ),
                         const SizedBox(height: 12),
-                        if (historyEntityIsDeleted(
-                          selector.selectedCaller?.isDeleted,
-                        ))
-                          const Padding(
-                            padding: EdgeInsets.only(top: 10),
-                            child: Text(
-                              'Ο συνδεδεμένος καλών είναι διαγραμμένος στον κατάλογο. Θα διατηρηθεί το snapshot κειμένου.',
-                            ),
-                          ),
                       ],
                     ),
                   ),

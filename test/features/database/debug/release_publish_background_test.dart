@@ -21,6 +21,7 @@ import 'package:call_logger/features/database/debug/release_publish_finished_sna
 import 'package:call_logger/features/database/debug/release_publish_run_provider.dart';
 import 'package:call_logger/features/database/debug/release_publisher_card.dart';
 import 'package:call_logger/features/database/debug/release_publisher_service.dart';
+import 'package:call_logger/features/database/utils/backup_destination_folder_validator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +72,13 @@ void main() {
                     ),
                     networkClassifyDebounce: Duration.zero,
                     serviceFactory: serviceFactory,
+                    // Ο έλεγχος φακέλου τρέχει κανονικά στο παρασκήνιο, που
+                    // δεν τελειώνει ποτέ κάτω από το τεχνητό ρολόι.
+                    folderValidator: (raw) =>
+                        BackupDestinationFolderValidator.validate(
+                          raw,
+                          inBackground: false,
+                        ),
                   ),
                 )
               : const SizedBox.shrink(),

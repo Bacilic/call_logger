@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/widgets/compact_tooltip.dart';
+import '../../../core/widgets/deleted_catalog_links_line.dart';
 import '../../../core/widgets/dialog_scrollable_content.dart';
 import '../../../core/widgets/draggable_dialog_shell.dart';
 import '../../../core/widgets/lexicon_spell_text_form_field.dart';
@@ -22,6 +23,9 @@ import '../providers/task_settings_config_provider.dart';
 import '../ui/task_due_option_tooltips.dart';
 import '../ui/task_due_quick_chips.dart';
 import '../utils/task_completion_summary.dart';
+import '../utils/task_deleted_links.dart';
+import '../../../core/utils/calendar_day.dart';
+import '../ui/task_due_picker.dart';
 
 /// Ψευδο-κωδικός για το chip «Προεπιλογή ρυθμίσεων» — δεν αποθηκεύεται πουθενά,
 /// χρησιμεύει μόνο για να ξεχωρίζει το chip μέσα στη σειρά.
@@ -214,7 +218,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
     final cfg = _readSnoozeConfig();
     final now = DateTime.now();
     final firstDate = DateTime(now.year, now.month, now.day);
-    final lastDate = firstDate.add(Duration(days: cfg.maxSnoozeDays));
+    final lastDate = firstDate.addCalendarDays(cfg.maxSnoozeDays);
     var initialDate = DateTime(_dueDate.year, _dueDate.month, _dueDate.day);
     if (initialDate.isBefore(firstDate)) {
       initialDate = firstDate;
@@ -222,27 +226,17 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
       initialDate = lastDate;
     }
 
-    final date = await showDatePicker(
-      context: context,
+    final due = await pickTaskDueDateTime(
+      context,
       initialDate: initialDate,
       firstDate: firstDate,
       lastDate: lastDate,
-    );
-    if (!mounted || date == null) return;
-    final time = await showTimePicker(
-      context: context,
       initialTime: TimeOfDay.fromDateTime(_dueDate),
     );
-    if (!mounted || time == null) return;
+    if (!mounted || due == null) return;
     setState(() {
       _userPickedDue = true;
-      _dueDate = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
+      _dueDate = due;
     });
   }
 
@@ -695,6 +689,8 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                       ),
                     ),
                   ),
+                  if (widget.task != null)
+                    _DeletedLinksLine(task: widget.task!),
                   const SizedBox(height: 12),
                   LexiconSpellTextFormField(
                     controller: _titleController,
@@ -803,7 +799,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                         ),
                         TaskDueQuickChoice(
                           option: TaskSettingsConfig.kDayEnd,
-                          label: 'Μέσα στο ωράριο',
+                          label: TaskDueOptionTooltips.withinHoursLabel,
                           due: _quickDue(
                             TaskSettingsConfig.kDayEnd,
                             quickDueNow,
@@ -954,6 +950,30 @@ class _CompletionSummaryBox extends StatelessWidget {
             row('Από τελευταία αναβολή', summary.sinceLastSnoozeLabel!),
           row('Λύση', summary.solution ?? 'Καθόλου λύση'),
         ],
+      ),
+    );
+  }
+}
+
+/// Γραμμή κάτω από τα πεδία: ποια συνδεδεμένα στοιχεία της εκκρεμότητας
+/// έχουν διαγραφεί από τον Κατάλογο, όσο φαίνονται ακόμη αμετάβλητα.
+///
+/// Η ίδια σύμβαση με την κάρτα της εκκρεμότητας — πλάγια + «(διαγραμμένο)».
+/// Το κείμενο των πεδίων δεν αγγίζεται: αποθηκεύεται όπως ήταν.
+class _DeletedLinksLine extends ConsumerWidget {
+  const _DeletedLinksLine({required this.task});
+
+  final Task task;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final header = ref.watch(taskSmartEntityProvider);
+    return DeletedCatalogLinksLine(
+      texts: taskDeletedLinksStillShown(
+        task,
+        callerText: header.callerDisplayText,
+        departmentText: header.departmentText,
+        equipmentText: header.equipmentText,
       ),
     );
   }

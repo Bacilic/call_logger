@@ -1,3 +1,5 @@
+import '../utils/future_stamp_reference.dart';
+
 /// Πότε είδε τελευταία φορά τη βάση ένας χρήστης, από έναν συγκεκριμένο σταθμό.
 ///
 /// **Δεν είναι βεβαιότητα, είναι ίχνος.** Το SQLite δεν κρατά λίστα συνδέσεων —
@@ -61,8 +63,18 @@ class OperatorPresence {
   ///
   /// Το [now] δίνεται πάντα απ' έξω: μια εσωτερική `DateTime.now()` θα έκανε
   /// τον κανόνα αδύνατο να ελεγχθεί και θα έδινε δεύτερο ρολόι στην οθόνη.
-  bool isOnlineAt(DateTime now) =>
-      instance != null && now.difference(lastSeenAt) < onlineWindow;
+  ///
+  /// Ίχνος με ώρα στο μέλλον (ρολόι σταθμού μπροστά) μετρά από τη στιγμή που
+  /// το είδαμε πρώτη φορά — δες [FutureStampReference].
+  bool isOnlineAt(DateTime now) {
+    if (instance == null) return false;
+    final from = FutureStampReference.instance.measureFrom(
+      key: 'presence|$operatorId|$station|$instance',
+      stamp: lastSeenAt,
+      now: now,
+    );
+    return now.difference(from) < onlineWindow;
+  }
 
   /// `null` όταν η γραμμή δεν διαβάζεται — χαλασμένη εγγραφή δεν ρίχνει οθόνη.
   static OperatorPresence? fromMap(Map<String, Object?> map) {

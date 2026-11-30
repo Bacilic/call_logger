@@ -12,7 +12,6 @@ import '../../../core/database/user_repository.dart';
 import '../../../core/services/lookup_service.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
 import '../../directory/providers/directory_cache_refresh.dart';
-import '../models/equipment_model.dart';
 import 'association_caller_flows.dart';
 import 'association_questions.dart';
 import 'association_quick_task.dart';
@@ -224,9 +223,8 @@ class SmartEntitySelectorAssociation {
     final known = plan.departmentId;
     if (known != null) return known;
     final db = await DatabaseHelper.instance.database;
-    return DepartmentRepository(
-      db,
-    ).getOrCreateDepartmentIdByName(plan.departmentText);
+    return DepartmentRepository(db)
+        .getOrCreateDepartmentIdByName(plan.departmentText);
   }
 
   /// Βήμα 3 — μόνο οι εγγραφές. Καμία κρίση, κανένα μήνυμα.
@@ -243,9 +241,8 @@ class SmartEntitySelectorAssociation {
       await PhoneRepository(db).updatePhoneDepartment(phone, departmentId);
     }
     if (plan.equipmentNeedsShared && equipmentCode != null) {
-      await EquipmentRepository(
-        db,
-      ).updateEquipmentDepartment(equipmentCode, departmentId);
+      await EquipmentRepository(db)
+          .updateEquipmentDepartment(equipmentCode, departmentId);
     }
   }
 
@@ -311,9 +308,9 @@ class SmartEntitySelectorAssociation {
     if (!plan.hasNewEntity && host.associationQuickTaskId == null) return;
 
     final equipmentCode = plan.equipmentCode;
-    final resolved = (equipmentCode != null && equipmentCode.isNotEmpty)
-        ? refreshed.findEquipmentsByCode(equipmentCode)
-        : const <EquipmentModel>[];
+    final equipment = equipmentCode == null
+        ? null
+        : refreshed.findEquipmentByCode(equipmentCode);
 
     await quickTask.sync(
       newEntityEligible: plan.hasNewEntity,
@@ -322,7 +319,7 @@ class SmartEntitySelectorAssociation {
       callerName: null,
       callerId: null,
       departmentId: departmentId,
-      equipmentId: resolved.isNotEmpty ? resolved.first.id : null,
+      equipmentId: equipment?.id,
       phoneText: plan.phone,
       userText: null,
       equipmentText: equipmentCode,

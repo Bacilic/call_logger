@@ -5,6 +5,7 @@ import '../../../core/database/database_helper.dart';
 import '../../../core/database/equipment_repository.dart';
 import '../../../core/models/remote_tool.dart';
 import '../../../core/models/remote_tool_role.dart';
+import '../../../core/providers/flow_anchor.dart';
 import '../../../core/widgets/compact_tooltip.dart';
 import '../../../core/widgets/draggable_dialog_shell.dart';
 import '../../../core/widgets/info_hint_icon.dart';
@@ -509,9 +510,9 @@ class _RemoteToolsManagementScreenState
                           'Σύρετε μια γραμμή για να αλλάξετε τη σειρά εμφάνισης.',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                         ),
                       ),
@@ -678,9 +679,12 @@ class _CallsRemoteUiPanelState extends ConsumerState<_CallsRemoteUiPanel> {
   Future<void> _onPrimaryToolChanged(int? v) async {
     final previous = _primaryId;
     setState(() => _primaryId = v);
+    // Η οθόνη κλήσεων πρέπει να δει την αλλαγή ακόμη κι αν αυτή η οθόνη
+    // κλείσει όσο γράφεται η ρύθμιση (`FlowAnchor`).
+    final container = FlowAnchor.of(context).container;
     try {
       await SettingsService().remoteLansweeper.setCallsPrimaryToolId(v);
-      ref.invalidate(callsRemoteUiConfigProvider);
+      container.invalidate(callsRemoteUiConfigProvider);
     } catch (e) {
       if (!mounted) return;
       setState(() => _primaryId = previous);
@@ -696,10 +700,11 @@ class _CallsRemoteUiPanelState extends ConsumerState<_CallsRemoteUiPanel> {
   Future<void> _onOverflowChanged(bool v) async {
     final previous = _overflow;
     setState(() => _overflow = v);
+    final container = FlowAnchor.of(context).container;
     try {
       await SettingsService().remoteLansweeper
           .setCallsShowSecondaryRemoteActions(v);
-      ref.invalidate(callsRemoteUiConfigProvider);
+      container.invalidate(callsRemoteUiConfigProvider);
     } catch (e) {
       if (!mounted) return;
       setState(() => _overflow = previous);
@@ -721,9 +726,8 @@ class _CallsRemoteUiPanelState extends ConsumerState<_CallsRemoteUiPanel> {
     if (active.isEmpty) {
       return Text(
         'Δεν υπάρχουν ενεργά εργαλεία — ενεργοποιήστε εργαλεία στον πίνακα παραπάνω.',
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       );
     }
     return Column(

@@ -13,8 +13,8 @@ import 'calls_audit_line.dart';
 import 'calls_search_index.dart';
 import 'directory_support.dart';
 import 'call_department_deleted_flag.dart';
-import 'sql_like.dart';
 import '../utils/display_text_sort.dart';
+import '../utils/search_text_normalizer.dart';
 
 /// Εγγραφές και αναγνώσεις του πίνακα `calls` (δημιουργία, ενημέρωση,
 /// κλωνοποίηση, ιστορικό, μετρήσεις).
@@ -506,31 +506,60 @@ class CallsRepository {
   /// Επιστρέφει τις τελευταίες κλήσεις για συγκεκριμένο equipment code.
   ///
   /// Γίνεται ταύτιση τόσο με `equipment.code_equipment` (μέσω FK),
-  /// όσο και με το snapshot κειμένου `calls.equipment_text`.
+  /// όσο και με το snapshot κειμένου `calls.equipment_text` — κεφαλαία και
+  /// τόνοι δεν μετρούν.
+  ///
+  /// Η ταύτιση γίνεται εδώ και όχι σε SQL, γιατί το `LOWER` της SQLite δεν
+  /// καταλαβαίνει ελληνικά. Διαβάζεται σε μερίδες από τη νεότερη και σταματά
+  /// μόλις συμπληρωθεί το [limit]: σε βάση δικτύου δεν διασχίζεται όλο το
+  /// Ιστορικό για τρεις γραμμές.
   Future<List<Map<String, dynamic>>> getRecentCallsByEquipmentCode(
     String equipmentCode, {
     int limit = 3,
   }) async {
-    final code = equipmentCode.trim();
-    if (code.isEmpty) return const <Map<String, dynamic>>[];
-    return db.rawQuery(
-      '''
-      SELECT calls.*,
-        COALESCE(users.is_deleted, 0) AS caller_is_deleted,
-        COALESCE(equipment.is_deleted, 0) AS equipment_is_deleted
-      FROM calls
-      LEFT JOIN users ON users.id = calls.caller_id
-      LEFT JOIN equipment ON equipment.id = calls.equipment_id
-      WHERE COALESCE(calls.is_deleted, 0) = 0
-        AND (
-          LOWER(TRIM(COALESCE(equipment.code_equipment, ''))) = LOWER(TRIM(?))
-          OR LOWER(TRIM(COALESCE(calls.equipment_text, ''))) = LOWER(TRIM(?))
-        )
-      ORDER BY calls.id DESC
-      LIMIT ?
-      ''',
-      [code, code, limit],
-    );
+    final key = SearchTextNormalizer.normalizeForSearch(equipmentCode);
+    if (key.isEmpty) return const <Map<String, dynamic>>[];
+    const batch = 200;
+    final verdicts = <String, bool>{};
+    bool matches(Object? text) =>
+        text is String &&
+        verdicts.putIfAbsent(
+          text,
+          () => SearchTextNormalizer.normalizeForSearch(text) == key,
+        );
+
+    final found = <Map<String, dynamic>>[];
+    int? before;
+    while (true) {
+      final rows = await db.rawQuery(
+        '''
+        SELECT calls.*,
+          equipment.code_equipment AS code_equipment,
+          COALESCE(users.is_deleted, 0) AS caller_is_deleted,
+          COALESCE(equipment.is_deleted, 0) AS equipment_is_deleted,
+          COALESCE(cat.is_deleted, 0) AS category_is_deleted
+        FROM calls
+        LEFT JOIN users ON users.id = calls.caller_id
+        LEFT JOIN equipment ON equipment.id = calls.equipment_id
+        LEFT JOIN categories cat ON cat.id = calls.category_id
+        WHERE COALESCE(calls.is_deleted, 0) = 0
+          AND (? IS NULL OR calls.id < ?)
+        ORDER BY calls.id DESC
+        LIMIT $batch
+        ''',
+        [before, before],
+      );
+      for (final row in rows) {
+        if (!matches(row['code_equipment']) &&
+            !matches(row['equipment_text'])) {
+          continue;
+        }
+        found.add(row);
+        if (found.length == limit) return found;
+      }
+      if (rows.length < batch) return found;
+      before = rows.last['id'] as int;
+    }
   }
 
   /// Ιστορικό κλήσεων με προαιρετικά φίλτρα. LEFT JOIN users και equipment.
@@ -677,10 +706,7 @@ class CallsRepository {
       args.add(dateTo);
     }
     appendCallCategoryFilter(whereClauses, args, category: category);
-    if (keyword != null && keyword.isNotEmpty) {
-      whereClauses.add('calls.search_index ${SqlLike.op}');
-      args.add(SqlLike.contains(keyword));
-    }
+    appendCallSearchFilter(whereClauses, args, keyword: keyword);
     // Δύο διαφορετικά «#id» δεν μπορούν να δείχνουν την ίδια γραμμή: το ΚΑΙ
     // αδειάζει το αποτέλεσμα, ακριβώς όπως στον Κατάλογο.
     for (final id in callIds ?? const <int>[]) {
@@ -720,6 +746,7 @@ class CallsRepository {
              COALESCE(equipment.is_deleted, 0) AS equipment_is_deleted,
              $userPhoneExpr AS user_phone,
              $kCallDepartmentExpr AS user_department,
+             $kCallDisplayedDepartmentIsDeletedSql,
              COALESCE(equipment.code_equipment, calls.equipment_text, '-') AS equipment_code,
              calls.created_by_operator_id,
              $_openTaskExistsSql AS has_open_task,
@@ -795,12 +822,38 @@ $kCallEntityFilterJoins
     return (rows.first['c'] as int?) ?? 0;
   }
 
+  /// Μία κλήση, **μαζί** με το αν ο καλών, ο εξοπλισμός, το τμήμα και η
+  /// κατηγορία της έχουν διαγραφεί από τον Κατάλογο — όπως τη δείχνουν το
+  /// Ιστορικό και οι Πρόσφατες κλήσεις.
+  ///
+  /// Κλήση χωρίς αποθηκευμένο όνομα καλούντα παίρνει το όνομα του
+  /// συνδεδεμένου υπαλλήλου, ακόμη κι αν έχει διαγραφεί (ίδιος κανόνας με τις
+  /// Πρόσφατες κλήσεις)· αλλιώς η Επεξεργασία κλήσης έδειχνε κενό πεδίο, αφού
+  /// ψάχνει τον καλούντα μόνο στους ενεργούς υπαλλήλους.
   Future<CallModel?> getCallById(int callId) async {
-    final rows = await db.query(
-      'calls',
-      where: 'id = ?',
-      whereArgs: [callId],
-      limit: 1,
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        calls.*,
+        CASE
+          WHEN TRIM(COALESCE(calls.caller_text, '')) <> '' THEN calls.caller_text
+          WHEN users.id IS NOT NULL THEN TRIM(
+            COALESCE(users.first_name, '') || ' ' || COALESCE(users.last_name, '')
+          )
+          ELSE calls.caller_text
+        END AS caller_text,
+        COALESCE(users.is_deleted, 0) AS caller_is_deleted,
+        COALESCE(equipment.is_deleted, 0) AS equipment_is_deleted,
+        COALESCE(cat.is_deleted, 0) AS category_is_deleted,
+        $kCallDepartmentIsDeletedSql
+      FROM calls
+      LEFT JOIN users ON users.id = calls.caller_id
+      LEFT JOIN equipment ON equipment.id = calls.equipment_id
+      LEFT JOIN categories cat ON cat.id = calls.category_id
+      WHERE calls.id = ?
+      LIMIT 1
+      ''',
+      [callId],
     );
     if (rows.isEmpty) return null;
     return CallModel.fromMap(rows.first);

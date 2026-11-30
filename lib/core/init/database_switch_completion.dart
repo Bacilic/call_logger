@@ -37,12 +37,19 @@ void _recordSwitchStep(String step) {
 ///
 /// Δεν δέχεται [BuildContext] και δεν εμφανίζει διαλόγους — τεσταρίσιμη χωρίς
 /// δέντρο widget.
+///
+/// Το [ref] είναι συχνά ενός παραθύρου (ρυθμίσεις βάσης, «Νέα βάση») που
+/// μπορεί να κλείσει όσο ανοίγει η νέα βάση. Γι' αυτό ο κάτοχος των providers
+/// πιάνεται **πριν** από την πρώτη αναμονή, και η αλλαγή ολοκληρώνεται ολόκληρη
+/// ό,τι κι αν γίνει με το παράθυρο (`FlowAnchor`).
 Future<void> completeDatabaseSwitch({
   required WidgetRef ref,
   required String path,
   DatabaseSwitchCompletionHooks? hooks,
   bool showSuccessNotice = true,
 }) async {
+  final container = ProviderScope.containerOf(ref.context, listen: false);
+
   // ΠΡΩΤΟ βήμα, πριν από κάθε άνοιγμα: μια ροή αποσφαλμάτωσης μπορεί να έχει
   // δεσμεύσει τη δοκιμαστική βάση. Όσο η δέσμευση ζει, κάθε άνοιγμα αγνοεί τη
   // ρυθμισμένη διαδρομή — η εφαρμογή θα ανακοίνωνε αλλαγή βάσης ενώ διαβάζει
@@ -56,14 +63,14 @@ Future<void> completeDatabaseSwitch({
   await hooks?.onLifecycleChanged?.call();
   _recordSwitchStep('onLifecycleChanged');
 
-  invalidateDatabaseScopedCaches(ref);
+  invalidateDatabaseScopedCachesOn(container);
   _recordSwitchStep('invalidateCaches');
 
-  ref.invalidate(appInitProvider);
+  container.invalidate(appInitProvider);
   _recordSwitchStep('invalidateAppInit');
 
   if (showSuccessNotice) {
-    ref.read(databaseSwitchSuccessNoticeProvider.notifier).show(path);
+    container.read(databaseSwitchSuccessNoticeProvider.notifier).show(path);
     _recordSwitchStep('successNotice');
   }
 }

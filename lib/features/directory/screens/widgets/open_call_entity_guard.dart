@@ -28,6 +28,9 @@ Future<bool> ensureOpenCallAllowsCatalogAction(
 }) async {
   if (!openCallInvolvesTarget) return true;
 
+  // Η οθόνη του Καταλόγου μπορεί να κλείσει όσο ο διάλογος περιμένει: μετά τον
+  // διάλογο διαβάζουμε από τον container, όχι από το `ref` της οθόνης.
+  final container = ProviderScope.containerOf(context, listen: false);
   final choice = await showDialog<_OpenCallGuardChoice>(
     context: context,
     // Η ερώτηση δεν κλείνει με κλικ απ' έξω: μια κλήση σε εξέλιξη αξίζει ρητή
@@ -59,7 +62,7 @@ Future<bool> ensureOpenCallAllowsCatalogAction(
 
   switch (choice) {
     case _OpenCallGuardChoice.discardCall:
-      clearCallFormCompletely(ref);
+      clearCallFormCompletelyIn(container);
       return true;
     case _OpenCallGuardChoice.goToCall:
       if (context.mounted) {
@@ -68,7 +71,7 @@ Future<bool> ensureOpenCallAllowsCatalogAction(
           rootNavigator: true,
         ).popUntil((route) => route.isFirst);
       }
-      ref
+      container
           .read(mainNavRequestProvider.notifier)
           .request(const MainNavRequest(destination: MainNavDestination.calls));
       return false;

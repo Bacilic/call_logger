@@ -111,9 +111,8 @@ Future<UserBulkDeletionPlan> prepareUserBulkDeletion({
   final originalUserEquipmentIds = <int, List<int>>{};
   for (final uid in ids) {
     originalUserPhones[uid] = await repo.userPhoneNumbersOrdered(db, uid);
-    originalUserEquipmentIds[uid] = (await repo.equipmentIdsForUser(
-      uid,
-    )).toList();
+    originalUserEquipmentIds[uid] = (await repo.equipmentIdsForUser(uid))
+        .toList();
   }
 
   return UserBulkDeletionPlan(
@@ -136,9 +135,22 @@ Future<UserDeletionUndoRecord> applyUserBulkDeletion({
   required List<UserDisconnectBatch> equipmentBatches,
 }) async {
   final repo = UserRepository(db);
+  final equipmentRepo = EquipmentRepository(db);
   final ids = plan.userIds;
+  // Το τμήμα κάθε εξοπλισμού που θα πάρει τμήμα, διαβασμένο ΠΡΙΝ αλλάξει:
+  // αλλιώς η αναίρεση δεν ξέρει πού να τον γυρίσει.
+  final previousDepartments = <String, int?>{};
 
   await db.transaction((txn) async {
+    for (final pending in equipmentBatches) {
+      for (final code in [
+        ...pending.batch.equipmentToKeep,
+        ...pending.batch.equipmentTransfers.keys,
+      ]) {
+        previousDepartments[code] = await equipmentRepo
+            .getEquipmentDepartmentIdByCode(code, executor: txn);
+      }
+    }
     await repo.deleteUsers(ids, executor: txn);
     for (final pending in phoneBatches) {
       await applyPersonalPhoneDisconnectBatch(
@@ -164,6 +176,7 @@ Future<UserDeletionUndoRecord> applyUserBulkDeletion({
     plan: plan,
     phoneBatches: phoneBatches,
     equipmentBatches: equipmentBatches,
+    previousDepartments: previousDepartments,
   );
 }
 
@@ -173,6 +186,7 @@ Future<UserDeletionUndoRecord> _buildUndoRecord({
   required UserBulkDeletionPlan plan,
   required List<UserDisconnectBatch> phoneBatches,
   required List<UserDisconnectBatch> equipmentBatches,
+  required Map<String, int?> previousDepartments,
 }) async {
   final phoneDeptAdds = <PhoneDeptAdd>[];
   final equipmentDeptSets = <EquipmentDeptSet>[];
@@ -205,7 +219,11 @@ Future<UserDeletionUndoRecord> _buildUndoRecord({
       final eid = await equipmentRepo.getEquipmentIdByCode(code);
       if (eid == null) continue;
       equipmentDeptSets.add(
-        EquipmentDeptSet(equipmentId: eid, departmentId: sourceDeptId),
+        EquipmentDeptSet(
+          equipmentId: eid,
+          departmentId: sourceDeptId,
+          previousDepartmentId: previousDepartments[code],
+        ),
       );
     }
     for (final entry in pending.batch.equipmentTransfers.entries) {
@@ -214,7 +232,11 @@ Future<UserDeletionUndoRecord> _buildUndoRecord({
       final eid = await equipmentRepo.getEquipmentIdByCode(entry.key);
       if (eid == null) continue;
       equipmentDeptSets.add(
-        EquipmentDeptSet(equipmentId: eid, departmentId: deptId),
+        EquipmentDeptSet(
+          equipmentId: eid,
+          departmentId: deptId,
+          previousDepartmentId: previousDepartments[entry.key],
+        ),
       );
     }
     softDeletedEquipmentCodes.addAll(pending.batch.equipmentToDelete);
@@ -237,9 +259,8 @@ Future<int?> _resolveTransferDeptId(
   SharedAssetTransferTarget target,
 ) async {
   if (target.departmentId != null) return target.departmentId;
-  return DepartmentRepository(
-    db,
-  ).findActiveDepartmentIdByName(target.newDepartmentName);
+  return DepartmentRepository(db)
+      .findActiveDepartmentIdByName(target.newDepartmentName);
 }
 
 /// Τι έγινε με κάθε τηλέφωνο/εξοπλισμό, για τη σύνοψη στο snackbar.

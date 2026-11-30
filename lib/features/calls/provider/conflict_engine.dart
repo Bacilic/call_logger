@@ -197,13 +197,7 @@ class ConflictEngine {
     if (bound?.id != null) return bound;
     final text = _s.equipmentText.trim();
     if (text.isEmpty) return null;
-    final normalized = SearchTextNormalizer.normalizeForSearch(text);
-    for (final e in lookup.findEquipmentsByCode(text)) {
-      if (SearchTextNormalizer.normalizeForSearch(e.code ?? '') == normalized) {
-        return e;
-      }
-    }
-    return null;
+    return lookup.findEquipmentByCode(text);
   }
 
   // ───────────────────────── Οι έξι σχέσεις ─────────────────────────
@@ -394,13 +388,14 @@ class ConflictEngine {
         in departmentIdsByField.entries) {
       if (!_isKnown(field) || (_out[field]?.isEmpty ?? true)) continue;
       final names =
-          {
-            for (final id in ids) lookup.getDepartmentName(id)?.trim() ?? '',
-          }.where((n) => n.isNotEmpty).toList()..sort(
-            (a, b) => SearchTextNormalizer.normalizeForSearch(
-              a,
-            ).compareTo(SearchTextNormalizer.normalizeForSearch(b)),
-          );
+          {for (final id in ids) lookup.getDepartmentName(id)?.trim() ?? ''}
+              .where((n) => n.isNotEmpty)
+              .toList()
+            ..sort(
+              (a, b) =>
+                  SearchTextNormalizer.normalizeForSearch(a)
+                      .compareTo(SearchTextNormalizer.normalizeForSearch(b)),
+            );
       if (names.isEmpty) continue;
       final label = names.length == 1
           ? 'Ανήκει στο τμήμα'

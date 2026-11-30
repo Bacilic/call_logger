@@ -2,7 +2,13 @@ import 'package:call_logger/core/database/calls_deletion_repository.dart';
 import 'package:call_logger/core/database/calls_lansweeper_repository.dart';
 import 'package:call_logger/core/database/calls_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
+import 'package:call_logger/core/database/department_repository.dart';
+import 'package:call_logger/core/database/integrity_service.dart';
+import 'package:call_logger/core/database/phone_repository.dart';
+import 'package:call_logger/core/database/user_repository.dart';
+import 'package:call_logger/features/calls/models/call_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
@@ -433,6 +439,114 @@ void main() {
       expect(withTicket['entity_id'], call1);
     });
 
+    test(
+      'πρόσφατες κλήσεις εξοπλισμού: κεφαλαία και τόνοι δεν μετρούν',
+      () async {
+        final db = await DatabaseHelper.instance.database;
+        Future<int> call(String? text, {int? equipmentId}) =>
+            db.insert('calls', {
+              'date': '2026-01-01',
+              'time': '10:00',
+              'equipment_text': text,
+              'equipment_id': equipmentId,
+              'status': 'completed',
+              'is_deleted': 0,
+            });
+        final pc = await db.insert('equipment', {
+          'code_equipment': 'ΠΙΣΊ15',
+          'is_deleted': 0,
+        });
+        final byText = await call('πισι15');
+        final byId = await call(null, equipmentId: pc);
+        await call('πισι151');
+        final again = await call(' Πισί15 ');
+
+        Future<List<Object?>> ids(String code, {int limit = 3}) async => [
+          for (final row in await repo.getRecentCallsByEquipmentCode(
+            code,
+            limit: limit,
+          ))
+            row['id'],
+        ];
+        expect(await ids('ΠΙΣΙ15'), [again, byId, byText]);
+        expect(await ids('πισί15', limit: 2), [again, byId]);
+        expect(await ids('ΠΙΣΙ'), isEmpty);
+      },
+    );
+
+    test(
+      'ιστορικό εξοπλισμού: η κλήση δηλώνει ότι η κατηγορία της διαγράφηκε',
+      () async {
+        final db = await DatabaseHelper.instance.database;
+        final catId = await db.insert('categories', {
+          'name': 'Εκτυπωτές',
+          'is_deleted': 1,
+        });
+        await db.insert('calls', {
+          'date': '2026-09-20',
+          'time': '10:00',
+          'equipment_text': 'ΕΚΤ-77',
+          'category_text': 'Εκτυπωτές',
+          'category_id': catId,
+          'status': 'completed',
+          'is_deleted': 0,
+        });
+
+        final rows = await repo.getRecentCallsByEquipmentCode('ΕΚΤ-77');
+        final call = CallModel.fromMap(rows.single);
+
+        expect(call.category, 'Εκτυπωτές');
+        expect(call.categoryLinkedDeleted, isTrue);
+      },
+    );
+
+    test('Επεξεργασία κλήσης: η κλήση διαβάζεται με τον διαγραμμένο καλούντα, '
+        'τμήμα, εξοπλισμό και κατηγορία', () async {
+      final db = await DatabaseHelper.instance.database;
+      final userId = await db.insert('users', {
+        'first_name': '(Medico)',
+        'last_name': 'DataMed',
+        'is_deleted': 1,
+      });
+      final eqId = await db.insert('equipment', {
+        'code_equipment': 'ΕΚΤ-78',
+        'is_deleted': 1,
+      });
+      final catId = await db.insert('categories', {
+        'name': 'Σαρωτές',
+        'is_deleted': 1,
+      });
+      await db.insert('departments', {
+        'name': 'Παλαιό Αρχείο',
+        'name_key': 'παλαιο αρχειο',
+        'is_deleted': 1,
+      });
+      final callId = await db.insert('calls', {
+        'date': '2026-09-20',
+        'time': '10:00',
+        'caller_id': userId,
+        'equipment_id': eqId,
+        'equipment_text': 'ΕΚΤ-78',
+        'department_text': 'Παλαιό Αρχείο',
+        'category_text': 'Σαρωτές',
+        'category_id': catId,
+        'status': 'completed',
+        'is_deleted': 0,
+      });
+
+      final call = (await repo.getCallById(callId))!;
+
+      expect(
+        call.callerText,
+        '(Medico) DataMed',
+        reason: 'χωρίς αποθηκευμένο όνομα, το πεδίο Καλούντας έμενε κενό',
+      );
+      expect(call.callerLinkedDeleted, isTrue);
+      expect(call.equipmentLinkedDeleted, isTrue);
+      expect(call.departmentLinkedDeleted, isTrue);
+      expect(call.categoryLinkedDeleted, isTrue);
+    });
+
     test('cloneCall creates new unsent call with current datetime', () async {
       final sourceId = await insertCall(
         issue: 'clone-source',
@@ -456,6 +570,131 @@ void main() {
       expect(cloned.lansweeperState, 'unsent');
       expect(cloned.lansweeperMainTicketId, isNull);
       expect(cloned.lansweeperLastSyncAt, isNull);
+    });
+  });
+
+  // Το κείμενο αναζήτησης κάθε κλήσης περιέχει και στοιχεία του καλούντα. Όποια
+  // πόρτα τα αλλάζει, το ξαναχτίζει — αλλιώς η αναζήτηση ζει στο παρελθόν.
+  group('το κείμενο αναζήτησης των κλήσεων ακολουθεί τον Κατάλογο', () {
+    late Database db;
+    late UserRepository users;
+    late PhoneRepository phones;
+    late int departmentId;
+    late int userId;
+    late int callId;
+
+    setUpAll(() async {
+      await bindCallLoggerIsolatedTestDatabase();
+    });
+
+    setUp(() async {
+      await seedIsolatedTestDatabase();
+      db = await DatabaseHelper.instance.database;
+      users = UserRepository(db);
+      phones = PhoneRepository(db);
+      departmentId = await DepartmentRepository(db)
+          .insertDepartment({'name': 'Οφθαλμολογική'});
+      userId = await users.insertUserFromMap({
+        'first_name': 'Αλεξάνδρα',
+        'last_name': 'Θεοδοσίου',
+        'department_id': departmentId,
+        'phones': ['7701'],
+        'is_deleted': 0,
+      });
+      callId = await CallsRepository(db).insertCall(
+        CallModel(
+          callerId: userId,
+          callerText: 'Αλεξάνδρα Θεοδοσίου',
+          issue: 'Δεν ανοίγει',
+          status: 'completed',
+        ),
+      );
+    });
+
+    tearDownAll(() async {
+      await releaseCallLoggerTestDatabase();
+    });
+
+    Future<String> searchText() async =>
+        (await db.query(
+              'calls',
+              where: 'id = ?',
+              whereArgs: [callId],
+            )).single['search_index']
+            as String;
+
+    Future<int> phoneId(String number) async =>
+        (await db.query(
+              'phones',
+              where: 'number = ?',
+              whereArgs: [number],
+            )).single['id']
+            as int;
+
+    test('σύνδεση τηλεφώνου από τη φόρμα κλήσης', () async {
+      await users.updateAssociationsIfNeeded(userId, '7702', null);
+      expect(await searchText(), allOf(contains('7701'), contains('7702')));
+    });
+
+    test('επαναφορά τηλεφώνων από αναίρεση', () async {
+      await db.transaction(
+        (txn) => users.replaceUserPhones(userId, ['7703'], executor: txn),
+      );
+      expect(
+        await searchText(),
+        allOf(contains('7703'), isNot(contains('7701'))),
+      );
+    });
+
+    test('καρτέλα υπαλλήλου: όνομα και τηλέφωνα μαζί', () async {
+      await users.updateUser(userId, {
+        'last_name': 'Νομικού',
+        'phones': ['7704'],
+      }, expected: null);
+      expect(
+        await searchText(),
+        allOf(contains('νομικου'), contains('7704'), isNot(contains('7701'))),
+      );
+    });
+
+    final removals = <String, Future<void> Function()>{
+      'αποσύνδεση από έναν υπάλληλο': () =>
+          phones.unlinkPhoneFromUser(userId, '7701'),
+      'αποσύνδεση από όλους': () => phones.removePhoneFromAllUsers('7701'),
+      'διαγραφή τηλεφώνου': () async =>
+          phones.softDeletePhones([await phoneId('7701')]),
+      'διαγραφή υπαλλήλου': () => users.deleteUsers([userId]),
+      'διαγραφή τηλεφώνου από τον Έλεγχο ακεραιότητας': () async =>
+          IntegrityService(db).softDeletePhoneForIntegrity(
+            phoneId: await phoneId('7701'),
+            details: 'δοκιμή',
+          ),
+      'διαγραφή σύνδεσης από τον Έλεγχο ακεραιότητας': () async =>
+          IntegrityService(db).deleteOrphanUserPhonesJunction(
+            userId: userId,
+            phoneId: await phoneId('7701'),
+            details: 'δοκιμή',
+          ),
+    };
+    for (final MapEntry(key: name, value: remove) in removals.entries) {
+      test(name, () async {
+        expect(await searchText(), contains('7701'), reason: 'αφετηρία');
+        await remove();
+        expect(
+          await searchText(),
+          allOf(isNot(contains('7701')), contains('θεοδοσιου')),
+        );
+      });
+    }
+
+    test('μετονομασία τμήματος', () async {
+      await DepartmentRepository(db).updateDepartment(departmentId, {
+        'name': 'Ωτορινολαρυγγολογική',
+      }, expected: null);
+      expect(
+        await searchText(),
+        allOf(contains('ωτορινο'), isNot(contains('οφθαλμολογικη'))),
+      );
     });
   });
 }

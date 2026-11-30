@@ -11,6 +11,7 @@ import '../../../core/models/quick_call_fab_places.dart';
 import '../../../core/models/window_placement_mode.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/database/database_busy_timeout.dart';
+import '../../../core/providers/flow_anchor.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/settings_route_intent_provider.dart';
 import '../../../core/services/crash_log_service.dart';
@@ -440,10 +441,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       initial: _quickCallFabPlaces,
     );
     if (result == null || !mounted) return;
+    // Η οθόνη κλήσεων πρέπει να δει την αλλαγή ακόμη κι αν οι Ρυθμίσεις
+    // κλείσουν όσο γράφεται (`FlowAnchor`).
+    final container = FlowAnchor.of(context).container;
     await _settings.windowUi.setQuickCallFabPlaces(result);
+    container.invalidate(quickCallFabPlacesProvider);
     if (!mounted) return;
     setState(() => _quickCallFabPlaces = result);
-    ref.invalidate(quickCallFabPlacesProvider);
   }
 
   Future<void> _openCallsCardsVisibilityEditor() async {
@@ -453,9 +457,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _CallsScreenCardsEditorDialog(initial: _callsCardsVisibility),
     );
     if (result == null || !mounted) return;
+    final container = FlowAnchor.of(context).container;
     await _settings.windowUi.setCallsScreenCardsVisibility(result);
+    container.invalidate(callsScreenCardsVisibilityProvider);
+    if (!mounted) return;
     setState(() => _callsCardsVisibility = result);
-    ref.invalidate(callsScreenCardsVisibilityProvider);
   }
 
   Future<void> _playSpellCheckHintFlash() async {

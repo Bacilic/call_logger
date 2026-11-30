@@ -168,7 +168,7 @@ class _SmartEntityEquipmentFieldState extends State<SmartEntityEquipmentField> {
     if (normalized.isEmpty || lookupService == null) {
       return const [];
     }
-    return _dedupeEquipments(lookupService.findEquipmentsByCode(query));
+    return _dedupeEquipments(lookupService.searchEquipments(query));
   }
 
   List<EquipmentModel> _equipmentKeyboardOptions(

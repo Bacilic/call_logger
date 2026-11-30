@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../models/operator_presence.dart';
+import '../utils/future_stamp_reference.dart';
+
 /// Το ίχνος «τρέχω τώρα» μιας εκτέλεσης της εφαρμογής.
 ///
 /// Γράφεται στην εκκίνηση, ανανεώνεται όσο η εφαρμογή ζει, και σβήνεται στο
@@ -195,6 +198,21 @@ class SessionLivenessMark {
     if (mine.isEmpty || theirs.isEmpty) return true;
     return mine == theirs;
   }
+
+  /// Από πότε μετρά η ηλικία του ίχνους τη στιγμή [now]: το [lastSeen], εκτός
+  /// αν είναι στο μέλλον (ρολόι του σταθμού μπροστά) — τότε η στιγμή που το
+  /// είδαμε πρώτη φορά. Δες [FutureStampReference].
+  DateTime lastSeenMeasuredAt(DateTime now) =>
+      FutureStampReference.instance.measureFrom(
+        key: 'mark|$station|${instance ?? ''}|${startedAt.toIso8601String()}',
+        stamp: lastSeen,
+        now: now,
+      );
+
+  /// Ζει ακόμη η εκτέλεση τη στιγμή [now]; Ο **ίδιος** κανόνας φρεσκάδας με
+  /// την παρουσία στη βάση ([OperatorPresence.onlineWindow]).
+  bool isFreshAt(DateTime now) =>
+      now.difference(lastSeenMeasuredAt(now)) < OperatorPresence.onlineWindow;
 
   /// Είναι αυτό το ίχνος της **δικής μας** εκτέλεσης;
   ///

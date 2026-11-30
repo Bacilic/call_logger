@@ -2,19 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/database/database_helper.dart';
-import '../../../../core/database/department_repository.dart';
 import '../../../../core/database/user_delete_equipment_policy.dart';
 import '../../../../core/database/user_delete_phone_policy.dart';
 import '../../../../core/database/user_repository.dart';
 import '../../../../core/models/building_map_floor.dart';
 import '../../../../core/services/lookup_service.dart';
 import '../../../../core/widgets/database_persistence_error_snackbar.dart';
+import '../../../../core/providers/flow_anchor.dart';
 import '../../../calls/layout/call_form_clear.dart';
 import '../../services/department_deletion_inventory.dart';
 import '../../services/department_deletion_messages.dart';
 import '../../providers/catalog_validation_provider.dart';
 import '../../models/catalog_validation_rules.dart';
 import '../../services/department_deletion_orchestrator.dart';
+import '../../services/department_deletion_undo_record.dart';
 import '../../services/department_left_behind_assets.dart';
 import 'department_left_behind_questions.dart';
 import '../../services/department_deletion_undo_policy.dart';
@@ -831,88 +832,38 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
     }
 
     // Φάση εκτέλεσης: ένα ατομικό transaction για όλα τα plans.
-    if (plans.isEmpty) return false;
+    if (plans.isEmpty || !context.mounted) return false;
 
+    // Από εδώ και κάτω η ροή γράφει στη βάση και κρατά δευτερόλεπτα· ο χρήστης
+    // μπορεί να φύγει από τον Κατάλογο. Η ενημέρωση του Καταλόγου, η αναίρεση
+    // και το μήνυμα δεν εξαρτώνται πια από την οθόνη.
+    final anchor = FlowAnchor.of(context);
     final db = await DatabaseHelper.instance.database;
 
-    void collectCreateNewName(
-      SharedAssetTransferTarget target,
-      Set<String> names,
-    ) {
-      final newName = target.newDepartmentName?.trim();
-      if (newName == null || newName.isEmpty) return;
-      names.add(newName);
-    }
-
-    final candidateNewNames = <String>{};
-    for (final plan in plans) {
-      for (final target in plan.employeeBatch.transfers.values) {
-        collectCreateNewName(target, candidateNewNames);
-      }
-      for (final target in plan.sharedBatch.phoneTransfers.values) {
-        collectCreateNewName(target, candidateNewNames);
-      }
-      for (final target in plan.sharedBatch.equipmentTransfers.values) {
-        collectCreateNewName(target, candidateNewNames);
-      }
-      for (final left in plan.leftBehind) {
-        for (final target in left.phoneBatch.phoneTransfers.values) {
-          collectCreateNewName(target, candidateNewNames);
-        }
-        for (final target in left.equipmentBatch.equipmentTransfers.values) {
-          collectCreateNewName(target, candidateNewNames);
-        }
-      }
-      for (final deleted in plan.deletedEmployees) {
-        for (final target in deleted.phoneBatch.phoneTransfers.values) {
-          collectCreateNewName(target, candidateNewNames);
-        }
-        for (final target in deleted.phoneBatch.equipmentTransfers.values) {
-          collectCreateNewName(target, candidateNewNames);
-        }
-        for (final target in deleted.equipmentBatch.phoneTransfers.values) {
-          collectCreateNewName(target, candidateNewNames);
-        }
-        for (final target in deleted.equipmentBatch.equipmentTransfers.values) {
-          collectCreateNewName(target, candidateNewNames);
-        }
-      }
-    }
-
-    final departmentsRepo = DepartmentRepository(db);
-    final namesTrulyCreated = <String>[];
-    for (final name in candidateNewNames) {
-      final existingId = await departmentsRepo.findActiveDepartmentIdByName(
-        name,
-      );
-      if (existingId == null) namesTrulyCreated.add(name);
-    }
-
-    final DepartmentDeletionOutcome deletionOutcome;
+    final DepartmentDeletionUndoRecord undoRecord;
     try {
-      deletionOutcome = await applyDepartmentDeletionPlansAtomic(db, plans);
-    } catch (e, st) {
-      if (!context.mounted) return false;
-      showDatabasePersistenceErrorSnackBar(
-        context,
-        Exception('Η διαγραφή τμήματος απέτυχε και καμία αλλαγή δεν έγινε. $e'),
-        st,
+      undoRecord = await executeDepartmentDeletion(db, plans);
+    } on DepartmentDeletionApplyFailure catch (applyFailure) {
+      final failure = Exception(
+        'Η διαγραφή τμήματος απέτυχε και καμία αλλαγή δεν έγινε. '
+        '${applyFailure.error}',
       );
+      if (context.mounted) {
+        showDatabasePersistenceErrorSnackBar(
+          context,
+          failure,
+          applyFailure.stackTrace,
+        );
+      } else {
+        anchor.showSnackBar(
+          SnackBar(
+            content: Text('$failure'),
+            backgroundColor: anchor.colorScheme.error,
+          ),
+        );
+      }
       return false;
     }
-
-    final createdDepartmentIds = <int>[];
-    for (final name in namesTrulyCreated) {
-      final id = await departmentsRepo.findActiveDepartmentIdByName(name);
-      if (id != null) createdDepartmentIds.add(id);
-    }
-
-    final undoRecord = await buildDepartmentDeletionUndoRecord(
-      db,
-      plans: plans,
-      outcome: deletionOutcome,
-      createdDepartmentIds: createdDepartmentIds,
-    );
 
     // ΜΟΝΟ όσα πραγματικά εκτελέστηκαν: με τη διέξοδο της διακοπής τα `plans`
     // μπορεί να είναι λιγότερα από τα `toDelete`, και το μήνυμα επιτυχίας
@@ -926,17 +877,19 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
         .where((id) => !executedIds.contains(id))
         .toSet();
 
-    final notifier = ref.read(departmentDirectoryProvider.notifier);
+    final notifier = anchor.container.read(
+      departmentDirectoryProvider.notifier,
+    );
     await notifier.finalizeExternalDeletion(
       executed,
       keepSelectedIds: survivingSelection,
     );
     // Η μετάλλαξη ακύρωσε το lookup· η αλυσίδα των Κλήσεων δεν έχει listeners
     // όσο είμαστε στον Κατάλογο και πρέπει να ξεπλυθεί εκτός φάσης build.
-    flushCallsChainAfterDirectoryMutation(ref);
+    flushCallsChainAfterDirectoryMutationOn(anchor.container);
     notifier.rememberDepartmentDeletionUndo(undoRecord);
-    if (!context.mounted) return false;
-    final deleted = ref.read(departmentDirectoryProvider).lastDeleted ?? [];
+    final deleted =
+        anchor.container.read(departmentDirectoryProvider).lastDeleted ?? [];
     final deletedCount = deleted.length;
     final shownNames = departmentDeletionNames([
       for (final d in deleted) d.name,
@@ -949,57 +902,28 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
       movedOrDeletedAssetCount: movedOrDeletedAssetCount,
     );
 
-    // Μοναδικοί στόχοι μεταφοράς + κατηγορίες που μετακινήθηκαν, για ακριβές μήνυμα.
-    final transferTargets = <String, ({String name, bool isNew})>{};
-    var transferredPhones = false;
-    var transferredEquipment = false;
-    void collectTarget(SharedAssetTransferTarget target) {
-      final newName = target.newDepartmentName?.trim();
-      if (newName != null && newName.isNotEmpty) {
-        transferTargets['new:$newName'] = (name: newName, isNew: true);
-      } else if (target.departmentId != null) {
+    final transfers = summarizeDepartmentDeletionTransfers(
+      plans,
+      departmentName: (id) {
         final match = LookupService.instance.departments.where(
-          (d) => d.id == target.departmentId,
+          (d) => d.id == id,
         );
-        final name = match.isEmpty ? '' : match.first.name.trim();
-        transferTargets['id:${target.departmentId}'] = (
-          name: name.isEmpty ? 'τμήμα' : name,
-          isNew: false,
-        );
-      }
-    }
-
-    for (final plan in plans) {
-      for (final target in plan.employeeBatch.transfers.values) {
-        collectTarget(target);
-      }
-      if (plan.sharedBatch.phoneTransfers.isNotEmpty) {
-        transferredPhones = true;
-        for (final target in plan.sharedBatch.phoneTransfers.values) {
-          collectTarget(target);
-        }
-      }
-      if (plan.sharedBatch.equipmentTransfers.isNotEmpty) {
-        transferredEquipment = true;
-        for (final target in plan.sharedBatch.equipmentTransfers.values) {
-          collectTarget(target);
-        }
-      }
-    }
+        return match.isEmpty ? null : match.first.name;
+      },
+    );
     final transferredEmployees = movedEmployeeCount > 0;
 
     final message = departmentDeletionSummaryMessage(
       displayNames: shownNames.display,
       deletedCount: deletedCount,
-      transferTargets: transferTargets.values.toList(),
+      transferTargets: transfers.targets,
       transferredEmployees: transferredEmployees,
-      transferredEquipment: transferredEquipment,
-      transferredPhones: transferredPhones,
+      transferredEquipment: transfers.transferredEquipment,
+      transferredPhones: transfers.transferredPhones,
       fallbackMessage: undoPolicy.snackbarMessage,
     );
 
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
+    anchor.showSnackBar(
       SnackBar(
         content: tooltipAllNames != null
             ? Tooltip(message: tooltipAllNames, child: Text(message))
@@ -1025,7 +949,6 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
   }
 }
 
-/// Ένωση με ελληνικά κόμματα και «και» πριν το τελευταίο («α, β και γ»).
 class _DepartmentColumnSelectorOverlay extends ConsumerWidget {
   const _DepartmentColumnSelectorOverlay({required this.onClose});
 

@@ -51,6 +51,29 @@ import 'lansweeper_report_call_save.dart';
 import 'lansweeper_report_knowledge.dart';
 import 'lansweeper_report_registration.dart';
 import 'lansweeper_report_settings.dart';
+import '../models/dashboard_summary_model.dart' show formatKpiCallCountLabel;
+
+/// Τι δείχνει αυτή τη στιγμή η αναφορά, σε μία γραμμή.
+///
+/// Ξεχωρίζει το άδειο διάστημα («δεν υπάρχουν κλήσεις») από την τελειωμένη
+/// δουλειά («υπάρχουν, αλλά καμία δεν εκκρεμεί») — δύο καταστάσεις που θα
+/// έδειχναν και οι δύο μια άδεια λίστα.
+String lansweeperQueueSummary({
+  required int? queued,
+  required int? inRange,
+  required String rangeTitle,
+}) {
+  if (queued == null || inRange == null) return 'Φόρτωση κλήσεων…';
+  if (inRange == 0) return 'Καμία κλήση στο διάστημα «$rangeTitle»';
+  if (queued == 0) {
+    return inRange == 1
+        ? 'Καμία εκκρεμότητα — η μοναδική κλήση έχει τακτοποιηθεί'
+        : 'Καμία εκκρεμότητα — και οι $inRange κλήσεις έχουν τακτοποιηθεί';
+  }
+  return queued == 1
+      ? 'Εκκρεμεί 1 καταχώρηση από ${formatKpiCallCountLabel(inRange)}'
+      : 'Εκκρεμούν $queued καταχωρήσεις από $inRange κλήσεις';
+}
 
 class LansweeperReportDialog extends ConsumerStatefulWidget {
   const LansweeperReportDialog({super.key});
@@ -153,28 +176,6 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
   Timer? aiCooldownTicker;
   bool aiAutoResubmitArmed = false;
   List<ReportCallItem>? aiLastSuggestSelection;
-
-  /// Τι δείχνει αυτή τη στιγμή η αναφορά, σε μία γραμμή.
-  ///
-  /// Ξεχωρίζει το άδειο διάστημα («δεν υπάρχουν κλήσεις») από την τελειωμένη
-  /// δουλειά («υπάρχουν, αλλά καμία δεν εκκρεμεί») — δύο καταστάσεις που θα
-  /// έδειχναν και οι δύο μια άδεια λίστα.
-  static String _queueSummary({
-    required int? queued,
-    required int? inRange,
-    required String rangeTitle,
-  }) {
-    if (queued == null || inRange == null) return 'Φόρτωση κλήσεων…';
-    if (inRange == 0) return 'Καμία κλήση στο διάστημα «$rangeTitle»';
-    if (queued == 0) {
-      return inRange == 1
-          ? 'Καμία εκκρεμότητα — η μοναδική κλήση έχει τακτοποιηθεί'
-          : 'Καμία εκκρεμότητα — και οι $inRange κλήσεις έχουν τακτοποιηθεί';
-    }
-    return queued == 1
-        ? 'Εκκρεμεί 1 καταχώρηση από $inRange κλήσεις'
-        : 'Εκκρεμούν $queued καταχωρήσεις από $inRange κλήσεις';
-  }
 
   /// Αλλαγή χρονικού πλαισίου από τα chips της κεφαλίδας.
   ///
@@ -1304,7 +1305,7 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Text(
-                          _queueSummary(
+                          lansweeperQueueSummary(
                             queued: queuedCount,
                             inRange: callsInRange,
                             rangeTitle: reportRangeTitle,

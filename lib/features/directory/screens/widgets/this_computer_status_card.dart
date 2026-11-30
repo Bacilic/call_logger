@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/flow_anchor.dart';
 import '../../../../core/providers/servers_provider.dart';
 import '../../../../core/services/server_sessions/printer_rpc_policy.dart';
 import '../../../../core/services/server_sessions/server_session_models.dart';
@@ -217,11 +218,14 @@ class _PrinterRpcSection extends ConsumerWidget {
     WidgetRef ref, {
     required bool restore,
   }) async {
+    // Η αλλαγή έγινε μέσα στο παράθυρο· η ένδειξη ανανεώνεται ακόμη κι αν η
+    // κάρτα έκλεισε στο μεταξύ (`FlowAnchor`).
+    final container = FlowAnchor.of(context).container;
     final changed = await showDialog<bool>(
       context: context,
       builder: (_) => _PrinterRpcPolicyDialog(restore: restore),
     );
-    if (changed ?? false) ref.invalidate(printerRpcPolicyProvider);
+    if (changed ?? false) container.invalidate(printerRpcPolicyProvider);
   }
 }
 
@@ -441,8 +445,9 @@ class _LimitedViewHintSwitch extends ConsumerWidget {
         ),
         value: enabled,
         onChanged: (value) async {
+          final container = FlowAnchor.of(context).container;
           await SettingsService().windowUi.setPrintersLimitedViewHint(value);
-          ref.invalidate(printersLimitedViewHintProvider);
+          container.invalidate(printersLimitedViewHintProvider);
         },
       ),
     );

@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/providers/flow_anchor.dart';
 import '../../../../core/services/gemini_ticket_service.dart';
 import '../../providers/gemini_settings_provider.dart';
 import '../../../../core/widgets/compact_tooltip.dart';
@@ -558,12 +559,16 @@ class _GeminiModelsSectionState extends ConsumerState<GeminiModelsSection> {
 
     if (_allModels.isEmpty && !_loadingModels) {
       await _loadModels();
-      if (!mounted || _allModels.isEmpty) {
+      if (!mounted) return;
+      if (_allModels.isEmpty) {
         setState(() => _probing = false);
         return;
       }
     }
 
+    // Ο έλεγχος κρατά δευτερόλεπτα και ξοδεύει όριο χρήσης· αν ο χρήστης
+    // κλείσει το παράθυρο στο μεταξύ, το αποτέλεσμα αποθηκεύεται ούτως ή άλλως.
+    final container = FlowAnchor.of(context).container;
     final result = await GeminiTicketService.probeModelsWithQuota(
       apiKey: apiKey,
       endpointTemplate: widget.endpointTemplate,
@@ -577,13 +582,23 @@ class _GeminiModelsSectionState extends ConsumerState<GeminiModelsSection> {
         });
       },
     );
-    if (!mounted) return;
     if (result.totalChecked > 0) {
-      await ref
-          .read(geminiModelsProbeCacheProvider.notifier)
-          .saveFromResult(result);
+      // Η μνήμη του ελέγχου σβήνει μόλις δεν την ακούει κανείς· χωρίς αυτή τη
+      // συνδρομή, με κλειστό παράθυρο, η αποθήκευση θα εγκαταλειπόταν σιωπηλά.
+      final keepAlive = container.listen(
+        geminiModelsProbeCacheProvider,
+        (_, _) {},
+      );
+      try {
+        await container
+            .read(geminiModelsProbeCacheProvider.notifier)
+            .saveFromResult(result);
+      } finally {
+        keepAlive.close();
+      }
     }
-    final savedCache = ref.read(geminiModelsProbeCacheProvider);
+    if (!mounted) return;
+    final savedCache = container.read(geminiModelsProbeCacheProvider);
     setState(() {
       _probing = false;
       _probeProgress = null;
@@ -658,9 +673,8 @@ class _GeminiModelsSectionState extends ConsumerState<GeminiModelsSection> {
               _busyModelIds.contains(failedId)
                   ? _busyWarningMessage(slot, failedId)
                   : _quotaWarningMessage(slot, failedId),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: Colors.red.shade900),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Colors.red.shade900),
             ),
           ),
         ],
@@ -791,18 +805,16 @@ class _GeminiModelsSectionState extends ConsumerState<GeminiModelsSection> {
           const SizedBox(height: 4),
           Text(
             lastProbeLabel,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: onSurfaceVariant),
           ),
         ],
         if (_probeIsStale) ...[
           const SizedBox(height: 4),
           Text(
             'Προτείνεται ανανέωση (πάνω από 3 μήνες).',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: Colors.orange.shade900),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: Colors.orange.shade900),
           ),
         ],
       ],
@@ -859,9 +871,8 @@ class _GeminiModelsSectionState extends ConsumerState<GeminiModelsSection> {
               const SizedBox(height: 10),
               Text(
                 'Επόμενη επιλογή chip:',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: onSurfaceVariant),
               ),
               const SizedBox(height: 6),
               SegmentedButton<_GeminiModelSlot>(
@@ -899,9 +910,8 @@ class _GeminiModelsSectionState extends ConsumerState<GeminiModelsSection> {
               Text(
                 'Προσωρινά υπερφορτωμένα — δοκιμάστε αργότερα: '
                 '${_busyModels.map((m) => m.id).join(', ')}',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: onSurfaceVariant),
               ),
             ],
           ],
@@ -1014,18 +1024,16 @@ class _GeminiModelsSectionState extends ConsumerState<GeminiModelsSection> {
           const SizedBox(height: 6),
           Text(
             _probeProgress!,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: onSurfaceVariant),
           ),
         ],
         if (_statusMessage != null) ...[
           const SizedBox(height: 6),
           Text(
             _statusMessage!,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: onSurfaceVariant),
           ),
         ],
         if (probe != null && probe.totalChecked > 0) ...[

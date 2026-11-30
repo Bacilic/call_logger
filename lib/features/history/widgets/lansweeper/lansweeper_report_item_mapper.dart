@@ -7,6 +7,8 @@ import '../../models/lansweeper_report_grouping.dart';
 import '../../models/lansweeper_sync_state.dart';
 import 'lansweeper_call_summary.dart';
 import 'lansweeper_report_call_list.dart';
+import '../../../../core/utils/calendar_day.dart';
+import '../../../../core/utils/call_duration_format.dart';
 
 class ReportCallItem {
   const ReportCallItem({
@@ -69,9 +71,8 @@ abstract final class LansweeperReportItemMapper {
     if (selected.length == 1) return selected.first.notes;
     return selected
         .map((e) {
-          final date = DateFormat(
-            'dd/MM/yyyy HH:mm',
-          ).format(_callDateTime(e.call));
+          final date = DateFormat('dd/MM/yyyy HH:mm')
+              .format(_callDateTime(e.call));
           final details = e.details.isNotEmpty ? ' • ${e.details}' : '';
           return '[$date] ${e.caller}: ${e.notes}$details';
         })
@@ -93,9 +94,8 @@ abstract final class LansweeperReportItemMapper {
     for (final item in selected) {
       final solution = (item.call.solution ?? '').trim();
       if (solution.isEmpty) continue;
-      final date = DateFormat(
-        'dd/MM/yyyy HH:mm',
-      ).format(_callDateTime(item.call));
+      final date = DateFormat('dd/MM/yyyy HH:mm')
+          .format(_callDateTime(item.call));
       parts.add('[$date] ${item.caller}: $solution');
     }
     return parts.join('\n');
@@ -110,9 +110,8 @@ abstract final class LansweeperReportItemMapper {
     for (final item in selected) {
       final issue = (item.call.issue ?? '').trim();
       if (issue.isEmpty) continue;
-      final date = DateFormat(
-        'dd/MM/yyyy HH:mm',
-      ).format(_callDateTime(item.call));
+      final date = DateFormat('dd/MM/yyyy HH:mm')
+          .format(_callDateTime(item.call));
       parts.add('[$date] ${item.caller}: $issue');
     }
     return parts.join('\n');
@@ -150,14 +149,9 @@ abstract final class LansweeperReportItemMapper {
   }
 
   static String durationLabel(int seconds) {
-    final safe = seconds < 0 ? 0 : seconds;
-    final h = safe ~/ 3600;
-    final m = (safe % 3600) ~/ 60;
-    final s = safe % 60;
-    if (h > 0) {
-      return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-    }
-    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    // Η κοινή γραφή: μία ώρα «01:00:00», ένα λεπτό «01:00». Ως τις 26/11/2026
+    // εδώ ζούσε δική της μορφή που έκοβε τα δευτερόλεπτα πάνω από την ώρα.
+    return formatCallDurationSeconds(seconds, ifMissing: '00:00');
   }
 
   static String totalDurationLabel(int totalSeconds) {
@@ -227,7 +221,7 @@ abstract final class LansweeperReportItemMapper {
         '${_weekdays[date.weekday - 1]} '
         '${DateFormat(pattern).format(date)}';
     if (date == today) return 'Σήμερα · $base';
-    if (date == today.subtract(const Duration(days: 1))) return 'Χθες · $base';
+    if (date == today.addCalendarDays(-1)) return 'Χθες · $base';
     return base;
   }
 

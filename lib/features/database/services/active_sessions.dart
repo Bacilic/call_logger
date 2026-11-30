@@ -129,9 +129,7 @@ List<ActiveSession> activeSessionsFromLivenessMarks({
 }) {
   final out = <ActiveSession>[];
   for (final mark in marks) {
-    if (now.difference(mark.lastSeen) >= OperatorPresence.onlineWindow) {
-      continue;
-    }
+    if (!mark.isFreshAt(now)) continue;
     if (!mark.holdsDatabase(myDatabase)) continue;
     final station = mark.station.trim();
     final version = mark.version.trim();

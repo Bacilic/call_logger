@@ -8,6 +8,7 @@ import '../../features/tasks/models/task_analytics_summary.dart';
 import '../../features/tasks/utils/task_overdue_timeline.dart';
 import 'audit_service.dart';
 import 'database_helper.dart';
+import '../utils/calendar_day.dart';
 
 /// Η Ανάλυση εκκρεμοτήτων: πλήθη, ποσοστά, προέλευση και καμπύλες ανά ημέρα.
 ///
@@ -254,9 +255,9 @@ class TasksAnalyticsRepository {
     final closedByDay = _countMapByDay(closedByDayRows);
     final backlogGrowth = <TaskAnalyticsBacklogPoint>[];
     var runningDelta = 0;
-    final totalDays = end.difference(start).inDays + 1;
+    final totalDays = start.calendarDaysUntil(end) + 1;
     for (var i = 0; i < totalDays; i++) {
-      final day = start.add(Duration(days: i));
+      final day = start.addCalendarDays(i);
       final key = _dayKey(day);
       final createdCount = createdByDay[key] ?? 0;
       final closedCount = closedByDay[key] ?? 0;
@@ -274,7 +275,7 @@ class TasksAnalyticsRepository {
     }
 
     final sparkEnd = DateTime(end.year, end.month, end.day);
-    final sparkStart = sparkEnd.subtract(const Duration(days: 6));
+    final sparkStart = sparkEnd.addCalendarDays(-6);
     final sparkData = await _buildSparklines(
       db,
       start: sparkStart,
@@ -330,7 +331,7 @@ class TasksAnalyticsRepository {
       start = end;
       end = tmp;
     }
-    final endExclusive = end.add(const Duration(days: 1));
+    final endExclusive = end.addCalendarDays(1);
     return (start: start, end: end, endExclusive: endExclusive);
   }
 
@@ -395,7 +396,7 @@ class TasksAnalyticsRepository {
     required DateTime end,
   }) async {
     final startIso = start.toIso8601String();
-    final endExclusiveIso = end.add(const Duration(days: 1)).toIso8601String();
+    final endExclusiveIso = end.addCalendarDays(1).toIso8601String();
     final closedRows = await db.rawQuery(
       "SELECT SUBSTR($_completionMoment, 1, 10) AS day, COUNT(*) AS count "
       "FROM tasks "
@@ -470,10 +471,10 @@ class TasksAnalyticsRepository {
     final cancelled = <double>[];
     final overdue = <double>[];
     final snoozes = <double>[];
-    final totalDays = end.difference(start).inDays + 1;
+    final totalDays = start.calendarDaysUntil(end) + 1;
     for (var i = 0; i < totalDays; i++) {
-      final day = start.add(Duration(days: i));
-      final dayEnd = day.add(const Duration(days: 1));
+      final day = start.addCalendarDays(i);
+      final dayEnd = day.addCalendarDays(1);
       final key = _dayKey(day);
       final cClosed = (closedByDay[key] ?? 0).toDouble();
       final cCancelled = (cancelledByDay[key] ?? 0).toDouble();

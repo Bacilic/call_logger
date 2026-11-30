@@ -1,5 +1,6 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../provider/call_entry_provider.dart';
 import '../provider/call_header_provider.dart';
@@ -19,6 +20,12 @@ import 'calls_field_groups_provider.dart';
 /// διαλόγου, ή post-frame callback), οπότε το ξέπλυμα γίνεται σύγχρονα εδώ.
 void flushCallsScreenProviderChain(WidgetRef ref) {
   _readCallsScreenChain(ref.read);
+}
+
+/// Το ίδιο, μέσω του κατόχου των providers: για ροές που ίσως έχουν χάσει
+/// την οθόνη τους μέσα σε αναμονή (`FlowAnchor`).
+void flushCallsScreenProviderChainOn(ProviderContainer container) {
+  _readCallsScreenChain(container.read);
 }
 
 /// Η αλυσίδα σε ΕΝΑ σημείο: αν προστεθεί κρίκος, ενημερώνεται μόνο εδώ.
@@ -49,17 +56,31 @@ void _readCallsScreenChain(T Function<T>(Provider<T>) read) {
 /// επόμενο frame — ίδιος έλεγχος φάσης με το [invalidateDatabaseScopedCaches].
 /// Οι καλούντες βρίσκονται συνήθως μετά από `await`, δηλαδή σε idle φάση.
 void flushCallsChainAfterDirectoryMutation(WidgetRef ref) {
+  _flushAfterDirectoryMutation(() => ref.context.mounted, ref.read);
+}
+
+/// Το ίδιο, για ροές που ίσως έχουν χάσει την οθόνη τους μέσα σε αναμονή
+/// (`FlowAnchor`): ο κάτοχος των providers ζει όσο η εφαρμογή, οπότε το
+/// ξέπλυμα γίνεται πάντα.
+void flushCallsChainAfterDirectoryMutationOn(ProviderContainer container) {
+  _flushAfterDirectoryMutation(() => true, container.read);
+}
+
+void _flushAfterDirectoryMutation(
+  bool Function() stillValid,
+  T Function<T>(Provider<T>) read,
+) {
   final phase = SchedulerBinding.instance.schedulerPhase;
   final safeToRunNow =
       phase == SchedulerPhase.idle ||
       phase == SchedulerPhase.postFrameCallbacks;
   if (safeToRunNow) {
-    flushCallsScreenProviderChain(ref);
+    _readCallsScreenChain(read);
     return;
   }
   SchedulerBinding.instance.addPostFrameCallback((_) {
-    if (!ref.context.mounted) return;
-    flushCallsScreenProviderChain(ref);
+    if (!stillValid()) return;
+    _readCallsScreenChain(read);
   });
 }
 
@@ -72,12 +93,22 @@ void flushCallsChainAfterDirectoryMutation(WidgetRef ref) {
 /// καθαρίζει τη φόρμα (κουμπί «Εκκαθάριση», κόκκινο ×, διάλογος-φρουρός αλλαγής
 /// βάσης, μελλοντικές ροές) οφείλει να καλεί **μία από τις δύο** συναρτήσεις
 /// αυτού του αρχείου αντί να επαναλαμβάνει τα βήματα.
-void clearCallFormCompletely(WidgetRef ref) {
-  ref.read(callHeaderProvider.notifier).clearAll();
-  ref.read(callEntryProvider.notifier).reset();
-  ref.read(callsFieldConfirmationsProvider.notifier).resetAll();
-  ref.read(callsScreenExpandedLatchProvider.notifier).release();
-  flushCallsScreenProviderChain(ref);
+void clearCallFormCompletely(WidgetRef ref) => _clearCallForm(ref.read);
+
+/// Η ίδια πλήρης εκκαθάριση, μέσα από το [container] αντί για οθόνη.
+///
+/// Για ροές που καθαρίζουν τη φόρμα **μετά από διάλογο**: όσο ο διάλογος
+/// είναι ανοιχτός, η οθόνη που τον άνοιξε μπορεί να κλείσει, και το `ref` της
+/// δεν διαβάζεται πια. Το [container] ζει όσο η εφαρμογή.
+void clearCallFormCompletelyIn(ProviderContainer container) =>
+    _clearCallForm(container.read);
+
+void _clearCallForm(T Function<T>(ProviderListenable<T>) read) {
+  read(callHeaderProvider.notifier).clearAll();
+  read(callEntryProvider.notifier).reset();
+  read(callsFieldConfirmationsProvider.notifier).resetAll();
+  read(callsScreenExpandedLatchProvider.notifier).release();
+  _readCallsScreenChain(read);
 }
 
 /// Ίδια εκκαθάριση, αλλά η οθόνη **μένει ανοιχτή** — το κόκκινο × των πεδίων.

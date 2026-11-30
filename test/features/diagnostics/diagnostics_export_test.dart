@@ -237,6 +237,15 @@ void main() {
     });
   });
 
+  test('«τελευταίες 7 ημέρες» μετά την αλλαγή ώρας: επτά, όχι οκτώ', () {
+    final (from, to) = DiagnosticsExportOptions.lastDays(
+      7,
+      DateTime(2026, 3, 30, 10),
+    );
+    expect(from, DateTime(2026, 3, 24));
+    expect(to, DateTime(2026, 3, 30));
+  });
+
   group('Ανάγνωση φακέλου', () {
     late Directory root;
 
@@ -261,12 +270,10 @@ void main() {
         File(p.join(root.path, 'events_2026-10-04.jsonl')).writeAsStringSync(
           '$good\n{"time":"2026-10-04T10:00:00","kind":"err\n',
         );
-        File(
-          p.join(root.path, 'session_2026-10-03.log'),
-        ).writeAsStringSync('παλιά συνεδρία');
-        File(
-          p.join(root.path, 'session_POPINIO_abcd1234.lock'),
-        ).writeAsStringSync('ίχνος — όχι αρχείο ημέρας');
+        File(p.join(root.path, 'session_2026-10-03.log'))
+            .writeAsStringSync('παλιά συνεδρία');
+        File(p.join(root.path, 'session_POPINIO_abcd1234.lock'))
+            .writeAsStringSync('ίχνος — όχι αρχείο ημέρας');
 
         final archive = await readLogArchive(root.path);
 
@@ -881,9 +888,9 @@ void main() {
         startup(DateTime(2026, 10, 5, 19, 42, 28), {'phase': 'moved'}),
         startup(DateTime(2026, 10, 5, 20), {'phase': 'begin'}),
       ], _options());
-      final movedLine = sessionsOf(
-        left,
-      ).split('\n').singleWhere((line) => line.contains('19:40:00'));
+      final movedLine = sessionsOf(left)
+          .split('\n')
+          .singleWhere((line) => line.contains('19:40:00'));
       expect(movedLine, contains('συνέχισε σε άλλη βάση 19:42:28'));
       expect(
         movedLine,

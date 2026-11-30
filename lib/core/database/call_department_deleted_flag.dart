@@ -17,7 +17,7 @@
 /// συνυπάρχουν διαγραμμένο και ζωντανό τμήμα με το ίδιο όνομα. Μένει γιατί
 /// κοστίζει τίποτα και γιατί το κριτήριο δεν πρέπει να εξαρτά την ορθότητά του
 /// από περιορισμό που ζει αλλού.
-const String kCallDepartmentIsDeletedSql = '''
+const String kCallDepartmentTextIsDeletedCase = '''
       CASE
         WHEN TRIM(COALESCE(calls.department_text, '')) <> ''
          AND EXISTS (
@@ -31,4 +31,22 @@ const String kCallDepartmentIsDeletedSql = '''
                  AND dept_live.name = calls.department_text
              )
         THEN 1 ELSE 0
+      END''';
+
+/// Η σημαία ως στήλη `department_is_deleted`, για ερωτήματα που δείχνουν το
+/// τμήμα **από το κείμενο της κλήσης** (Πρόσφατες κλήσεις).
+const String kCallDepartmentIsDeletedSql =
+    '$kCallDepartmentTextIsDeletedCase AS department_is_deleted';
+
+/// Η ίδια σημαία για ερωτήματα που δείχνουν το τμήμα **του καλούντα πρώτα**
+/// και το κείμενο της κλήσης μόνο όταν αυτό λείπει (`kCallDepartmentExpr`,
+/// Ιστορικό). Η σημαία ακολουθεί ό,τι φαίνεται: αν φαίνεται το τμήμα του
+/// καλούντα, κρίνεται εκείνο· αλλιώς το κείμενο, με τον κανόνα που ξεχωρίζει
+/// τη διαγραφή από το ορθογραφικό λάθος. Θέλει `departments` ενωμένο με το
+/// τμήμα του καλούντα.
+const String kCallDisplayedDepartmentIsDeletedSql =
+    '''
+      CASE
+        WHEN departments.id IS NOT NULL THEN COALESCE(departments.is_deleted, 0)
+        ELSE $kCallDepartmentTextIsDeletedCase
       END AS department_is_deleted''';

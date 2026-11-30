@@ -1,3 +1,5 @@
+import '../../../core/utils/calendar_day.dart';
+
 /// Μοντέλο φίλτρων για τον πίνακα ελέγχου στατιστικών κλήσεων (χωρίς εξαρτήσεις από providers/repository).
 class DashboardFilterModel {
   const DashboardFilterModel({
@@ -78,9 +80,9 @@ class DashboardFilterModel {
     final s = dayOnly(dateFrom!);
     final e = dayOnly(dateTo!);
     if (e.isBefore(s)) return null;
-    final inclusiveDays = e.difference(s).inDays + 1;
-    final prevEnd = s.subtract(const Duration(days: 1));
-    final prevStart = prevEnd.subtract(Duration(days: inclusiveDays - 1));
+    final inclusiveDays = s.calendarDaysUntil(e) + 1;
+    final prevEnd = s.addCalendarDays(-1);
+    final prevStart = prevEnd.addCalendarDays(-(inclusiveDays - 1));
     return (start: prevStart, end: prevEnd);
   }
 
@@ -119,7 +121,7 @@ class DashboardFilterModel {
       if (s == e) {
         return s == n ? 'Σήμερα' : formatDisplayDate(s);
       }
-      final days = e.difference(s).inDays + 1;
+      final days = s.calendarDaysUntil(e) + 1;
       if (days == 7 && e == n) return 'Τελευταία εβδομάδα';
       if (days == 30 && e == n) return 'Τελευταίες 30 ημέρες';
       return '${formatDisplayDate(s)} – ${formatDisplayDate(e)}';
@@ -185,7 +187,7 @@ class DashboardFilterModel {
     final prev = previousComparisonRangeInclusive;
     if (prev == null) return 'χθες';
     if (prev.start == prev.end) return 'χθες';
-    final days = prev.end.difference(prev.start).inDays + 1;
+    final days = prev.start.calendarDaysUntil(prev.end) + 1;
     if (days == 7) return 'προηγ. εβδομάδα';
     return 'προηγ. $days ημέρες';
   }

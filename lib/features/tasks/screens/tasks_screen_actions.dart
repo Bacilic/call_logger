@@ -30,14 +30,14 @@ import 'task_conflict_dialog.dart';
 import 'task_form_dialog.dart';
 import 'task_settings_dialog.dart';
 import 'tasks_screen_support_widgets.dart';
+import '../../../core/utils/calendar_day.dart';
+import '../ui/task_due_picker.dart';
 
 Future<void> createTasksForOrphans(BuildContext context, WidgetRef ref) async {
-  final service = ref.read(taskServiceProvider);
-  final created = await service.createTasksForOrphanCalls();
+  final created = await ref
+      .read(tasksProvider.notifier)
+      .createTasksForOrphanCalls();
   if (!context.mounted) return;
-  ref.invalidate(tasksProvider);
-  ref.invalidate(totalTasksCountProvider);
-  ref.invalidate(orphanCallsProvider);
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
@@ -50,9 +50,8 @@ Future<void> createTasksForOrphans(BuildContext context, WidgetRef ref) async {
 }
 
 void _showTaskSaveError(BuildContext context, TaskSaveException e) {
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(e.message)));
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(e.message)));
 }
 
 /// Εκτελεί μια εγγραφή εκκρεμότητας με φρουρό διένεξης.
@@ -522,7 +521,7 @@ Future<void> snoozeTask(BuildContext context, WidgetRef ref, Task task) async {
 
   final now = DateTime.now();
   final firstDate = DateTime(now.year, now.month, now.day);
-  final lastDate = firstDate.add(Duration(days: config.maxSnoozeDays));
+  final lastDate = firstDate.addCalendarDays(config.maxSnoozeDays);
   final raw = task.dueDateTime ?? now;
   final rawDay = DateTime(raw.year, raw.month, raw.day);
   var initialDate = rawDay;
@@ -532,25 +531,14 @@ Future<void> snoozeTask(BuildContext context, WidgetRef ref, Task task) async {
     initialDate = lastDate;
   }
 
-  final date = await showDatePicker(
-    context: context,
+  final newDue = await pickTaskDueDateTime(
+    context,
     initialDate: initialDate,
     firstDate: firstDate,
     lastDate: lastDate,
-  );
-  if (!context.mounted || date == null) return;
-  final time = await showTimePicker(
-    context: context,
     initialTime: TimeOfDay.fromDateTime(task.dueDateTime ?? DateTime.now()),
   );
-  if (!context.mounted || time == null) return;
-  final newDue = DateTime(
-    date.year,
-    date.month,
-    date.day,
-    time.hour,
-    time.minute,
-  );
+  if (!context.mounted || newDue == null) return;
   final updatedTask = task
       .copyWith(
         dueDate: newDue.toIso8601String(),
@@ -798,6 +786,9 @@ Future<bool> editTaskDepartment(
 
   final notifier = ref.read(departmentDirectoryProvider.notifier);
   await notifier.loadDepartments();
+  // Η φόρμα ανοίγει μόνο πάνω στην οθόνη που τη ζήτησε· χωρίς αυτή δεν
+  // υπάρχει τίποτα να ολοκληρωθεί.
+  if (!context.mounted) return false;
   final state = ref.read(departmentDirectoryProvider);
   final matchingDepartments = state.allDepartments
       .where((d) => d.id == departmentId)
@@ -805,7 +796,6 @@ Future<bool> editTaskDepartment(
   final department = matchingDepartments.isEmpty
       ? null
       : matchingDepartments.first;
-  if (!context.mounted) return false;
   if (department == null) {
     _showCatalogEntityMissing(context, kCatalogDepartmentMissingMessage);
     return false;

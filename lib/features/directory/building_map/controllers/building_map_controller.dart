@@ -44,6 +44,7 @@ import '../../../../core/services/building_map_storage.dart';
 import '../../../floor_map/services/floor_color_assignment_service.dart';
 import '../../models/department_model.dart';
 import '../../providers/department_directory_provider.dart';
+import '../../providers/directory_cache_refresh.dart';
 import '../services/building_map_commit_color_plan.dart';
 import '../services/building_map_department_bulk_actions.dart';
 import '../services/building_map_department_eligibility.dart';
@@ -79,6 +80,23 @@ class BuildingMapController {
   BuildingMapController(this._ref);
 
   final Ref _ref;
+
+  /// Μετά από κάθε εγγραφή του χάρτη στα τμήματα: η ίδια ανανέωση με κάθε
+  /// άλλη αλλαγή του Καταλόγου — τμήματα **και** κατάλογος αναζήτησης.
+  ///
+  /// Ο κατάλογος αναζήτησης κρίνει στην οθόνη Κλήσεων αν το τμήμα ενός
+  /// εσωτερικού είναι στον χάρτη (άρα αν θα φανεί ο μικρός χάρτης). Αν
+  /// ξαναφορτώνονταν μόνο τα τμήματα, η φόρμα κλήσης θα έβλεπε την εικόνα
+  /// πριν από την αλλαγή. Το ξέπλυμα της αλυσίδας των Κλήσεων γίνεται στο
+  /// κλείσιμο του χάρτη ([showBuildingMapDialog]).
+  ///
+  /// Πρώτα τα τμήματα: από αυτά ζωγραφίζεται ο χάρτης, και ο χρήστης βλέπει
+  /// την αλλαγή του χωρίς να περιμένει τον κατάλογο αναζήτησης.
+  Future<void> _reloadDepartmentsAfterMapWrite() async {
+    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    if (!_ref.mounted) return;
+    await refreshDirectoryCaches(_ref);
+  }
 
   /// Αρχικός συγχρονισμός επιλεγμένου φύλλου μετά φόρτωση λίστας (μία φορά ανά φόρτωμα).
   bool appliedInitialFloorSync = false;
@@ -323,7 +341,7 @@ class BuildingMapController {
       newColor,
       replaceUsed: old,
     );
-    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    await _reloadDepartmentsAfterMapWrite();
     if (announce && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -584,7 +602,7 @@ class BuildingMapController {
         FloorColorAssignmentService.instance.overrideColor(floorId, keep);
       }
     }
-    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    await _reloadDepartmentsAfterMapWrite();
     _finishDraftEditing();
     return true;
   }
@@ -654,7 +672,7 @@ class BuildingMapController {
         hidden: hidden,
       ),
     );
-    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    await _reloadDepartmentsAfterMapWrite();
   }
 
   /// Αφαιρεί πολλά τμήματα από το φύλλο [floorId] σε μία συναλλαγή.
@@ -689,7 +707,7 @@ class BuildingMapController {
     for (final color in releasedColors) {
       FloorColorAssignmentService.instance.removeColorFromFloor(floorId, color);
     }
-    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    await _reloadDepartmentsAfterMapWrite();
   }
 
   /// Αποθηκεύει το προσαρμοσμένο όνομα εμφάνισης στο χάρτη (`map_custom_name`).
@@ -719,7 +737,7 @@ class BuildingMapController {
     await DepartmentRepository(db).updateDepartment(departmentId, {
       'map_custom_name': custom,
     }, expected: null);
-    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    await _reloadDepartmentsAfterMapWrite();
     final saved = custom == null
         ? MapDisplayNameSaved.resetToName
         : MapDisplayNameSaved.custom;
@@ -772,7 +790,7 @@ class BuildingMapController {
         removedColor,
       );
     }
-    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    await _reloadDepartmentsAfterMapWrite();
     final fromSelection = _ref.read(buildingMapEditFromSelectionTapProvider);
     _ref.read(buildingMapDraftShapeProvider.notifier).clear();
     _ref.read(buildingMapEditFromSelectionTapProvider.notifier).clear();
@@ -1193,7 +1211,7 @@ class BuildingMapController {
       _ref.read(buildingMapSelectedSheetIdProvider.notifier).setSheet(null);
       appliedInitialFloorSync = false;
       _ref.read(buildingMapFloorReloadSeqProvider.notifier).bump();
-      await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+      await _reloadDepartmentsAfterMapWrite();
       if (context.mounted) {
         _showMapSnack(
           context,
@@ -1271,7 +1289,7 @@ class BuildingMapController {
       break;
     }
     if (keepTheirs) {
-      await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+      await _reloadDepartmentsAfterMapWrite();
       if (context.mounted) {
         _showMapSnack(
           context,
@@ -1336,7 +1354,7 @@ class BuildingMapController {
       }
     }
     _ref.read(buildingMapUndoProvider.notifier).clear();
-    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    await _reloadDepartmentsAfterMapWrite();
     if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Αναίρεση εφαρμόστηκε.')));
@@ -1541,12 +1559,9 @@ class BuildingMapController {
         final lookup = LookupService.instance;
         await lookup.loadFromDatabase(forceRefresh: true);
         if (!context.mounted) return const [];
-        final equipment = lookup
-            .findEquipmentsByCode(hit.title)
-            .firstWhere(
-              (eq) => eq.id == hit.entityId,
-              orElse: () => EquipmentModel(id: hit.entityId),
-            );
+        final equipment =
+            lookup.findEquipmentById(hit.entityId) ??
+            EquipmentModel(id: hit.entityId);
         return _resolveDepartmentIdsFromEquipment(context, equipment);
     }
   }
@@ -1579,7 +1594,7 @@ class BuildingMapController {
     }
     _ref.read(buildingMapSearchFocusProvider.notifier).clear();
 
-    await _ref.read(departmentDirectoryProvider.notifier).loadDepartments();
+    await _reloadDepartmentsAfterMapWrite();
     if (!context.mounted) return;
     final departments = departmentsEligibleForBuildingMap(
       _ref.read(departmentDirectoryProvider).allDepartments,

@@ -70,8 +70,9 @@ void main() {
       n.register(label: 'πρώτη', settle: () async => ran.add('πρώτη'));
       n.register(label: 'δεύτερη', settle: () async => ran.add('δεύτερη'));
 
-      final labels = await n.settleAll();
-      expect(labels, ['πρώτη', 'δεύτερη']);
+      final outcome = await n.settleAll();
+      expect(outcome.completed, ['πρώτη', 'δεύτερη']);
+      expect(outcome.failures, isEmpty);
       expect(ran, ['πρώτη', 'δεύτερη']);
       expect(container.read(pendingDeferredActionsProvider), isEmpty);
     },
@@ -83,13 +84,23 @@ void main() {
     final n = container.read(pendingDeferredActionsProvider.notifier);
     var secondRan = false;
 
-    n.register(label: 'σπασμένη', settle: () async => throw StateError('boom'));
+    n.register(
+      label: 'σπασμένη',
+      settle: () async => throw StateError('boom'),
+      failureMessage: 'Η διαγραφή απέτυχε — η κλήση παραμένει.',
+    );
     n.register(label: 'υγιής', settle: () async => secondRan = true);
 
-    final labels = await n.settleAll();
+    final outcome = await n.settleAll();
     expect(secondRan, isTrue);
     expect(container.read(pendingDeferredActionsProvider), isEmpty);
-    expect(labels, ['υγιής']);
+    expect(outcome.completed, ['υγιής']);
+    expect(outcome.failures, ['Η διαγραφή απέτυχε — η κλήση παραμένει.']);
+    expect(
+      outcome.summary,
+      'Ολοκληρώθηκαν πρώτα: υγιής\n'
+      'Η διαγραφή απέτυχε — η κλήση παραμένει.',
+    );
   });
 
   testWidgets('χωρίς εμπόδια · ensureDatabaseSwitchAllowed τρέχει settleAll', (
@@ -208,4 +219,37 @@ void main() {
     expect(settled, isTrue);
     expect(container.read(pendingDeferredActionsProvider), isEmpty);
   });
+
+  testWidgets(
+    'διαγραφή που αποτυγχάνει στην αλλαγή βάσης: η αποτυχία φτάνει στον '
+    'χρήστη μαζί με όσα ολοκληρώθηκαν',
+    (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final deferred = container.read(pendingDeferredActionsProvider.notifier);
+      deferred.register(
+        label: 'Διαγραφή κλήσης',
+        settle: () async => throw StateError('η βάση είναι κλειδωμένη'),
+      );
+      deferred.register(label: 'Διαγραφή εγγραφής', settle: () async {});
+
+      await _pumpScaffold(
+        tester,
+        container,
+        onTrigger: (context, ref) async {
+          await ensureDatabaseSwitchAllowed(
+            context,
+            ref,
+            canObserveOtherStations: () => true,
+          );
+        },
+      );
+
+      await tester.tap(find.text('trigger'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Διαγραφή εγγραφής'), findsOneWidget);
+      expect(find.textContaining('Διαγραφή κλήσης'), findsOneWidget);
+    },
+  );
 }

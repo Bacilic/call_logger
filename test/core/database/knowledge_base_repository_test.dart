@@ -79,6 +79,13 @@ void main() {
     expect(await repo.listArticles(keyword: 'μαυρη εκτυπωτησ'), isEmpty);
   });
 
+  test('η αναζήτηση αγνοεί παύλες, τελείες και αποστρόφους', () async {
+    await repo.saveArticle(_vncArticle.copyWith(tags: 'RIS-PACS'));
+
+    expect(await repo.listArticles(keyword: 'rispacs'), hasLength(1));
+    expect(await repo.listArticles(keyword: 'ris.pacs'), hasLength(1));
+  });
+
   test('findRelevant φέρνει το άρθρο από ανορθόγραφη κλήση', () async {
     await repo.saveArticle(_vncArticle);
 

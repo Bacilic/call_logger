@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../utils/date_parser_util.dart';
 import 'compact_tooltip.dart';
+import '../utils/calendar_day.dart';
 
 /// Custom desktop-style date/range picker με επεξεργάσιμο πεδίο και popup ημερολόγιο.
 /// Η αρχή εβδομάδας είναι σταθερή στη Δευτέρα και δεν αλλάζει από τον χρήστη.
@@ -502,11 +503,8 @@ class _CalendarOverlay extends StatelessWidget {
     final month = displayedMonth.month;
     final firstOfMonth = DateTime(year, month, 1);
     final offset = (firstOfMonth.weekday - firstDayOfWeek + 7) % 7;
-    final firstDisplayed = firstOfMonth.subtract(Duration(days: offset));
-    final dates = List.generate(
-      42,
-      (i) => firstDisplayed.add(Duration(days: i)),
-    );
+    final firstDisplayed = firstOfMonth.addCalendarDays(-offset);
+    final dates = List.generate(42, (i) => firstDisplayed.addCalendarDays(i));
 
     final theme = Theme.of(context);
     final selectedStart = value != null
@@ -673,14 +671,12 @@ class _CalendarRangePickerDialogBodyState
             value: widget.initialValue,
             onChanged: (range) {
               if (range == null) {
-                Navigator.of(
-                  context,
-                ).pop(const CalendarRangePickerDialogResult.cleared());
+                Navigator.of(context)
+                    .pop(const CalendarRangePickerDialogResult.cleared());
                 return;
               }
-              Navigator.of(
-                context,
-              ).pop(CalendarRangePickerDialogResult.selected(range));
+              Navigator.of(context)
+                  .pop(CalendarRangePickerDialogResult.selected(range));
             },
           ),
         ),

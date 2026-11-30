@@ -1,3 +1,5 @@
+import '../../../core/utils/calendar_day.dart';
+
 /// Προκαθορισμένο εύρος ημερομηνιών για αναφορές εκκρεμοτήτων.
 enum TaskAnalyticsDatePreset {
   today,
@@ -51,7 +53,7 @@ enum TaskAnalyticsDatePreset {
           TaskAnalyticsDatePreset.last30 => 30,
           _ => 1,
         };
-        final start = end.subtract(Duration(days: inclusiveDays - 1));
+        final start = end.addCalendarDays(-(inclusiveDays - 1));
         return (start: start, end: end);
     }
   }
@@ -74,7 +76,7 @@ enum TaskAnalyticsDatePreset {
     if (s == e) {
       return s == n ? TaskAnalyticsDatePreset.today : null;
     }
-    final days = e.difference(s).inDays + 1;
+    final days = s.calendarDaysUntil(e) + 1;
     if (days == 7 && e == n) return TaskAnalyticsDatePreset.last7;
     if (days == 30 && e == n) return TaskAnalyticsDatePreset.last30;
     return null;

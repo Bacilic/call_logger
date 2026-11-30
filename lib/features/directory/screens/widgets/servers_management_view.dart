@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/managed_server.dart';
+import '../../../../core/providers/flow_anchor.dart';
 import '../../../../core/providers/servers_provider.dart';
 import '../../../../core/widgets/draggable_dialog_shell.dart';
 import '../../../../core/widgets/section_card.dart';
@@ -25,18 +26,24 @@ class ServersManagementView extends ConsumerStatefulWidget {
 }
 
 class _ServersManagementViewState extends ConsumerState<ServersManagementView> {
+  // Η λίστα των διακομιστών ανανεώνεται μέσω του κατόχου των providers: αν η
+  // οθόνη κλείσει όσο γράφεται η αλλαγή, η υπόλοιπη εφαρμογή πρέπει να τη δει
+  // ούτως ή άλλως (`FlowAnchor`).
   Future<void> _add() async {
+    final container = FlowAnchor.of(context).container;
     final saved = await showServerFormDialog(context);
-    if (saved) ref.invalidate(serversListProvider);
+    if (saved) container.invalidate(serversListProvider);
   }
 
   Future<void> _edit(ManagedServer server) async {
+    final container = FlowAnchor.of(context).container;
     final saved = await showServerFormDialog(context, server: server);
-    if (saved) ref.invalidate(serversListProvider);
+    if (saved) container.invalidate(serversListProvider);
   }
 
   Future<void> _delete(ManagedServer server) async {
     final theme = Theme.of(context);
+    final container = FlowAnchor.of(context).container;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => DraggableDialogShell(
@@ -66,8 +73,8 @@ class _ServersManagementViewState extends ConsumerState<ServersManagementView> {
     if (confirmed != true) return;
 
     try {
-      await ref.read(serversRepositoryProvider).softDelete(server.id);
-      ref.invalidate(serversListProvider);
+      await container.read(serversRepositoryProvider).softDelete(server.id);
+      container.invalidate(serversListProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Αφαιρέθηκε ο διακομιστής «${server.name}».')),

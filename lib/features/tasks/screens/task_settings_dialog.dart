@@ -1,16 +1,22 @@
 import '../../../core/widgets/compact_tooltip.dart';
 import '../../../core/widgets/dialog_snackbar_scope.dart';
 import '../../../core/widgets/draggable_dialog_shell.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/flow_anchor.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
+import '../models/task_color_palette.dart';
+import '../models/task_due_state.dart';
 import '../models/task_personal_settings.dart';
 import '../models/task_settings_config.dart';
+import '../providers/task_appearance_provider.dart';
 import '../providers/task_settings_config_provider.dart';
 import '../ui/task_due_option_tooltips.dart';
+import '../widgets/task_appearance_settings.dart';
 
 /// Διάλογος ρυθμίσεων εκκρεμοτήτων, σε δύο φανερές ομάδες: **κοινές για
 /// όλους** (`app_settings`) και **δικές μου** (προσωπικές του χρήστη).
@@ -47,6 +53,7 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
     _maxDaysController.addListener(_onMaxDaysTextChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final personal = await _loadPersonal();
+      if (!mounted) return;
       try {
         final c = await ref.read(taskSettingsConfigProvider.future);
         if (!mounted) return;
@@ -85,27 +92,44 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
       notifyHandovers: await ui.getNotifyTaskHandovers(),
       showBadge: await ui.getShowTasksBadge(),
       printPreview: await ui.getTaskPrintPreview(),
+      palette: TaskColorPalette.fromStorage(await ui.getTaskColorPalette()),
+      dueSoon: TaskDueSoonThreshold.fromStorage(
+        await ui.getTaskDueSoonThreshold(),
+      ),
     );
   }
 
-  /// Γράφει μόνο τους προσωπικούς διακόπτες που άλλαξαν, και ενημερώνει όσα
+  /// Γράφει μόνο τις προσωπικές επιλογές που άλλαξαν, και ενημερώνει όσα
   /// σημεία της εφαρμογής τους δείχνουν.
+  ///
+  /// Η ενημέρωση γίνεται μέσω του [container] και όχι του `ref` του
+  /// διαλόγου: αν ο διάλογος κλείσει όσο γράφεται μια επιλογή, η εφαρμογή
+  /// πρέπει να τη δει ούτως ή άλλως (`FlowAnchor`).
   Future<void> _savePersonal(
+    ProviderContainer container,
     TaskPersonalSettings from,
     TaskPersonalSettings to,
   ) async {
     final ui = _settings.windowUi;
     if (to.notifyHandovers != from.notifyHandovers) {
       await ui.setNotifyTaskHandovers(to.notifyHandovers);
-      ref.invalidate(notifyTaskHandoversProvider);
+      container.invalidate(notifyTaskHandoversProvider);
     }
     if (to.showBadge != from.showBadge) {
       await ui.setShowTasksBadge(to.showBadge);
-      ref.invalidate(showTasksBadgeProvider);
+      container.invalidate(showTasksBadgeProvider);
     }
     if (to.printPreview != from.printPreview) {
       await ui.setTaskPrintPreview(to.printPreview);
-      ref.invalidate(taskPrintPreviewProvider);
+      container.invalidate(taskPrintPreviewProvider);
+    }
+    if (to.palette != from.palette) {
+      await ui.setTaskColorPalette(to.palette.storageKey);
+      container.invalidate(taskAppearanceProvider);
+    }
+    if (to.dueSoon != from.dueSoon) {
+      await ui.setTaskDueSoonThreshold(to.dueSoon.storageKey);
+      container.invalidate(taskAppearanceProvider);
     }
   }
 
@@ -117,7 +141,7 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
       case TaskSettingsConfig.kOneHour:
         return '+1 ώρα';
       case TaskSettingsConfig.kDayEnd:
-        return 'Μέσα στο ωράριο';
+        return TaskDueOptionTooltips.withinHoursLabel;
       case TaskSettingsConfig.kNextBusiness:
         return 'Επόμενη εργάσιμη';
       default:
@@ -161,12 +185,12 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
     final changes = <String>[];
     if (draft.dayEndTime != initial.dayEndTime) {
       changes.add(
-        'Ώρα τελευταίας εκκρεμότητας: ${_formatTime(initial.dayEndTime)} -> ${_formatTime(draft.dayEndTime)}',
+        'Αργότερη ώρα προθεσμίας: ${_formatTime(initial.dayEndTime)} -> ${_formatTime(draft.dayEndTime)}',
       );
     }
     if (draft.nextBusinessHour != initial.nextBusinessHour) {
       changes.add(
-        'Ώρα έναρξης επόμενης εργάσιμης: ${_formatTime(initial.nextBusinessHour)} -> ${_formatTime(draft.nextBusinessHour)}',
+        'Νωρίτερη ώρα προθεσμίας: ${_formatTime(initial.nextBusinessHour)} -> ${_formatTime(draft.nextBusinessHour)}',
       );
     }
     if (draft.skipWeekends != initial.skipWeekends) {
@@ -207,6 +231,18 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
   bool get _hasChanges => _buildChanges().isNotEmpty;
   bool get _isDaysValid =>
       _validateMaxDaysInput(_maxDaysController.text) == null;
+
+  /// Άκυρες ώρες δεν **γράφονται**. Όσες ήταν ήδη άκυρες και δεν αγγίχτηκαν
+  /// δεν εμποδίζουν την αποθήκευση των υπόλοιπων ρυθμίσεων.
+  bool get _canSaveHours {
+    final draft = _draft;
+    final initial = _initial;
+    if (draft == null || initial == null) return true;
+    final touched =
+        draft.dayEndTime != initial.dayEndTime ||
+        draft.nextBusinessHour != initial.nextBusinessHour;
+    return !touched || draft.hasValidHours;
+  }
 
   Future<bool> _confirmDiscardIfNeeded() async {
     final changes = _buildChanges();
@@ -292,9 +328,8 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
       padding: const EdgeInsets.only(top: 8, bottom: 8),
       child: Text(
         text,
-        style: Theme.of(
-          context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -302,6 +337,7 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
   Future<void> _onSave() async {
     final form = _formKey.currentState;
     if (form == null || !form.validate() || _draft == null) return;
+    final container = FlowAnchor.of(context).container;
     final baseline = _initial;
     if (baseline == null) return;
     final days = int.tryParse(_maxDaysController.text.trim());
@@ -321,7 +357,7 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
       final personal = _personal;
       final personalInitial = _personalInitial;
       if (personal != null && personalInitial != null) {
-        await _savePersonal(personalInitial, personal);
+        await _savePersonal(container, personalInitial, personal);
       }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -392,22 +428,14 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
                         'Κοινές για όλους',
                         'Αλλάζουν για όλους τους συναδέλφους, σε κάθε υπολογιστή.',
                       ),
-                      _sectionTitle('Ωράριο εκκρεμοτήτων'),
+                      _sectionTitle('Ώρες προθεσμίας εκκρεμοτήτων'),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Ώρα τελευταίας εκκρεμότητας («μέσα στο ωράριο»)',
-                            maxLines: 1,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
+                        title: const Text('Αργότερη ώρα προθεσμίας'),
                         subtitle: Text(_formatTime(d.dayEndTime)),
                         trailing: const Icon(Icons.access_time),
                         onTap: () => _pickTime(
-                          'Όριο τέλους ωραρίου',
+                          'Αργότερη ώρα προθεσμίας',
                           d.dayEndTime,
                           (t) => setState(
                             () => _draft = d.copyWith(dayEndTime: t),
@@ -416,17 +444,29 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
                       ),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Ώρα έναρξης ωραρίου'),
+                        title: const Text('Νωρίτερη ώρα προθεσμίας'),
                         subtitle: Text(_formatTime(d.nextBusinessHour)),
                         trailing: const Icon(Icons.wb_sunny_outlined),
                         onTap: () => _pickTime(
-                          'Ώρα επόμενης εργάσιμης',
+                          'Νωρίτερη ώρα προθεσμίας',
                           d.nextBusinessHour,
                           (t) => setState(
                             () => _draft = d.copyWith(nextBusinessHour: t),
                           ),
                         ),
                       ),
+                      if (!d.hasValidHours)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Η νωρίτερη ώρα πρέπει να είναι πριν από την '
+                            'αργότερη.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                          ),
+                        ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Παράλειψη Σαββατοκύριακων'),
@@ -441,64 +481,63 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                       const SizedBox(height: 8),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            CompactTooltip(
-                              message: TaskDueOptionTooltips.plusOneHour(),
-                              child: ChoiceChip(
-                                label: const Text('+1 ώρα'),
-                                selected:
-                                    d.defaultSnoozeOption ==
-                                    TaskSettingsConfig.kOneHour,
-                                onSelected: (_) => setState(
-                                  () => _draft = d.copyWith(
-                                    defaultSnoozeOption:
-                                        TaskSettingsConfig.kOneHour,
-                                  ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          CompactTooltip(
+                            message: TaskDueOptionTooltips.plusOneHour(),
+                            child: ChoiceChip(
+                              label: const Text('+1 ώρα'),
+                              selected:
+                                  d.defaultSnoozeOption ==
+                                  TaskSettingsConfig.kOneHour,
+                              onSelected: (_) => setState(
+                                () => _draft = d.copyWith(
+                                  defaultSnoozeOption:
+                                      TaskSettingsConfig.kOneHour,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            CompactTooltip(
-                              message: TaskDueOptionTooltips.withinSchedule(
-                                d.nextBusinessHour,
-                                d.dayEndTime,
+                          ),
+                          CompactTooltip(
+                            message: TaskDueOptionTooltips.withinSchedule(
+                              d.nextBusinessHour,
+                              d.dayEndTime,
+                            ),
+                            child: ChoiceChip(
+                              label: const Text(
+                                TaskDueOptionTooltips.withinHoursLabel,
                               ),
-                              child: ChoiceChip(
-                                label: const Text('Μέσα στο ωράριο'),
-                                selected:
-                                    d.defaultSnoozeOption ==
-                                    TaskSettingsConfig.kDayEnd,
-                                onSelected: (_) => setState(
-                                  () => _draft = d.copyWith(
-                                    defaultSnoozeOption:
-                                        TaskSettingsConfig.kDayEnd,
-                                  ),
+                              selected:
+                                  d.defaultSnoozeOption ==
+                                  TaskSettingsConfig.kDayEnd,
+                              onSelected: (_) => setState(
+                                () => _draft = d.copyWith(
+                                  defaultSnoozeOption:
+                                      TaskSettingsConfig.kDayEnd,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            CompactTooltip(
-                              message: TaskDueOptionTooltips.nextBusiness(
-                                d.nextBusinessHour,
-                              ),
-                              child: ChoiceChip(
-                                label: const Text('Επόμενη εργάσιμη'),
-                                selected:
-                                    d.defaultSnoozeOption ==
-                                    TaskSettingsConfig.kNextBusiness,
-                                onSelected: (_) => setState(
-                                  () => _draft = d.copyWith(
-                                    defaultSnoozeOption:
-                                        TaskSettingsConfig.kNextBusiness,
-                                  ),
+                          ),
+                          CompactTooltip(
+                            message: TaskDueOptionTooltips.nextBusiness(
+                              d.nextBusinessHour,
+                            ),
+                            child: ChoiceChip(
+                              label: const Text('Επόμενη εργάσιμη'),
+                              selected:
+                                  d.defaultSnoozeOption ==
+                                  TaskSettingsConfig.kNextBusiness,
+                              onSelected: (_) => setState(
+                                () => _draft = d.copyWith(
+                                  defaultSnoozeOption:
+                                      TaskSettingsConfig.kNextBusiness,
                                 ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -590,6 +629,19 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
                           ),
                         ),
                       ),
+                      if (_personal case final personal?) ...[
+                        const SizedBox(height: 16),
+                        TaskAppearanceSettings(
+                          palette: personal.palette,
+                          dueSoon: personal.dueSoon,
+                          onPaletteChanged: (value) => setState(
+                            () => _personal = personal.copyWith(palette: value),
+                          ),
+                          onDueSoonChanged: (value) => setState(
+                            () => _personal = personal.copyWith(dueSoon: value),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -605,7 +657,9 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
                 child: const Text('Ακύρωση'),
               ),
               FilledButton(
-                onPressed: (_hasChanges && _isDaysValid) ? _onSave : null,
+                onPressed: (_hasChanges && _isDaysValid && _canSaveHours)
+                    ? _onSave
+                    : null,
                 child: const Text('Αποθήκευση'),
               ),
             ],

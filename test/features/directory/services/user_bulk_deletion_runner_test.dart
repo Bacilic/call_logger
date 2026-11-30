@@ -10,6 +10,7 @@ import 'package:call_logger/features/calls/models/user_model.dart';
 import 'package:call_logger/features/directory/services/asset_disconnect_models.dart';
 import 'package:call_logger/features/directory/services/user_bulk_deletion_runner.dart';
 import 'package:call_logger/features/directory/services/user_deletion_messages.dart';
+import 'package:call_logger/features/directory/services/user_deletion_undo_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -241,6 +242,76 @@ void main() {
 
       expect(undo.softDeletedPhoneNumbers, ['2570']);
       expect(undo.softDeletedEquipmentCodes, ['4160']);
+    });
+
+    // Ο εξοπλισμός έχει πάντα τμήμα: η αναίρεση τον φέρνει στο τμήμα που
+    // είχε πριν από τη διαγραφή — ποτέ χωρίς τμήμα.
+    test('η αναίρεση φέρνει τον εξοπλισμό στο τμήμα που είχε πριν', () async {
+      final deptId = await insertDept('Χειρουργείο');
+      final target = await insertDept('Παθολογική');
+      final userId = await db.insert('users', {
+        'first_name': 'Άννα',
+        'last_name': 'Διαγράφεται',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      Future<int> seedEquipment(String code) async {
+        final id = await db.insert('equipment', {
+          'code_equipment': code,
+          'department_id': deptId,
+          'is_deleted': 0,
+        });
+        await db.insert('user_equipment', {
+          'user_id': userId,
+          'equipment_id': id,
+        });
+        return id;
+      }
+
+      final kept = await seedEquipment('E222');
+      final moved = await seedEquipment('E223');
+      Future<int?> deptOf(int id) async =>
+          (await db.query(
+                'equipment',
+                columns: ['department_id'],
+                where: 'id = ?',
+                whereArgs: [id],
+              )).single['department_id']
+              as int?;
+
+      final plan = await prepareUserBulkDeletion(
+        db: db,
+        users: [
+          UserModel(
+            id: userId,
+            firstName: 'Άννα',
+            lastName: 'Διαγράφεται',
+            departmentId: deptId,
+          ),
+        ],
+      );
+      final undo = await applyUserBulkDeletion(
+        db: db,
+        plan: plan,
+        phoneBatches: const [],
+        equipmentBatches: [
+          (
+            batch: SharedAssetDisconnectBatchResult(
+              equipmentToKeep: const ['E222'],
+              equipmentTransfers: {
+                'E223': SharedAssetTransferTarget.existing(target),
+              },
+            ),
+            sourceDepartmentId: deptId,
+          ),
+        ],
+      );
+      expect(await deptOf(moved), target);
+
+      await applyUserDeletionUndo(db, undo);
+
+      expect(await deptOf(kept), deptId, reason: 'ο κρατημένος έμεινε εκεί');
+      expect(await deptOf(moved), deptId, reason: 'ο μεταφερμένος γύρισε');
     });
   });
 

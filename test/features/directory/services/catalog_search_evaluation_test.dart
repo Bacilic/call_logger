@@ -140,4 +140,18 @@ void main() {
       expect(summary.hiddenMatchCounts['Τμήμα'], 2);
     });
   });
+
+  test('παύλες, τελείες και απόστροφοι αγνοούνται', () {
+    CatalogRowSearchResult search(String query) => evaluateCatalogSearchRow([
+      const CatalogSearchFact(
+        label: 'Κωδικός',
+        text: 'ΕΚΤ-12',
+        isVisible: true,
+      ),
+    ], query);
+
+    expect(search('ΕΚΤ12').matches, isTrue);
+    expect(search('ΕΚΤ.12').matches, isTrue);
+    expect(search('ΕΚΤ13').matches, isFalse);
+  });
 }

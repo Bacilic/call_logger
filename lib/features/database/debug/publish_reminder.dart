@@ -10,6 +10,8 @@
 ///    πολύ καιρό αξίζουν κι αυτές δημοσίευση.
 library;
 
+import '../../../core/utils/calendar_day.dart';
+
 /// Πόσες αδημοσίευτες εγγραφές αρκούν για υπενθύμιση, ανεξάρτητα από χρόνο.
 const int kPublishReminderEntryThreshold = 30;
 
@@ -97,8 +99,6 @@ PublishReminderStatus evaluatePublishReminder({
 /// Ημερολογιακές ημέρες: μετράει αλλαγές ημέρας, όχι ώρες — αλλιώς μια
 /// δημοσίευση στις 23:00 θα «γερνούσε» μία ώρα αργότερα.
 int _wholeDaysBetween(DateTime from, DateTime to) {
-  final start = DateTime(from.year, from.month, from.day);
-  final end = DateTime(to.year, to.month, to.day);
-  final days = end.difference(start).inDays;
+  final days = from.calendarDaysUntil(to);
   return days < 0 ? 0 : days;
 }

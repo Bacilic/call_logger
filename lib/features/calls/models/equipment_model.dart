@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../../core/models/remote_tool.dart';
 import '../../../core/models/remote_tool_role.dart';
 import '../../../core/services/lansweeper_asset_target.dart';
+import '../../../core/utils/search_text_normalizer.dart';
 import '../utils/equipment_remote_param_key.dart';
 import '../utils/vnc_remote_target.dart';
 
@@ -66,6 +67,14 @@ class EquipmentModel {
   /// τον κωδικό του — ο τύπος (Υπολογιστής, Εκτυπωτής) καταργήθηκε 19/11/2026·
   /// το «τι είναι» μια συσκευή το λέει πια ο χάρτης.
   String get displayLabel => code?.trim() ?? '';
+
+  /// Έχει αυτό το μηχάνημα τον κωδικό [text]; Κεφαλαία και τόνοι δεν μετρούν,
+  /// τα σύμβολα ναι.
+  bool hasCode(String text) {
+    final key = SearchTextNormalizer.normalizeForSearch(text);
+    return key.isNotEmpty &&
+        SearchTextNormalizer.normalizeForSearch(code ?? '') == key;
+  }
 
   /// Το κείμενο που γράφει στο πεδίο Εξοπλισμού της κλήσης η επιλογή του.
   String get selectorFieldText => displayLabel;

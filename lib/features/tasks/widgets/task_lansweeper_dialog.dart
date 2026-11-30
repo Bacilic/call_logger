@@ -29,6 +29,7 @@ import '../../history/providers/gemini_settings_provider.dart';
 import '../../history/providers/lansweeper_connection_probe_provider.dart';
 import '../../history/providers/lansweeper_settings_provider.dart';
 import '../../history/providers/lansweeper_submit_progress_provider.dart';
+import '../../history/providers/lansweeper_sync_provider.dart';
 import '../../history/providers/lansweeper_ticket_submit_config_provider.dart';
 import '../../history/models/lansweeper_connection_status.dart';
 import '../../history/widgets/lansweeper/lansweeper_browser_launcher.dart';
@@ -261,13 +262,20 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
   }
 
   Future<void> _saveToTask() async {
-    final db = await DatabaseHelper.instance.database;
-    final saved = await TasksLansweeperRepository(db).saveTexts(
-      taskId: task.id!,
-      title: titleController.text,
-      problem: notesController.text,
-      solution: solutionController.text,
-    );
+    final bool saved;
+    try {
+      saved = await ref
+          .read(taskLansweeperSubmitProvider.notifier)
+          .saveTexts(
+            taskId: task.id!,
+            title: titleController.text,
+            problem: notesController.text,
+            solution: solutionController.text,
+          );
+    } catch (e) {
+      _announce('Η αποθήκευση στην εκκρεμότητα απέτυχε: $e');
+      return;
+    }
     if (!mounted) return;
     if (saved) await _reloadTask();
     if (!mounted) return;
@@ -308,14 +316,22 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
   Future<void> _saveToCall() async {
     final callId = task.callId;
     if (callId == null) return;
-    final db = await DatabaseHelper.instance.database;
-    await CallsLansweeperRepository(db).saveRefinedTexts(
-      callIds: <int>[callId],
-      problem: notesController.text,
-      solution: solutionController.text,
-      title: _callTitleText(),
-      source: CallRefinedSource.manual,
-    );
+    // Από τον ίδιο δρόμο με την Αναφορά Lansweeper, που μετά την εγγραφή
+    // ανανεώνει και τις λίστες κλήσεων (Ιστορικό, Πρόσφατες).
+    try {
+      await ref
+          .read(lansweeperSyncProvider.notifier)
+          .persistRefinedTexts(
+            callIds: <int>[callId],
+            problem: notesController.text,
+            solution: solutionController.text,
+            title: _callTitleText(),
+            source: CallRefinedSource.manual,
+          );
+    } catch (e) {
+      _announce('Η αποθήκευση στην κλήση #$callId απέτυχε: $e');
+      return;
+    }
     if (!mounted) return;
     await _loadLinkedCall();
     if (!mounted) return;
@@ -422,8 +438,16 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
     if (!mounted) return;
     await _reloadTask();
     if (!mounted) return;
+    if (result.success) {
+      // Το παράθυρο κλείνει· το μήνυμα (με τον αριθμό του αιτήματος) πρέπει
+      // να φανεί στην οθόνη από κάτω, όχι μέσα στο παράθυρο που φεύγει.
+      closeDialogWithSnackBar(
+        SnackBar(content: Text(result.message)),
+        result: true,
+      );
+      return;
+    }
     _announce(result.message);
-    if (result.success && mounted) Navigator.of(context).pop(true);
   }
 
   void _announce(String message) {
@@ -555,9 +579,8 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
       for (final user in LookupService.instance.users)
         user.lansweeperUsername ?? '',
       for (final department in LookupService.instance.departments)
-        ...decodeLansweeperAccounts(
-          department.lansweeperUsernames,
-        ).map((account) => account.username),
+        ...decodeLansweeperAccounts(department.lansweeperUsernames)
+            .map((account) => account.username),
     ],
   );
 }

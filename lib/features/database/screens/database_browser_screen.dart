@@ -10,6 +10,7 @@ import '../../../core/database/database_identity_repository.dart';
 import '../../../core/database/database_table_inspection.dart';
 import '../../../core/database/database_init_result.dart';
 import '../../../core/providers/app_instances_provider.dart';
+import '../../../core/providers/flow_anchor.dart';
 import '../../../core/services/app_instance_registry.dart';
 import '../../../core/services/crash_log_service.dart';
 import '../../../core/services/settings_service.dart';
@@ -403,10 +404,13 @@ class _DatabaseBrowserScreenState extends ConsumerState<DatabaseBrowserScreen> {
       currentLabel: current,
     );
     if (next == null || !mounted) return;
+    // Το όνομα γράφεται στη βάση· η ένδειξη ανανεώνεται ακόμη κι αν η οθόνη
+    // κλείσει στο μεταξύ (`FlowAnchor`).
+    final container = FlowAnchor.of(context).container;
     try {
       final db = await DatabaseHelper.instance.database;
       await DatabaseIdentityRepository(db).writeLabel(next.value);
-      ref.invalidate(databaseBrowserStatsProvider);
+      container.invalidate(databaseBrowserStatsProvider);
     } catch (e, stack) {
       CrashLogService.instanceOrNull?.logError(e, stack, fatal: false);
       if (!mounted) return;

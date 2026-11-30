@@ -135,8 +135,7 @@ class AssociationQuestions {
     );
     final code = equipmentCode.trim();
     if (lookup == null || code.isEmpty) return nothingToMove;
-    final existing = lookup.findEquipmentsByCode(code);
-    final equipmentId = existing.isEmpty ? null : existing.first.id;
+    final equipmentId = lookup.findEquipmentByCode(code)?.id;
     if (equipmentId == null) return nothingToMove;
     final foreignOwners = equipmentOwnersInOtherDepartments(
       owners: lookup.findUsersForEquipment(equipmentId),

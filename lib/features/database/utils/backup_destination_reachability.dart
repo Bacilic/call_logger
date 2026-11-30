@@ -86,8 +86,10 @@ Future<BackupDestinationReachability> probeBackupDestinationReachability(
     }
   }
 
-  // Τοπική διαδρομή: το γράμμα του δίσκου απαντά αμέσως, χωρίς δίκτυο.
-  return BackupLocationHints.volumeOfPathExists(trimmed)
+  // Διαδρομή με γράμμα δίσκου. Το γράμμα μπορεί να δείχνει σε δίσκο δικτύου:
+  // μετρημένο 23/11/2026, ο δίσκος που χάθηκε άργησε 72″ να απαντήσει — γι'
+  // αυτό ο έλεγχος έχει κι αυτός όριο χρόνου.
+  return await BackupLocationHints.volumeOfPathExists(trimmed, timeout: timeout)
       ? BackupDestinationReachability.creatable
       : BackupDestinationReachability.volumeMissing;
 }

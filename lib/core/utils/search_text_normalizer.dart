@@ -47,23 +47,85 @@ class SearchTextNormalizer {
         .trim();
   }
 
+  /// Τα σύμβολα που αγνοεί η **αναζήτηση**: παύλες, τελείες, απόστροφοι.
+  ///
+  /// Δεν ανήκουν στο [normalizeForSearch], που απαντά και «είναι το ίδιο;»:
+  /// εκεί το «PC-1» και το «PC1» μένουν δύο διαφορετικά μηχανήματα.
+  static const List<String> searchIgnoredSymbols = [
+    '-', '–', '—', '.', "'", '’', '΄', //
+  ];
+
+  static final RegExp _ignoredSymbolsPattern = RegExp(
+    '[${searchIgnoredSymbols.map(RegExp.escape).join()}]',
+  );
+  static final RegExp _spaces = RegExp(r' {2,}');
+
+  /// Ένα ήδη κανονικοποιημένο κείμενο χωρίς τα [searchIgnoredSymbols].
+  static String withoutIgnoredSymbols(String normalized) {
+    if (!normalized.contains(_ignoredSymbolsPattern)) return normalized;
+    return normalized
+        .replaceAll(_ignoredSymbolsPattern, '')
+        .replaceAll(_spaces, ' ')
+        .trim();
+  }
+
+  /// Περιέχει το κείμενο τη λέξη, αγνοώντας τα σύμβολα; Και τα δύο ήδη
+  /// κανονικοποιημένα.
+  ///
+  /// Λέξη που είναι μόνο σύμβολα ψάχνεται όπως γράφτηκε: χωρίς αυτά θα έμενε
+  /// κενή και θα ταίριαζε με τα πάντα.
+  ///
+  /// Το [plainText] είναι το κείμενο ήδη χωρίς σύμβολα, για όποιον ψάχνει
+  /// συνεχώς στα ίδια κείμενα και το κρατά έτοιμο.
+  static bool containsWord(
+    String normalizedText,
+    String normalizedWord, {
+    String? plainText,
+  }) {
+    if (normalizedText.contains(normalizedWord)) return true;
+    final word = withoutIgnoredSymbols(normalizedWord);
+    if (word.isEmpty) return false;
+    return (plainText ?? withoutIgnoredSymbols(normalizedText)).contains(word);
+  }
+
+  /// Περιέχει το κείμενο **όλες** τις λέξεις; Και τα δύο ήδη κανονικοποιημένα·
+  /// το [plainText] όπως στο [containsWord].
+  static bool containsAllWords(
+    String normalizedText,
+    String normalizedQuery, {
+    String? plainText,
+  }) {
+    return normalizedQuery
+        .split(' ')
+        .where((word) => word.isNotEmpty)
+        .every(
+          (word) => containsWord(normalizedText, word, plainText: plainText),
+        );
+  }
+
   /// Ελέγχει αν ένα κείμενο ταιριάζει με ήδη κανονικοποιημένο query.
   ///
   /// Κανόνες:
   /// - άμεσο περιέχει (contains)
   /// - ή token-prefix match (π.χ. "βα δρο" -> "βασιλης δροσος")
+  /// - τα [searchIgnoredSymbols] δεν μετρούν σε καμία πλευρά
   static bool matchesNormalizedQuery(String text, String normalizedQuery) {
     if (normalizedQuery.isEmpty) return true;
     final normalizedText = normalizeForSearch(text);
     if (normalizedText.contains(normalizedQuery)) return true;
 
-    final queryTokens = normalizedQuery
+    final plainQuery = withoutIgnoredSymbols(normalizedQuery);
+    if (plainQuery.isEmpty) return false;
+    final plainText = withoutIgnoredSymbols(normalizedText);
+    if (plainText.contains(plainQuery)) return true;
+
+    final queryTokens = plainQuery
         .split(' ')
         .where((token) => token.isNotEmpty)
         .toList();
     if (queryTokens.isEmpty) return true;
 
-    final textTokens = normalizedText
+    final textTokens = plainText
         .split(' ')
         .where((token) => token.isNotEmpty)
         .toList();
@@ -82,12 +144,6 @@ class SearchTextNormalizer {
   static bool containsAllTokens(String text, String query) {
     final normalizedText = normalizeForSearch(text);
     final normalizedQuery = normalizeForSearch(query);
-    if (normalizedQuery.isEmpty) return true;
-    final tokens = normalizedQuery
-        .split(' ')
-        .where((t) => t.isNotEmpty)
-        .toList();
-    if (tokens.isEmpty) return true;
-    return tokens.every((token) => normalizedText.contains(token));
+    return containsAllWords(normalizedText, normalizedQuery);
   }
 }

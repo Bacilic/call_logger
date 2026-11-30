@@ -23,14 +23,20 @@ String formatDashboardCallDuration(num seconds) =>
 String formatDashboardAggregateDuration(num seconds) =>
     formatKpiAggregateDurationSeconds(seconds);
 
+/// Η λέξη που παίρνει τη θέση του ποσοστού όταν η προηγούμενη περίοδος ήταν 0.
+const String kDashboardDeltaNew = 'νέο';
+
 /// Ποσοστιαία μεταβολή με πρόσημο, π.χ. «+107,3%».
 ///
 /// Το κόμμα είναι το ελληνικό υποδιαστολικό σημείο· ο υπότιτλος διαβάζεται από
 /// άνθρωπο, όχι από μηχάνημα.
+///
+/// Από μηδέν δεν υπάρχει ποσοστό: μία κλήση και χίλιες έγραφαν το ίδιο
+/// «100,0%». Γράφει [kDashboardDeltaNew] (απόφαση χρήστη 04/11/2026).
 String formatDashboardDeltaPercent(num current, num previous) {
   if (previous == 0) {
     if (current == 0) return '0,0%';
-    return '100,0%';
+    return kDashboardDeltaNew;
   }
   final delta = ((current - previous) / previous) * 100;
   final prefix = delta >= 0 ? '+' : '';
@@ -40,7 +46,7 @@ String formatDashboardDeltaPercent(num current, num previous) {
 String _formatAvgCallsPerDay(DashboardSummaryModel data) {
   final avg = data.avgCallsPerActiveDay;
   if (avg == null) return 'Μ.Ο.: —';
-  return 'Μ.Ο.: ${avg.round()} κλήσεις / ημέρα';
+  return 'Μ.Ο.: ${formatKpiCallCountLabel(avg)} / ημέρα';
 }
 
 String _formatAvgDurationPerDay(DashboardSummaryModel data) {
@@ -64,13 +70,16 @@ String _comparisonSubtitle({
   required String previousLabel,
 }) {
   final delta = formatDashboardDeltaPercent(current, previous);
+  // «νέο από 0» δεν λέει κάτι παραπάνω από το «νέο».
+  if (delta == kDashboardDeltaNew) return delta;
   return '$delta από $previousLabel';
 }
 
 String _formatTopEntityShareSubtitle(int count, int totalCalls) {
-  if (totalCalls <= 0) return '$count κλήσεις';
+  final calls = formatKpiCallCountLabel(count);
+  if (totalCalls <= 0) return calls;
   final pct = (count / totalCalls) * 100;
-  return '$count κλήσεις (${pct.toStringAsFixed(1).replaceAll('.', ',')}% '
+  return '$calls (${pct.toStringAsFixed(1).replaceAll('.', ',')}% '
       'του συνόλου)';
 }
 
@@ -139,7 +148,7 @@ KpiTopEntity resolveDashboardTopEntity(
       final c = data.topCallers.isNotEmpty ? data.topCallers.first : null;
       return KpiTopEntity(
         title: 'Κορυφαίος Καλών',
-        label: c?.name ?? '-',
+        label: c?.displayName ?? '-',
         count: c?.count ?? 0,
         icon: Icons.person_pin_circle_outlined,
       );

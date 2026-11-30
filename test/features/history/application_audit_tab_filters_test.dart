@@ -145,7 +145,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('1 εγγραφές'), findsOneWidget);
+      expect(find.textContaining('1 εγγραφή'), findsOneWidget);
 
       await finishInteraction(tester);
     });
@@ -185,7 +185,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('1 εγγραφές'), findsOneWidget);
+      expect(find.textContaining('1 εγγραφή'), findsOneWidget);
 
       await finishInteraction(tester);
     });
@@ -208,7 +208,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('1 εγγραφές'), findsOneWidget);
+        expect(find.textContaining('1 εγγραφή'), findsOneWidget);
         expect(find.text('Επιλεγμένες: 0'), findsOneWidget);
 
         await finishInteraction(tester);
@@ -303,7 +303,7 @@ void main() {
       await tester.tap(find.text('συσχέτιση από κλήση'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('1 εγγραφές'), findsOneWidget);
+      expect(find.textContaining('1 εγγραφή'), findsOneWidget);
 
       final clearButtons = find.byIcon(Icons.clear);
       await tester.tap(clearButtons.first);
@@ -536,7 +536,7 @@ void main() {
       await tester.tap(find.text('Χειριστής: Βασίλης'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('1 εγγραφές'), findsOneWidget);
+      expect(find.textContaining('1 εγγραφή'), findsOneWidget);
       final field = tester.widget<TextField>(keywordField());
       expect(field.controller!.text, isEmpty);
       expect(

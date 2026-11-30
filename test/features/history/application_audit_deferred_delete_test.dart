@@ -195,5 +195,27 @@ void main() {
         await tester.pump(const Duration(seconds: 6));
       },
     );
+
+    // Με μία επιλεγμένη καταγραφή η επιβεβαίωση έγραφε «1 εγγραφές».
+    testWidgets('μία καταγραφή: η επιβεβαίωση γράφει ενικό', (tester) async {
+      final ids = await seedAuditRows(tester, 1);
+      final container = buildContainer(itemsForIds(ids));
+      addTearDown(container.dispose);
+
+      await pumpTab(tester, container);
+      await pumpUntilSettled(tester);
+
+      await tester.tap(find.byType(Checkbox).at(1));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Μόνιμη διαγραφή επιλεγμένων'));
+      await pumpUntilSettled(tester);
+
+      expect(
+        find.text('Θα διαγραφεί μόνιμα από τη βάση δεδομένων 1 εγγραφή.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Ακύρωση'));
+      await pumpUntilSettled(tester);
+    });
   });
 }

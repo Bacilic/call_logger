@@ -1,4 +1,5 @@
 import '../../../../core/utils/count_phrase.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -192,6 +193,9 @@ Future<String?> showLansweeperOptionalTicketIdDialog(
               TextField(
                 controller: ticketController,
                 keyboardType: TextInputType.number,
+                // Μόνο ψηφία: ο αριθμός αιτήματος Lansweeper είναι πάντα
+                // ακέραιος (απόφαση χρήστη 04/11/2026). Κενό = χωρίς αριθμό.
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: const InputDecoration(
                   labelText: 'Ticket ID (προαιρετικό)',
                   hintText: 'π.χ. 17132',
@@ -240,6 +244,9 @@ Future<({String ticketId, String comment})?> showLansweeperManualMarkDialog(
               TextField(
                 controller: ticketController,
                 keyboardType: TextInputType.number,
+                // Μόνο ψηφία: ο αριθμός αιτήματος Lansweeper είναι πάντα
+                // ακέραιος (απόφαση χρήστη 04/11/2026). Κενό = χωρίς αριθμό.
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: const InputDecoration(
                   labelText: 'Ticket ID (προαιρετικό)',
                   hintText: 'π.χ. 17132',

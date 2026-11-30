@@ -1,3 +1,4 @@
+import '../../../core/utils/calendar_day.dart';
 import 'dashboard_filter_model.dart';
 
 /// Ποιες κλήσεις δείχνει η Αναφορά Lansweeper.
@@ -53,11 +54,11 @@ class LansweeperReportScope {
       case LansweeperReportRange.today:
         return DashboardFilterModel(dateFrom: today, dateTo: today);
       case LansweeperReportRange.yesterday:
-        final yesterday = today.subtract(const Duration(days: 1));
+        final yesterday = today.addCalendarDays(-1);
         return DashboardFilterModel(dateFrom: yesterday, dateTo: yesterday);
       case LansweeperReportRange.last7Days:
         return DashboardFilterModel(
-          dateFrom: today.subtract(const Duration(days: 6)),
+          dateFrom: today.addCalendarDays(-6),
           dateTo: today,
         );
       case LansweeperReportRange.allTime:

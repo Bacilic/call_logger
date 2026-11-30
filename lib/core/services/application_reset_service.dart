@@ -3,6 +3,7 @@
 import '../../features/calls/provider/call_entry_provider.dart';
 import '../../features/database/providers/backup_scheduler_provider.dart';
 import '../../features/database/providers/database_backup_settings_provider.dart';
+import '../../features/tasks/providers/task_appearance_provider.dart';
 import '../database/database_helper.dart';
 import '../init/app_init_provider.dart';
 import '../providers/application_reset_provider.dart';
@@ -62,6 +63,8 @@ class ApplicationResetService {
     ref.invalidate(appInitProvider);
     ref.invalidate(showActiveTimerProvider);
     ref.invalidate(showTasksBadgeProvider);
+    ref.invalidate(taskAppearanceProvider);
+    ref.invalidate(taskPrintPreviewProvider);
     ref.invalidate(enableSpellCheckProvider);
     ref.invalidate(showDatabaseNavProvider);
     ref.invalidate(showLampNavProvider);

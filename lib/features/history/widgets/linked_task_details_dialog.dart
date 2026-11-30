@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/widgets/deleted_catalog_entity_text.dart';
 import '../../../core/widgets/draggable_dialog_shell.dart';
 import '../../../core/widgets/linkable_selectable_text.dart';
 import '../../operators/providers/operator_directory_providers.dart';
@@ -355,15 +356,25 @@ class _MetadataRow extends StatelessWidget {
     final onVar = theme.colorScheme.onSurfaceVariant;
     final style = theme.textTheme.bodySmall?.copyWith(color: onVar);
 
-    final entries = <(IconData, String)>[
+    // Ίδια σύμβαση με την κάρτα της εκκρεμότητας: ό,τι έχει διαγραφεί από
+    // τον Κατάλογο φαίνεται πλάγιο με «(διαγραμμένο)».
+    final entries = <(IconData, String, bool)>[
       if ((task.userText?.trim().isNotEmpty ?? false))
-        (Icons.person_outline, task.userText!.trim()),
+        (Icons.person_outline, task.userText!.trim(), task.callerLinkedDeleted),
       if ((task.phoneText?.trim().isNotEmpty ?? false))
-        (Icons.phone_outlined, task.phoneText!.trim()),
+        (Icons.phone_outlined, task.phoneText!.trim(), false),
       if ((task.departmentText?.trim().isNotEmpty ?? false))
-        (Icons.domain_outlined, task.departmentText!.trim()),
+        (
+          Icons.domain_outlined,
+          task.departmentText!.trim(),
+          task.departmentLinkedDeleted,
+        ),
       if ((task.equipmentText?.trim().isNotEmpty ?? false))
-        (Icons.computer_outlined, task.equipmentText!.trim()),
+        (
+          Icons.computer_outlined,
+          task.equipmentText!.trim(),
+          task.equipmentLinkedDeleted,
+        ),
     ];
     if (entries.isEmpty) return const SizedBox.shrink();
 
@@ -371,13 +382,18 @@ class _MetadataRow extends StatelessWidget {
       spacing: 16,
       runSpacing: 6,
       children: [
-        for (final (icon, text) in entries)
+        for (final (icon, text, deleted) in entries)
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 16, color: onVar),
               const SizedBox(width: 4),
-              Text(text, style: style),
+              DeletedCatalogEntityText(
+                text: text,
+                isDeleted: deleted,
+                style: style,
+                overflow: null,
+              ),
             ],
           ),
       ],

@@ -12,6 +12,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/database/database_helper.dart';
 import '../../../core/database/dictionary_repository.dart';
 import '../../../core/providers/core_lexicon_provider.dart';
+import '../../../core/providers/flow_anchor.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/spell_check_activation.dart';
 import '../../../core/providers/lexicon_categories_provider.dart';
@@ -170,16 +171,19 @@ class _DictionarySettingsDialogState
 
   Future<void> _saveSourcePath() async {
     final t = _sourcePathCtrl.text.trim();
+    // Η ρύθμιση γράφεται στη βάση· αν το παράθυρο κλείσει στο μεταξύ, η
+    // εφαρμογή πρέπει να δει την αλλαγή ούτως ή άλλως (`FlowAnchor`).
+    final container = FlowAnchor.of(context).container;
     if (t.isEmpty) {
       await _settings.catalogs.setDictionarySourcePath(null);
-      ref.read(coreLexiconProvider.notifier).unload();
+      container.read(coreLexiconProvider.notifier).unload();
       // Χωρίς πυρήνα ο έλεγχος θα υπογράμμιζε σχεδόν κάθε λέξη: ο διακόπτης
       // σβήνει μαζί με το λεξικό, αντί να μείνει αναμμένος και να φανεί σαν
       // βλάβη. Ο χρήστης μπορεί να τον ξανανάψει όποτε θέλει — προειδοποιείται,
       // δεν εμποδίζεται.
       await SpellCheckActivation.disable(_settings);
-      ref.invalidate(enableSpellCheckProvider);
-      ref.invalidate(showDictionaryNavProvider);
+      container.invalidate(enableSpellCheckProvider);
+      container.invalidate(showDictionaryNavProvider);
       if (mounted) {
         _markSourcePathSaved('');
         setState(() {});
@@ -205,7 +209,9 @@ class _DictionarySettingsDialogState
       return;
     }
 
-    final ok = await ref.read(coreLexiconProvider.notifier).loadFromDiskPath(t);
+    final ok = await container
+        .read(coreLexiconProvider.notifier)
+        .loadFromDiskPath(t);
     if (!mounted) return;
     if (!ok) {
       final err =
@@ -246,6 +252,7 @@ class _DictionarySettingsDialogState
       }
       return;
     }
+    final container = FlowAnchor.of(context).container;
     // Η λίστα γράφεται ολόκληρη και είναι κοινή για όλα τα μηχανήματα: αν
     // κάποιος πρόλαβε, ρωτιέται ο άνθρωπος αντί να σβηστεί η δουλειά του.
     final saved = await saveSettingsListWithConflictPrompt(
@@ -256,7 +263,7 @@ class _DictionarySettingsDialogState
         expected: force ? null : _savedLexiconCategories,
       ),
     );
-    ref.invalidate(lexiconCategoriesProvider);
+    container.invalidate(lexiconCategoriesProvider);
     if (!mounted) return;
     if (!saved) {
       final fresh = await _settings.catalogs.getLexiconCategoriesRaw();
@@ -296,6 +303,7 @@ class _DictionarySettingsDialogState
     final p = r?.path;
     if (p == null) return;
     await memory.remember(p);
+    if (!mounted) return;
 
     setState(() => _compileBusy = true);
     try {
@@ -353,7 +361,7 @@ class _DictionarySettingsDialogState
     if (p == null) return;
     _exportPathCtrl.text = p;
     await _saveExportPath();
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _runCompile() async {

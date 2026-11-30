@@ -463,7 +463,7 @@ class TasksRepository {
     final resolvedOrigin = Task.normalizeOrigin(
       origin ?? (callId != null ? Task.originCallLinked : Task.originQuickAdd),
     );
-    return <String, dynamic>{
+    final row = <String, dynamic>{
       'call_id': callId,
       'created_at': nowIso,
       'updated_at': nowIso,
@@ -482,17 +482,13 @@ class TasksRepository {
       'department_text': departmentText,
       'origin': resolvedOrigin,
       'is_deleted': 0,
-      'search_index': SearchTextNormalizer.normalizeForSearch(
-        [
-          title,
-          description,
-          userText ?? '',
-          phoneText ?? '',
-          equipmentText ?? '',
-          departmentText ?? '',
-        ].join(' '),
-      ),
     };
+    // Από την ίδια τη γραμμή που θα γραφτεί: η περιγραφή έχει πια μέσα της και
+    // τη λύση της κλήσης.
+    row['search_index'] = SearchTextNormalizer.normalizeForSearch(
+      Task.fromMap(row).combinedSearchText,
+    );
+    return row;
   }
 
   /// Εισαγωγή εκκρεμότητας σε υπάρχον [DatabaseExecutor] (π.χ. κοινό transaction με κλήση).
@@ -684,14 +680,8 @@ class TasksRepository {
   /// Η διαγραμμένη επιστρέφεται κανονικά: ο καλών ξαναδιαβάζει κάτι που ήδη
   /// κρατά στα χέρια του και δικαιούται να δει τι απέγινε.
   Future<Task?> getTaskById(int taskId) async {
-    final db = await _db;
-    final rows = await db.query(
-      'tasks',
-      where: 'id = ?',
-      whereArgs: [taskId],
-      limit: 1,
-    );
-    return rows.isEmpty ? null : Task.fromMap(rows.first);
+    final row = await getTaskRowById(taskId);
+    return row == null ? null : Task.fromMap(row);
   }
 
   /// Ζωντανές εκκρεμότητες μιας κλήσης — και οι κλειστές, γιατί η ερώτηση
@@ -699,9 +689,9 @@ class TasksRepository {
   Future<List<Task>> getTasksForCall(int callId) async {
     final db = await _db;
     final rows = await db.rawQuery(
-      'SELECT * FROM tasks '
-      'WHERE call_id = ? AND COALESCE(is_deleted, 0) = 0 '
-      'ORDER BY id ASC',
+      '$_tasksWithLinkFlagsFrom '
+      'WHERE tasks.call_id = ? AND COALESCE(tasks.is_deleted, 0) = 0 '
+      'ORDER BY tasks.id ASC',
       [callId],
     );
     return rows.map((row) => Task.fromMap(row)).toList();
@@ -752,19 +742,12 @@ class TasksRepository {
     bool includeStatuses = true,
   }) {
     conditions.add('COALESCE(tasks.is_deleted, 0) = 0');
-    if (filter.searchQuery.trim().isNotEmpty) {
-      final normalizedQuery = SearchTextNormalizer.normalizeForSearch(
-        filter.searchQuery,
-      );
-      final tokens = normalizedQuery
-          .split(RegExp(r'\s+'))
-          .where((t) => t.isNotEmpty)
-          .toList();
-      for (final token in tokens) {
-        conditions.add('tasks.search_index ${SqlLike.op}');
-        args.add(SqlLike.contains(token));
-      }
-    }
+    SqlSearch.appendAllWords(
+      conditions,
+      args,
+      column: 'tasks.search_index',
+      query: filter.searchQuery,
+    );
 
     if (includeStatuses && filter.statuses.isNotEmpty) {
       final placeholders = List.filled(filter.statuses.length, '?').join(',');
@@ -793,13 +776,26 @@ class TasksRepository {
       args.add(owner.operatorId);
     }
 
-    if (filter.startDate != null) {
+    // Το εύρος είναι ολόκληρες μέρες, ενώ η λήξη έχει και ώρα: κρατιέται ό,τι
+    // λήγει πριν αρχίσει η ΕΠΟΜΕΝΗ ημερολογιακή μέρα. Με το ημερολόγιο και όχι
+    // με +24 ώρες — η μέρα της αλλαγής ώρας έχει 23 ή 25.
+    final firstDay = filter.startDate;
+    if (firstDay != null) {
       conditions.add('tasks.due_date >= ?');
-      args.add(filter.startDate!.toIso8601String());
+      args.add(
+        DateTime(firstDay.year, firstDay.month, firstDay.day).toIso8601String(),
+      );
     }
-    if (filter.endDate != null) {
-      conditions.add('tasks.due_date <= ?');
-      args.add(filter.endDate!.toIso8601String());
+    final lastDay = filter.endDate;
+    if (lastDay != null) {
+      conditions.add('tasks.due_date < ?');
+      args.add(
+        DateTime(
+          lastDay.year,
+          lastDay.month,
+          lastDay.day + 1,
+        ).toIso8601String(),
+      );
     }
   }
 
@@ -898,6 +894,25 @@ class TasksRepository {
     return result;
   }
 
+  /// Η εκκρεμότητα **μαζί** με το αν ο καλών, ο εξοπλισμός και το τμήμα της
+  /// έχουν διαγραφεί από τον Κατάλογο, και το αίτημα Lansweeper της κλήσης της.
+  ///
+  /// Κάθε ανάγνωση εκκρεμότητας για εμφάνιση περνά από εδώ: αλλιώς μία οθόνη
+  /// δείχνει «(διαγραμμένο)» και μια άλλη, για την ίδια εκκρεμότητα, σκέτο
+  /// όνομα. Οι στήλες του WHERE γράφονται `tasks.<στήλη>` — η ένωση με τις
+  /// κλήσεις φέρνει ομώνυμες στήλες.
+  static const String _tasksWithLinkFlagsFrom = '''
+      SELECT tasks.*,
+        COALESCE(u.is_deleted, 0) AS caller_is_deleted,
+        COALESCE(e.is_deleted, 0) AS equipment_is_deleted,
+        COALESCE(d.is_deleted, 0) AS department_is_deleted,
+        c.lansweeper_main_ticket_id AS linked_call_ticket_id
+      FROM tasks
+      LEFT JOIN users u ON u.id = tasks.caller_id
+      LEFT JOIN equipment e ON e.id = tasks.equipment_id
+      LEFT JOIN departments d ON d.id = tasks.department_id
+      LEFT JOIN calls c ON c.id = tasks.call_id''';
+
   /// Λίστα tasks με δυναμικό φίλτρο (search, statuses, ημερομηνίες) και ταξινόμηση.
   Future<List<Task>> getFilteredTasks(TaskFilter filter) async {
     final db = await _db;
@@ -929,16 +944,7 @@ class TasksRepository {
     final orderByClause = 'ORDER BY $sortColumn $sortDirection';
 
     final rows = await db.rawQuery('''
-      SELECT tasks.*,
-        COALESCE(u.is_deleted, 0) AS caller_is_deleted,
-        COALESCE(e.is_deleted, 0) AS equipment_is_deleted,
-        COALESCE(d.is_deleted, 0) AS department_is_deleted,
-        c.lansweeper_main_ticket_id AS linked_call_ticket_id
-      FROM tasks
-      LEFT JOIN users u ON u.id = tasks.caller_id
-      LEFT JOIN equipment e ON e.id = tasks.equipment_id
-      LEFT JOIN departments d ON d.id = tasks.department_id
-      LEFT JOIN calls c ON c.id = tasks.call_id
+      $_tasksWithLinkFlagsFrom
       $where $orderByClause
       ''', args);
     return rows.map((row) => Task.fromMap(row)).toList();
@@ -1289,11 +1295,9 @@ class TasksRepository {
   /// Η ωμή γραμμή της εκκρεμότητας [taskId], ή `null` αν δεν υπάρχει.
   Future<Map<String, dynamic>?> getTaskRowById(int taskId) async {
     final db = await _db;
-    final rows = await db.query(
-      'tasks',
-      where: 'id = ?',
-      whereArgs: [taskId],
-      limit: 1,
+    final rows = await db.rawQuery(
+      '$_tasksWithLinkFlagsFrom WHERE tasks.id = ? LIMIT 1',
+      [taskId],
     );
     return rows.isEmpty ? null : rows.first;
   }
@@ -1314,9 +1318,8 @@ class TasksRepository {
   ) async {
     final db = await _db;
     return db.transaction((txn) async {
-      return IntegrityService(
-        db,
-      ).integrityUpdateTaskFk(txn, taskId, field, newValue);
+      return IntegrityService(db)
+          .integrityUpdateTaskFk(txn, taskId, field, newValue);
     });
   }
 

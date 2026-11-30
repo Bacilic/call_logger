@@ -412,12 +412,6 @@ class Task {
     return copyWith(snoozeHistoryJson: jsonEncode(next));
   }
 
-  bool get isOverdue => dueDateTime?.isBefore(DateTime.now()) ?? false;
-
-  bool get isSnoozed =>
-      snoozeUntil != null &&
-      (_parseDateTime(snoozeUntil)?.isAfter(DateTime.now()) ?? false);
-
   bool get isQuickAdd => description?.contains(quickAddTag) ?? false;
 
   /// Η περιγραφή χωρίς την εσωτερική ετικέτα.

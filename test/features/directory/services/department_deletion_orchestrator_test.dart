@@ -612,5 +612,126 @@ void main() {
       expect(byUser[toCompany]!.asksAnything, isFalse);
       expect(byUser[toCompany]!.unlinkOnlyEquipmentCodes, ['PC-KOINO']);
     });
+
+    test('η αναίρεση σβήνει μόνο τα νέα τμήματα που δημιούργησε η ίδια η '
+        'διαγραφή, όχι όσα υπήρχαν ήδη με το ίδιο όνομα', () async {
+      final sourceId = await insertDepartment('Πηγή Δ');
+      final existingId = await insertDepartment('Υπάρχον Δ');
+      final userId = await insertUser(
+        firstName: 'Άννα',
+        lastName: 'Δοκιμή',
+        departmentId: sourceId,
+      );
+      await insertSharedPhone('2999', sourceId);
+      LookupService.instance.resetForReload();
+      await LookupService.instance.loadFromDatabase();
+
+      final undo = await executeDepartmentDeletion(db, [
+        DepartmentDeletionPlan(
+          departmentId: sourceId,
+          employeeBatch: DepartmentEmployeeReassignBatch(
+            transfers: {userId: SharedAssetTransferTarget.createNew('Νέο Δ')},
+          ),
+          sharedBatch: const SharedAssetDisconnectBatchResult(
+            phoneTransfers: {
+              '2999': SharedAssetTransferTarget.createNew('Υπάρχον Δ'),
+            },
+          ),
+        ),
+      ]);
+
+      final created = await db.query(
+        'departments',
+        columns: ['id'],
+        where: 'name = ?',
+        whereArgs: ['Νέο Δ'],
+      );
+      expect(undo.deletedDepartmentIds, [sourceId]);
+      expect(undo.createdDepartmentIds, [created.single['id']]);
+      expect(undo.createdDepartmentIds, isNot(contains(existingId)));
+    });
+  });
+
+  group('υπολογισμοί πάνω στο σχέδιο διαγραφής', () {
+    // Δύο τμήματα, με νέους και υπάρχοντες προορισμούς σε κάθε είδος απόφασης.
+    final plans = [
+      const DepartmentDeletionPlan(
+        departmentId: 1,
+        employeeBatch: DepartmentEmployeeReassignBatch(
+          transfers: {
+            10: SharedAssetTransferTarget.createNew('  Νέο Α '),
+            11: SharedAssetTransferTarget.existing(5),
+          },
+        ),
+        sharedBatch: SharedAssetDisconnectBatchResult(
+          phoneTransfers: {'2100': SharedAssetTransferTarget.existing(5)},
+          equipmentTransfers: {'PC-1': SharedAssetTransferTarget.existing(7)},
+        ),
+        leftBehind: [
+          DepartmentEmployeeLeftBehind(
+            userId: 10,
+            phoneBatch: SharedAssetDisconnectBatchResult(
+              phoneTransfers: {
+                '2200': SharedAssetTransferTarget.createNew('Νέο Β'),
+              },
+            ),
+          ),
+        ],
+        deletedEmployees: [
+          DepartmentEmployeeDeletion(
+            userId: 12,
+            equipmentBatch: SharedAssetDisconnectBatchResult(
+              equipmentTransfers: {
+                'PC-2': SharedAssetTransferTarget.createNew('Νέο Γ'),
+              },
+            ),
+          ),
+        ],
+      ),
+      const DepartmentDeletionPlan(
+        departmentId: 2,
+        employeeBatch: DepartmentEmployeeReassignBatch(
+          transfers: {
+            20: SharedAssetTransferTarget.createNew('Νέο Α'),
+            21: SharedAssetTransferTarget.existing(9),
+            22: SharedAssetTransferTarget.createNew('   '),
+          },
+        ),
+        sharedBatch: SharedAssetDisconnectBatchResult(),
+      ),
+    ];
+
+    test('τα ζητούμενα νέα τμήματα μαζεύονται από κάθε απόφαση, μία φορά το '
+        'καθένα, χωρίς κενά', () {
+      expect(requestedNewDepartmentNames(plans), {'Νέο Α', 'Νέο Β', 'Νέο Γ'});
+    });
+
+    test('το μήνυμα παίρνει μοναδικούς προορισμούς με τη σειρά τους, και '
+        'ονομάζει «τμήμα» όποιο δεν έχει όνομα', () {
+      final summary = summarizeDepartmentDeletionTransfers(
+        plans,
+        departmentName: (id) => {5: ' Γραμματεία ', 7: '  '}[id],
+      );
+      expect(summary.targets, [
+        (name: 'Νέο Α', isNew: true),
+        (name: 'Γραμματεία', isNew: false),
+        (name: 'τμήμα', isNew: false),
+        (name: 'τμήμα', isNew: false),
+      ]);
+      expect(summary.transferredPhones, isTrue);
+      expect(summary.transferredEquipment, isTrue);
+    });
+
+    test('χωρίς κοινά τηλέφωνα και εξοπλισμό, το μήνυμα δεν τα αναφέρει', () {
+      final summary = summarizeDepartmentDeletionTransfers([
+        plans[1],
+      ], departmentName: (_) => null);
+      expect(summary.targets, [
+        (name: 'Νέο Α', isNew: true),
+        (name: 'τμήμα', isNew: false),
+      ]);
+      expect(summary.transferredPhones, isFalse);
+      expect(summary.transferredEquipment, isFalse);
+    });
   });
 }

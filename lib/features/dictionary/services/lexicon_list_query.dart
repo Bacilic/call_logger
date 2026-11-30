@@ -1,4 +1,5 @@
 import '../../../core/database/dictionary_repository.dart';
+import '../models/lexicon_letters_filter.dart';
 import '../models/lexicon_list_filters_model.dart';
 
 /// Τα κριτήρια της λίστας του λεξικού, φτιαγμένα **μία φορά** από τα φίλτρα
@@ -12,40 +13,34 @@ class LexiconListQuery {
     required this.language,
     required this.source,
     required this.category,
-    required this.normalizedSearch,
+    required this.search,
     required this.pendingOnly,
     required this.lettersCountOp,
     required this.lettersCountValue,
     required this.diacriticMarksFilter,
   });
 
-  /// [search] και [lettersText] είναι τα κείμενα των πεδίων της οθόνης. Ο
-  /// αριθμός γραμμάτων μετρά μόνο όταν είναι ακέραιος από 1 έως 100.
+  /// [search] και [lettersText] είναι τα κείμενα των πεδίων της οθόνης· το
+  /// [maxLetters] είναι το όριο του δεύτερου ([LexiconLettersFilter]).
   factory LexiconListQuery.from(
     LexiconListFiltersModel filters, {
     required String search,
     required String lettersText,
+    required int? maxLetters,
   }) {
-    final trimmedSearch = search.trim();
-    String? lettersOp;
-    int? lettersVal;
-    final letters = lettersText.trim();
-    if (letters.isNotEmpty) {
-      final parsed = int.tryParse(letters);
-      if (parsed != null && parsed >= 1 && parsed <= 100) {
-        lettersOp = filters.lettersCompareOp;
-        lettersVal = parsed;
-      }
-    }
+    final letters = LexiconLettersFilter.parse(
+      lettersText,
+      maxLetters: maxLetters,
+    ).value;
     return LexiconListQuery._(
       language: filters.langFilter,
       source: filters.sourceFilter,
       category: filters.categoryFilter,
-      normalizedSearch: trimmedSearch.isEmpty ? null : trimmedSearch,
+      search: search,
       pendingOnly:
           filters.sourceFilter == DictionaryRepository.kLexiconPendingFilter,
-      lettersCountOp: lettersOp,
-      lettersCountValue: lettersVal,
+      lettersCountOp: letters == null ? null : filters.lettersCompareOp,
+      lettersCountValue: letters,
       diacriticMarksFilter: filters.diacriticMarksFilter,
     );
   }
@@ -53,7 +48,7 @@ class LexiconListQuery {
   final String? language;
   final String? source;
   final String? category;
-  final String? normalizedSearch;
+  final String search;
   final bool pendingOnly;
   final String? lettersCountOp;
   final int? lettersCountValue;
@@ -64,7 +59,7 @@ class LexiconListQuery {
         language: language,
         source: source,
         category: category,
-        normalizedSearch: normalizedSearch,
+        search: search,
         pendingOnly: pendingOnly,
         lettersCountOp: lettersCountOp,
         lettersCountValue: lettersCountValue,
@@ -79,7 +74,7 @@ class LexiconListQuery {
     language: language,
     source: source,
     category: category,
-    normalizedSearch: normalizedSearch,
+    search: search,
     pendingOnly: pendingOnly,
     lettersCountOp: lettersCountOp,
     lettersCountValue: lettersCountValue,

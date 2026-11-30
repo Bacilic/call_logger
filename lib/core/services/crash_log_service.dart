@@ -14,6 +14,7 @@ import 'session_liveness_keeper.dart';
 import 'session_liveness_mark.dart';
 import 'station_name.dart';
 import 'station_shutdown_request.dart';
+import '../utils/calendar_day.dart';
 
 /// Καταγραφή σφαλμάτων, εκκινήσεων και κλεισιμάτων σε ημερήσια αρχεία δίπλα
 /// στη βάση — μία εγγραφή [LogRecord] ανά γραμμή.
@@ -426,7 +427,7 @@ class CrashLogService {
                 today.year,
                 today.month,
                 today.day,
-              ).subtract(Duration(days: retention - 1)),
+              ).addCalendarDays(-(retention - 1)),
         write: (path, content) => _enqueueWrite(path, content, append: true),
       );
     } catch (_) {
@@ -821,8 +822,11 @@ class CrashLogService {
 
 /// Πώς γράφεται ένα αρχείο του ημερολογίου — αντικαθίσταται στα τεστ με
 /// φάκελο που δεν απαντά.
-typedef LogFileWriter =
-    Future<void> Function(String path, String content, {required bool append});
+typedef LogFileWriter = Future<void> Function(
+  String path,
+  String content, {
+  required bool append,
+});
 
 class _DedupState {
   int detailedCount = 0;

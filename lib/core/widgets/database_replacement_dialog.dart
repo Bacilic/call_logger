@@ -18,6 +18,9 @@ Future<void> showDatabaseReplacementDialog({
   required String? databasePath,
   Future<void> Function()? onReconnected,
 }) async {
+  // Ο καθαρισμός της ειδοποίησης και ο νέος φρουρός δεν εξαρτώνται από την
+  // οθόνη που άνοιξε τον διάλογο (`FlowAnchor`).
+  final container = ProviderScope.containerOf(context, listen: false);
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -42,7 +45,7 @@ Future<void> showDatabaseReplacementDialog({
     ),
   );
 
-  ref.read(databaseReplacementNoticeProvider.notifier).clear();
+  container.read(databaseReplacementNoticeProvider.notifier).clear();
 
   if (!context.mounted) return;
   await completeDatabaseSwitch(
@@ -57,5 +60,5 @@ Future<void> showDatabaseReplacementDialog({
   // κάθε σφάλμα βάσης — οπότε μια πραγματικά φθαρμένη βάση θα έσβηνε σιωπηλά
   // αντί να φτάσει στον χρήστη. Μετά το ξανάνοιγμα υπάρχει και νέα αφετηρία
   // ταυτότητας, άρα ο νέος φρουρός ξεκινά με σωστή εικόνα.
-  ref.invalidate(databaseReplacementWatchdogProvider);
+  container.invalidate(databaseReplacementWatchdogProvider);
 }

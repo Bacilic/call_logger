@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/flow_anchor.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../models/catalog_accepted_findings.dart';
 import '../../models/catalog_validation_finding.dart';
@@ -152,7 +153,9 @@ class _ValidationRulesViewState extends ConsumerState<ValidationRulesView> {
   Future<void> _runScan({bool recheckPaths = true}) async {
     setState(() => _scanning = true);
     try {
-      final findings = await CatalogScanRunner.scan(ref);
+      final findings = await CatalogScanRunner.scan(
+        FlowAnchor.of(context).container,
+      );
       final accepted = await CatalogFindingAcceptance.load();
       final pathScan = recheckPaths
           ? await findInvalidConfiguredPaths()

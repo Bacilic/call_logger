@@ -108,10 +108,7 @@ Future<void> _editWord(WidgetTester tester, String from, String to) async {
 }
 
 Future<void> _search(WidgetTester tester, String text) async {
-  await tester.enterText(
-    find.widgetWithText(TextField, 'Αναζήτηση (normalized)'),
-    text,
-  );
+  await tester.enterText(find.widgetWithText(TextField, 'Αναζήτηση'), text);
   await tester.pump(const Duration(milliseconds: 350));
   await _settle(tester);
 }
@@ -157,6 +154,108 @@ void main() {
 
     expect(_words(tester), ['Βήτα']);
     expect(find.text('Σύνολο: 1'), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets(
+    'η λέξη βρίσκεται όπως κι αν γραφτεί, στο Πλήρες και στο πρόχειρο',
+    (tester) async {
+      await _pumpScreen(tester);
+      await tester.runAsync(() async {
+        final db = await DatabaseHelper.instance.database;
+        Future<void> full(String word, String norm) =>
+            db.insert('full_dictionary', {
+              'word': word,
+              'normalized_word': norm,
+              'source': 'imported',
+              'language': 'el',
+              'category': 'Γενική',
+              'letters_count': norm.length,
+            });
+        await full('Νοσοκομείος', 'νοσοκομειος');
+        await full('αϋπνίες', 'αυπνιες');
+        await db.insert('user_dictionary', {
+          'word': 'γιατρος',
+          'display_word': 'Γιατρός',
+          'language': 'el',
+          'letters_count': 7,
+        });
+      });
+
+      const expected = {
+        'Νοσοκομείος': 'Νοσοκομείος',
+        'νοσοκομείος': 'Νοσοκομείος',
+        'ΝΟΣΟΚΟΜΕΙΟΣ': 'Νοσοκομείος',
+        'νοσοκομειος': 'Νοσοκομείος',
+        'αϋπνίες': 'αϋπνίες',
+        'ΑΥΠΝΙΕΣ': 'αϋπνίες',
+        'Γιατρός': 'Γιατρός',
+        'ΓΙΑΤΡΟΣ': 'Γιατρός',
+      };
+      for (final entry in expected.entries) {
+        await _search(tester, entry.key);
+        expect(_words(tester), [entry.value], reason: entry.key);
+        expect(find.text('Σύνολο: 1'), findsOneWidget, reason: entry.key);
+      }
+      await _finish(tester);
+    },
+  );
+
+  testWidgets(
+    'λέξη που βρέθηκε με κεφαλαία μένει στη λίστα μετά από αλλαγή κατηγορίας',
+    (tester) async {
+      await _pumpScreen(tester);
+      await _search(tester, 'ΒΉΤΑ');
+      expect(_words(tester), ['Βήτα']);
+
+      await tester.tap(
+        find.descendant(
+          of: _rowOf('Βήτα'),
+          matching: find.byType(DropdownButton<String>),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Όνομα').last);
+      await tester.pump(const Duration(milliseconds: 300));
+      await _settle(tester);
+
+      expect(_words(tester), ['Βήτα']);
+      expect(_rows(tester).single['cat'], 'Όνομα');
+      await _finish(tester);
+    },
+  );
+
+  testWidgets('αριθμός πάνω από τη μεγαλύτερη λέξη: μήνυμα, όχι σιωπή', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    Future<void> letters(String text) async {
+      await tester.enterText(find.widgetWithText(TextField, 'Αριθμός'), text);
+      await tester.pump(const Duration(milliseconds: 400));
+      await _settle(tester);
+    }
+
+    // Οι λέξεις του τεστ έχουν 4 και 5 γράμματα, η μία στο πρόχειρο.
+    await letters('5');
+    expect(_words(tester), ['Γάμμα', 'Δέλτα']);
+    expect(find.textContaining('Γράψτε από 1 έως'), findsNothing);
+
+    for (final text in ['6', '150', '0']) {
+      await letters(text);
+      expect(
+        find.textContaining('Γράψτε από 1 έως 5'),
+        findsOneWidget,
+        reason: text,
+      );
+      expect(_words(tester), hasLength(4), reason: text);
+    }
+
+    // Μεγαλύτερη λέξη στο λεξικό: το όριο την ακολουθεί χωρίς επανεκκίνηση.
+    await _editWord(tester, 'Αλφα', 'Αλφάβητος');
+    expect(find.textContaining('Γράψτε από 1 έως 9'), findsOneWidget);
+    await letters('9');
+    expect(_words(tester), ['Αλφάβητος']);
+    expect(find.textContaining('Γράψτε από 1 έως'), findsNothing);
     await _finish(tester);
   });
 

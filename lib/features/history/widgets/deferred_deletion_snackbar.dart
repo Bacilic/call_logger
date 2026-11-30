@@ -32,6 +32,9 @@ DeferredDeletionRunner scheduleDeferredDeletionWithUndo({
     deferredActions: deferredActions,
     label: label,
     execute: execute,
+    // Αν η διαγραφή οριστικοποιηθεί λόγω αλλαγής βάσης και αποτύχει, το ίδιο
+    // μήνυμα ξαναλέγεται στη σύνοψη της αλλαγής.
+    failureMessage: failureMessage,
     onFinished: (success) {
       snackbar.close();
       messenger.showSnackBar(

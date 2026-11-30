@@ -58,7 +58,8 @@ const String kCallEntityFilterJoins = '''
 ///   αυτό από κλειστή λίστα. Η αναζήτηση με τηλέφωνο γίνεται μέσα στη λίστα
 ///   προτάσεων, όχι εδώ: εκεί ο χρήστης πληκτρολογεί «2534» και διαλέγει τον
 ///   άνθρωπο, και το φίλτρο φεύγει με το όνομά του.
-/// - **εξοπλισμός**: μερικός κωδικός — τα «5010» και «501» πρέπει να βρίσκουν.
+/// - **εξοπλισμός**: μερικός κωδικός — τα «5010» και «501» πρέπει να βρίσκουν,
+///   και το «εκτ-12» το «ΕΚΤ-12».
 void appendCallEntityFilters(
   List<String> whereClauses,
   List<Object?> args, {
@@ -85,10 +86,26 @@ void appendCallEntityFilters(
 
   final code = equipmentCode?.trim();
   if (code != null && code.isNotEmpty) {
-    whereClauses.add('$kCallEquipmentExpr ${SqlLike.op}');
-    args.add(SqlLike.contains(code));
+    whereClauses.add('$kCallEquipmentExpr ${SqlTextContains.op}');
+    args.add(SqlTextContains.pattern(code));
   }
 }
+
+/// Προσθέτει τη γενική αναζήτηση κλήσεων: η κλήση οφείλει να περιέχει **όλες**
+/// τις λέξεις, με όποια σειρά και σε όποιο πεδίο της.
+///
+/// Μία για κάθε οθόνη που ψάχνει κλήσεις, για τον ίδιο λόγο με τα φίλτρα από
+/// πάνω.
+void appendCallSearchFilter(
+  List<String> whereClauses,
+  List<Object?> args, {
+  String? keyword,
+}) => SqlSearch.appendAllWords(
+  whereClauses,
+  args,
+  column: 'calls.search_index',
+  query: keyword,
+);
 
 /// Προσθέτει το κριτήριο «κατηγορία κλήσης» σε ένα ερώτημα κλήσεων.
 ///

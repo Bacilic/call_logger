@@ -11,15 +11,21 @@ class PhoneDeptAdd {
   final String phoneNumber;
 }
 
-/// Ζεύγος εξοπλισμού + τμήματος που τέθηκε από `null` → dept κατά τη διαγραφή.
+/// Εξοπλισμός που πήρε τμήμα κατά τη διαγραφή: από [previousDepartmentId]
+/// στο [departmentId]. Η αναίρεση τον γυρίζει στο [previousDepartmentId] —
+/// ο εξοπλισμός έχει πάντα τμήμα, οπότε το «πριν» δεν είναι ποτέ σιωπηρά κενό.
 class EquipmentDeptSet {
   const EquipmentDeptSet({
     required this.equipmentId,
     required this.departmentId,
+    required this.previousDepartmentId,
   });
 
   final int equipmentId;
   final int departmentId;
+
+  /// Το τμήμα πριν από τη διαγραφή· null μόνο για παλιά δεδομένα χωρίς τμήμα.
+  final int? previousDepartmentId;
 }
 
 /// Φάκελος αναίρεσης διαγραφής υπαλλήλου (υπάλληλος + τηλέφωνα + εξοπλισμός).
@@ -159,9 +165,10 @@ Future<void> applyUserDeletionUndoInTxn(
     for (final set in record.equipmentDeptSets) {
       final code = await _equipmentCodeById(txn, set.equipmentId);
       if (code == null) continue;
-      await equipment.clearEquipmentSharedDepartment(
+      await equipment.restoreEquipmentDepartment(
         code,
-        set.departmentId,
+        from: set.departmentId,
+        to: set.previousDepartmentId,
         executor: txn,
       );
     }

@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/database/category_repository.dart';
 import '../../../../core/database/calls_search_index.dart';
 import '../../../../core/database/database_helper.dart';
+import '../../../../core/utils/display_text_sort.dart';
+import '../../../../core/utils/search_text_normalizer.dart';
 import '../../../../core/utils/spell_check.dart';
 import '../../../../core/utils/user_facing_error_messages.dart';
 import '../../../history/providers/history_provider.dart';
@@ -25,6 +27,16 @@ import '../../provider/call_entry_provider.dart';
     }
   }
   return null;
+}
+
+/// Οι κατηγορίες που προτείνονται για το [query], αλφαβητικά· όλες με κενό.
+List<String> categoryOptionsMatching(List<String> all, String query) {
+  final q = SearchTextNormalizer.normalizeForSearch(query);
+  return [
+    for (final name in all)
+      if (q.isEmpty || SearchTextNormalizer.matchesNormalizedQuery(name, q))
+        name,
+  ]..sort(compareDisplayText);
 }
 
 /// Πεδίο αυτόματης συμπλήρωσης κατηγορίας (`categories`) με `category_id` όταν ταιριάζει.
@@ -58,15 +70,6 @@ class _CategoryAutocompleteFieldState
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
-  }
-
-  List<String> _sortedOptions(List<String> all, String query) {
-    final q = query.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? List<String>.from(all)
-        : all.where((c) => c.toLowerCase().contains(q)).toList();
-    filtered.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return filtered;
   }
 
   void _setControllerText(TextEditingController controller, String value) {
@@ -183,7 +186,10 @@ class _CategoryAutocompleteFieldState
               textEditingController: _controller,
               displayStringForOption: (option) => option,
               optionsBuilder: (TextEditingValue tev) {
-                final options = _sortedOptions(allCategoryNames, tev.text);
+                final options = categoryOptionsMatching(
+                  allCategoryNames,
+                  tev.text,
+                );
                 final trimmed = tev.text.trim();
                 // Με κενό πεδίο πάντα δείχνουμε πλήρη λίστα: αποφεύγει race όπου το
                 // optionsBuilder τρέχει πριν το onChanged μηδενίσει το suppress μετά από επιλογή.
@@ -217,7 +223,7 @@ class _CategoryAutocompleteFieldState
                         if (event is! KeyDownEvent) {
                           return KeyEventResult.ignored;
                         }
-                        final options = _sortedOptions(
+                        final options = categoryOptionsMatching(
                           allCategoryNames,
                           textEditingController.text,
                         );
@@ -326,7 +332,7 @@ class _CategoryAutocompleteFieldState
                           _pushCategoryState(value, entries);
                         },
                         onSubmitted: (value) {
-                          final options = _sortedOptions(
+                          final options = categoryOptionsMatching(
                             allCategoryNames,
                             value,
                           );
@@ -386,9 +392,9 @@ class _CategoryAutocompleteFieldState
                               final isActive = _keyboardOptionIndex == index;
                               return ColoredBox(
                                 color: isActive
-                                    ? Theme.of(
-                                        context,
-                                      ).colorScheme.primaryContainer
+                                    ? Theme.of(context)
+                                          .colorScheme
+                                          .primaryContainer
                                     : Colors.transparent,
                                 child: ListTile(
                                   dense: true,

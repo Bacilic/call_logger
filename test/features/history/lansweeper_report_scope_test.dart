@@ -48,6 +48,21 @@ void main() {
       expect(filter.dateTo, DateTime(2026, 7, 31));
     });
 
+    // Η Κυριακή 29/03/2026 έχει 23 ώρες: η Δευτέρα μείον 24 ώρες έπεφτε στο
+    // Σάββατο, και το «7 ημέρες» έπιανε οκτώ.
+    test('«Χθες» και «7 ημέρες» μετά την αλλαγή ώρας του Μαρτίου', () {
+      final monday = DateTime(2026, 3, 30, 10);
+      final yesterday = const LansweeperReportScope.range(
+        LansweeperReportRange.yesterday,
+      ).resolveFilter(monday);
+      expect(yesterday.dateFrom, DateTime(2026, 3, 29));
+
+      final week = const LansweeperReportScope.range(
+        LansweeperReportRange.last7Days,
+      ).resolveFilter(monday);
+      expect(week.dateFrom, DateTime(2026, 3, 24));
+    });
+
     test('«7 ημέρες» μετράει τη σημερινή μέσα στις επτά', () {
       final filter = const LansweeperReportScope.range(
         LansweeperReportRange.last7Days,
@@ -73,9 +88,8 @@ void main() {
         department: 'Γραμματεία ΤΕΠ',
       );
 
-      final filter = LansweeperReportScope.dashboard(
-        dashboard,
-      ).resolveFilter(now);
+      final filter = LansweeperReportScope.dashboard(dashboard)
+          .resolveFilter(now);
 
       expect(filter.dateFrom, DateTime(2026, 6, 5));
       expect(filter.dateTo, DateTime(2026, 7, 28));
@@ -87,15 +101,13 @@ void main() {
     test('κάθε προκαθορισμένο διάστημα έχει το δικό του όνομα', () {
       expect(LansweeperReportScope.today.label, 'Σήμερα');
       expect(
-        const LansweeperReportScope.range(
-          LansweeperReportRange.yesterday,
-        ).label,
+        const LansweeperReportScope.range(LansweeperReportRange.yesterday)
+            .label,
         'Χθες',
       );
       expect(
-        const LansweeperReportScope.range(
-          LansweeperReportRange.last7Days,
-        ).label,
+        const LansweeperReportScope.range(LansweeperReportRange.last7Days)
+            .label,
         '7 ημέρες',
       );
       expect(

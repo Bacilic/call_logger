@@ -52,7 +52,7 @@ List<SessionLivenessMark> freshMarksFromOtherStations({
 }) {
   return [
     for (final mark in marks)
-      if (now.difference(mark.lastSeen) < OperatorPresence.onlineWindow &&
+      if (mark.isFreshAt(now) &&
           mark.holdsDatabase(myDatabase) &&
           !mark.isSameRunAs(station: myStation, instance: myInstance))
         mark,
@@ -200,7 +200,9 @@ Duration? shutdownRequestArrivalIn(
   Duration pulse = const Duration(minutes: 1),
 }) {
   if (!mark.listensForShutdownRequests) return null;
-  final arrival = mark.lastSeen.add(pulse);
+  // Ρολόι του σταθμού μπροστά: η ώρα του ίχνους δεν λέει πότε έγινε ο παλμός,
+  // η πρώτη ματιά μας το λέει με απόκλιση το πολύ ενός παλμού.
+  final arrival = mark.lastSeenMeasuredAt(now).add(pulse);
   final wait = arrival.difference(now);
   if (wait.isNegative) return null;
   return wait;

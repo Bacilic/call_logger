@@ -10,8 +10,11 @@ import '../../../core/providers/settings_provider.dart';
 import '../../history/providers/lansweeper_settings_provider.dart';
 import '../../operators/providers/operator_directory_providers.dart';
 import '../models/task.dart';
+import '../models/task_color_palette.dart';
+import '../models/task_due_state.dart';
 import '../models/task_settings_config.dart';
 import '../providers/pending_task_delete_provider.dart';
+import '../providers/task_appearance_provider.dart';
 import '../providers/task_settings_config_provider.dart';
 import '../providers/tasks_provider.dart';
 import '../utils/task_completion_summary.dart';
@@ -20,6 +23,7 @@ import '../widgets/task_card_callbacks.dart';
 import '../widgets/task_card_quick_actions.dart';
 import '../widgets/task_card_solution_zone.dart';
 import '../widgets/task_card_summary.dart';
+import '../widgets/task_due_badge.dart';
 import '../services/task_print_launcher.dart';
 import '../widgets/task_print_preview_dialog.dart';
 import '../widgets/task_lansweeper_dialog.dart';
@@ -91,20 +95,28 @@ class TaskCard extends ConsumerStatefulWidget {
     onSaveAsPdf: onSaveAsPdf,
   );
 
-  /// Χρωματική κωδικοποίηση: κόκκινο (καθυστέρηση), πορτοκαλί (υψηλή προτεραιότητα), πράσινο (&lt; 1 ώρα).
-  static Color? _cardColor(Task task, ColorScheme scheme) {
-    if (task.isOverdue) {
-      return scheme.errorContainer.withValues(alpha: 0.45);
-    }
-    if (task.priority != null && task.priority! > 0) {
-      return scheme.tertiaryContainer.withValues(alpha: 0.5);
-    }
-    final due = task.dueDateTime;
-    if (due != null) {
-      final diff = due.difference(DateTime.now());
-      if (diff.isNegative == false && diff.inMinutes < 60) {
-        return scheme.primaryContainer.withValues(alpha: 0.4);
-      }
+  /// Το φόντο της κάρτας στη «Ουδέτερη» παλέτα: κόκκινο (καθυστέρηση), ροζ
+  /// (υψηλή προτεραιότητα), μωβ (κοντά στη λήξη).
+  ///
+  /// Αδιαφανές: ένα μισοδιάφανο φόντο αφήνει τη σκιά της κάρτας να φαίνεται από
+  /// κάτω και το κόκκινο βγαίνει γκριζοκαφέ.
+  static Color? _classicCardColor(Task task, DateTime now, ColorScheme scheme) {
+    final state = TaskDueState.of(
+      task,
+      now: now,
+      threshold: const TaskAppearance(palette: TaskColorPalette.classic)
+          .effectiveDueSoon,
+    );
+    Color over(Color color, double alpha) => Color.alphaBlend(
+      color.withValues(alpha: alpha),
+      scheme.surfaceContainerLow,
+    );
+
+    if (state == TaskDueState.closed) return null;
+    if (state == TaskDueState.overdue) return over(scheme.errorContainer, 0.45);
+    if ((task.priority ?? 0) > 0) return over(scheme.tertiaryContainer, 0.5);
+    if (state == TaskDueState.dueSoon) {
+      return over(scheme.primaryContainer, 0.4);
     }
     return null;
   }
@@ -115,6 +127,26 @@ class TaskCard extends ConsumerStatefulWidget {
 
 class _TaskCardState extends ConsumerState<TaskCard> {
   bool _showSolution = false;
+
+  /// Η προθεσμία περνά χωρίς να αλλάξει κάτι στη βάση: χωρίς αυτό, η κάρτα θα
+  /// έμενε «Εμπρόθεσμη» ώσπου να την ξαναζωγραφίσει κάτι άλλο.
+  late final Timer _dueClock;
+
+  @override
+  void initState() {
+    super.initState();
+    _dueClock = Timer.periodic(const Duration(minutes: 1), (_) {
+      final active =
+          TaskStatusX.fromString(widget.task.status) != TaskStatus.closed;
+      if (mounted && active) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _dueClock.cancel();
+    super.dispose();
+  }
 
   /// Στέλνει το φύλλο στον εκτυπωτή — με ή χωρίς στάση στην προεπισκόπηση.
   ///
@@ -188,62 +220,86 @@ class _TaskCardState extends ConsumerState<TaskCard> {
         task.id != null &&
         pendingDeleteTaskId == task.id;
 
+    // Όσο φορτώνει η προτίμηση, η κάρτα μένει ουδέτερη: ένα άλλο χρώμα για
+    // ένα καρέ θα αναβόσβηνε σε όποιον έχει διαλέξει διαφορετική παλέτα.
+    final appearance = ref.watch(taskAppearanceProvider).value;
+    final now = DateTime.now();
+    final dueBadge = appearance == null
+        ? null
+        : TaskDueBadge.forTask(task, appearance: appearance, now: now);
+    final dueColors = dueBadge?.colors;
+
     Widget card = Card(
       elevation: 1,
-      color: TaskCard._cardColor(task, theme.colorScheme),
+      color:
+          dueColors?.background ??
+          (appearance?.palette == TaskColorPalette.classic
+              ? TaskCard._classicCardColor(task, now, theme.colorScheme)
+              : null),
+      clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: TaskCardSummary(task: task)),
-                const SizedBox(width: 12),
-                TaskCardActions(
-                  task: task,
-                  callbacks: callbacks,
-                  ticketViewUrlTemplate: ticketViewUrlTemplate,
-                  status: status,
-                  assigneeName: assignedId == null
-                      ? null
-                      : operatorDisplayNameFor(operatorNames, assignedId),
-                  creatorName: creatorId == null
-                      ? null
-                      : operatorDisplayNameFor(operatorNames, creatorId),
-                  closerName: closerId == null
-                      ? null
-                      : operatorDisplayNameFor(operatorNames, closerId),
-                  operatorAvatars: operatorAvatars,
-                  disabledOperatorIds: disabledOperatorIds,
-                  deleteMenuEnabled: pendingDeleteTaskId == null,
-                  hasSolution: hasSolution,
-                  showSolution: _showSolution,
-                  onToggleSolution: () =>
-                      setState(() => _showSolution = !_showSolution),
+      child: Container(
+        // Η λωρίδα της κατάστασης, αριστερά.
+        decoration: dueColors == null
+            ? null
+            : BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: dueColors.bar, width: 7),
                 ),
-              ],
+              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: TaskCardSummary(task: task)),
+                  const SizedBox(width: 12),
+                  TaskCardActions(
+                    task: task,
+                    callbacks: callbacks,
+                    ticketViewUrlTemplate: ticketViewUrlTemplate,
+                    status: status,
+                    dueBadge: dueBadge,
+                    assigneeName: assignedId == null
+                        ? null
+                        : operatorDisplayNameFor(operatorNames, assignedId),
+                    creatorName: creatorId == null
+                        ? null
+                        : operatorDisplayNameFor(operatorNames, creatorId),
+                    closerName: closerId == null
+                        ? null
+                        : operatorDisplayNameFor(operatorNames, closerId),
+                    operatorAvatars: operatorAvatars,
+                    disabledOperatorIds: disabledOperatorIds,
+                    deleteMenuEnabled: pendingDeleteTaskId == null,
+                    hasSolution: hasSolution,
+                    showSolution: _showSolution,
+                    onToggleSolution: () =>
+                        setState(() => _showSolution = !_showSolution),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (hasSolution && _showSolution)
-            TaskCardSolutionZone(completion: completion, isClosed: isClosed),
-          if (task.isQuickAdd)
-            TaskCardQuickActions(
-              task: task,
-              callbacks: callbacks,
-              onEntityEdited: _handleEntityEdited,
-            ),
-        ],
+            if (hasSolution && _showSolution)
+              TaskCardSolutionZone(completion: completion, isClosed: isClosed),
+            if (task.isQuickAdd)
+              TaskCardQuickActions(
+                task: task,
+                callbacks: callbacks,
+                onEntityEdited: _handleEntityEdited,
+              ),
+          ],
+        ),
       ),
     );
 
     if (isPendingDeleteSelf) {
       card = CompactTooltip(
-        message:
-            'Εκκρεμεί η διαγραφή· πατήστε «Αναίρεση» στο μήνυμα κάτω για επαναφορά',
+        message: 'Εκκρεμεί η διαγραφή· πατήστε «Αναίρεση» στο μήνυμα κάτω για επαναφορά',
         child: AbsorbPointer(
           absorbing: true,
           child: Opacity(opacity: 0.5, child: card),
@@ -325,9 +381,8 @@ class _TaskCardState extends ConsumerState<TaskCard> {
       );
     } on TaskSaveException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 }

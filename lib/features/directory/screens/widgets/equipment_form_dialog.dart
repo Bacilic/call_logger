@@ -5,6 +5,8 @@ import 'directory_conflict_dialog.dart';
 
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/database/department_repository.dart';
+import '../../../../core/providers/flow_anchor.dart';
+import '../../../../core/services/crash_log_service.dart';
 import '../../../../core/widgets/database_persistence_error_snackbar.dart';
 import '../../../../core/widgets/dialog_scrollable_content.dart';
 import '../../../../core/widgets/draggable_dialog_shell.dart';
@@ -669,6 +671,9 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
   }
 
   Future<void> _savePersist() async {
+    // Οι εγγραφές κρατούν όσο απαντά η βάση· αν η φόρμα κλείσει στο μεταξύ, η
+    // ανανέωση της οθόνης κλήσεων γίνεται ούτως ή άλλως.
+    final container = FlowAnchor.of(context).container;
     final asyncLookup = ref.read(lookupServiceProvider);
     final lookup = asyncLookup.value?.service;
     final ownerText = ownerController.text.trim();
@@ -784,9 +789,8 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
           releaseOtherOwners: releaseOtherOwners,
         ),
       );
-      if (!mounted) return;
       if (!saved) {
-        showDirectorySaveCancelledSnackBar(context);
+        if (mounted) showDirectorySaveCancelledSnackBar(context);
         return;
       }
       final savedMessage = await _buildEditSaveConfirmationMessage(
@@ -794,53 +798,57 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
         catalog: catalog,
         newRemoteParams: remoteParamsMap,
       );
-      try {
-        ref.invalidate(lookupServiceProvider);
-        await refreshSelectedEquipmentInAllSelectors(ref);
-      } catch (_) {
-        if (!mounted) return;
-        widget.onSaved?.call();
-        closeForm(true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Αποθηκεύτηκε, αλλά η οθόνη κλήσεων ίσως δείχνει παλιές τιμές — επιλέξτε ξανά τον εξοπλισμό.',
-            ),
-            backgroundColor: Colors.orange,
-          ),
-        );
-        return;
-      }
+      final callsRefreshed = await _refreshCallSelectorsAfterSave(container);
       if (!mounted) return;
-      widget.onSaved?.call();
-      closeForm(true);
-      showSaveConfirmationSnackBar(context, savedMessage);
+      _closeAfterSave(callsRefreshed: callsRefreshed, message: savedMessage);
       return;
     }
     await widget.notifier.addEquipment(equipment, ownerUserId: userId);
+    final callsRefreshed = await _refreshCallSelectorsAfterSave(container);
     if (!mounted) return;
+    _closeAfterSave(
+      callsRefreshed: callsRefreshed,
+      message: 'Δημιουργήθηκε εξοπλισμός «$code»',
+    );
+  }
+
+  /// Η εγγραφή έγινε: η οθόνη κλήσεων οφείλει να δει τις νέες τιμές ακόμη κι
+  /// αν η φόρμα έκλεισε στο μεταξύ, γι' αυτό δουλεύει με τον κάτοχο των
+  /// providers και όχι με το `ref` της φόρμας (`FlowAnchor`). `false` όταν η
+  /// ανανέωση απέτυχε.
+  Future<bool> _refreshCallSelectorsAfterSave(
+    ProviderContainer container,
+  ) async {
     try {
-      ref.invalidate(lookupServiceProvider);
-      await refreshSelectedEquipmentInAllSelectors(ref);
-    } catch (_) {
-      if (!mounted) return;
-      widget.onSaved?.call();
-      closeForm(true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Αποθηκεύτηκε, αλλά η οθόνη κλήσεων ίσως δείχνει παλιές τιμές — επιλέξτε ξανά τον εξοπλισμό.',
-          ),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
+      container.invalidate(lookupServiceProvider);
+      await refreshSelectedEquipmentInAllSelectorsOn(container);
+      return true;
+    } catch (error, stack) {
+      // Ο χρήστης βλέπει την προειδοποίηση· η αιτία μένει στο αρχείο
+      // σφαλμάτων, αλλιώς δεν υπάρχει τρόπος να βρεθεί γιατί έγινε.
+      CrashLogService.instanceOrNull?.logError(error, stack, fatal: false);
+      return false;
     }
-    if (!mounted) return;
+  }
+
+  void _closeAfterSave({
+    required bool callsRefreshed,
+    required String message,
+  }) {
     widget.onSaved?.call();
     closeForm(true);
-    final createMessage = 'Δημιουργήθηκε εξοπλισμός «$code»';
-    showSaveConfirmationSnackBar(context, createMessage);
+    if (callsRefreshed) {
+      showSaveConfirmationSnackBar(context, message);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Αποθηκεύτηκε, αλλά η οθόνη κλήσεων ίσως δείχνει παλιές τιμές — επιλέξτε ξανά τον εξοπλισμό.',
+        ),
+        backgroundColor: Colors.orange,
+      ),
+    );
   }
 
   Future<String> _buildEditSaveConfirmationMessage({

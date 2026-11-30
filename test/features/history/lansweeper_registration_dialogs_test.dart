@@ -388,6 +388,27 @@ void main() {
       await _closeDialogAction(tester, 'Άκυρο');
     });
 
+    testWidgets('ο αριθμός αιτήματος δέχεται μόνο ψηφία', (tester) async {
+      String? result;
+
+      await _pumpDialogHost(
+        tester,
+        onOpen: (context) async {
+          result = await showLansweeperOptionalTicketIdDialog(
+            context,
+            prefilled: '',
+            title: 'Ticket Lansweeper',
+          );
+        },
+      );
+      await _openDialog(tester);
+
+      await tester.enterText(find.byType(TextField), '17.132abc');
+      await _closeDialogAction(tester, 'Αποθήκευση');
+
+      expect(result, '17132');
+    });
+
     testWidgets('«Αποθήκευση» επιστρέφει trimmed ticketId', (tester) async {
       String? result;
 
@@ -431,6 +452,30 @@ void main() {
   });
 
   group('showLansweeperManualMarkDialog', () {
+    testWidgets('ο αριθμός αιτήματος δέχεται μόνο ψηφία', (tester) async {
+      ({String ticketId, String comment})? result;
+
+      await _pumpDialogHost(
+        tester,
+        onOpen: (context) async {
+          result = await showLansweeperManualMarkDialog(
+            context,
+            initialTicket: '',
+          );
+        },
+      );
+      await _openDialog(tester);
+
+      final fields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.at(0), 'abc');
+      await _closeDialogAction(tester, 'Αποθήκευση');
+
+      expect(result?.ticketId, '', reason: 'το κενό μένει δεκτό');
+    });
+
     testWidgets('«Αποθήκευση» δίνει trimmed ticketId και raw comment', (
       tester,
     ) async {

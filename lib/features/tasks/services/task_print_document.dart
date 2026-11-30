@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/history_entity_display_utils.dart';
 import '../models/task.dart';
 import '../utils/task_completion_summary.dart';
 
@@ -127,13 +128,28 @@ TaskPrintDocument buildTaskPrintDocument(Task task) {
     description: clean(task.description) ?? '',
     fields: [
       if (clean(task.userText) != null)
-        TaskPrintField('Ποιος', clean(task.userText)!),
+        TaskPrintField(
+          'Ποιος',
+          _withDeletedMark(clean(task.userText)!, task.callerLinkedDeleted),
+        ),
       if (clean(task.departmentText) != null)
-        TaskPrintField('Πού', clean(task.departmentText)!),
+        TaskPrintField(
+          'Πού',
+          _withDeletedMark(
+            clean(task.departmentText)!,
+            task.departmentLinkedDeleted,
+          ),
+        ),
       if (clean(task.phoneText) != null)
         TaskPrintField('Τηλέφωνο', clean(task.phoneText)!, emphasized: true),
       if (clean(task.equipmentText) != null)
-        TaskPrintField('Εξοπλισμός', clean(task.equipmentText)!),
+        TaskPrintField(
+          'Εξοπλισμός',
+          _withDeletedMark(
+            clean(task.equipmentText)!,
+            task.equipmentLinkedDeleted,
+          ),
+        ),
     ],
     snoozes: [
       for (final (index, entry) in task.snoozeEntries.indexed)
@@ -154,3 +170,13 @@ TaskPrintDocument buildTaskPrintDocument(Task task) {
     linkLine: linkParts.isEmpty ? null : linkParts.join(' · '),
   );
 }
+
+/// Στο χαρτί, ό,τι έχει διαγραφεί από τον Κατάλογο γράφεται με
+/// «(διαγραμμένο)» — η ίδια σύμβαση με την κάρτα της εκκρεμότητας. Όποιος
+/// πάει στο τμήμα με το φύλλο πρέπει να ξέρει ότι το όνομα ίσως δεν ισχύει.
+String _withDeletedMark(String text, bool deleted) =>
+    historyDeletedDisplayLabel(
+      text,
+      isDeleted: deleted,
+      deletedSuffix: kCatalogEntityDeletedSuffix,
+    );

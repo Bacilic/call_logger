@@ -189,7 +189,7 @@ void main() {
 
       expect(find.text('Αναβολή'), findsWidgets);
       expect(find.text('+1 ώρα'), findsOneWidget);
-      expect(find.text('Μέσα στο ωράριο'), findsOneWidget);
+      expect(find.text('+1 ώρα εντός ωρών'), findsOneWidget);
       expect(find.text('Επόμενη εργάσιμη'), findsOneWidget);
       expect(find.text('Άλλη ημερομηνία…'), findsOneWidget);
       await flushCallLoggerSqfliteLockTimers(tester);

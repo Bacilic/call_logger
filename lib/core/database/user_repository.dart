@@ -458,9 +458,9 @@ class UserRepository {
       n = await txn.update('users', map, where: 'id = ?', whereArgs: [id]);
     }
     if (phonesRaw != null) {
+      // Ξαναχτίζει και το κείμενο αναζήτησης των κλήσεων, με το νέο όνομα.
       await _support.replaceUserPhonesInTxn(txn, id, _phoneListOf(phonesRaw));
-    }
-    if (map.isNotEmpty || phonesRaw != null) {
+    } else if (map.isNotEmpty) {
       await CallsSearchIndex(db).rebuildSearchIndexForCallsByCallerId(txn, id);
     }
     if (!recordAudit) return n;
@@ -732,18 +732,6 @@ class UserRepository {
     return sortedForDisplay(out, (e) => [e.codeEquipment]);
   }
 
-  Future<void> _unlinkUserFromPhoneInTxn(
-    DatabaseExecutor txn,
-    int userId,
-    int phoneId,
-  ) async {
-    await txn.delete(
-      'user_phones',
-      where: 'user_id = ? AND phone_id = ?',
-      whereArgs: [userId, phoneId],
-    );
-  }
-
   /// Soft-delete υπαλλήλων με πλήρες audit συνδέσεων.
   ///
   /// Με [executor] (εξωτερικό transaction) γράφει εκεί, ώστε διαγραφή και
@@ -785,7 +773,11 @@ class UserRepository {
       final beforePhoneIds = await _support.userPhoneIds(txn, id);
 
       for (final phoneId in linkedPhoneIds) {
-        await _unlinkUserFromPhoneInTxn(txn, id, phoneId);
+        await _support.deleteUserPhoneLinksInTxn(
+          txn,
+          phoneId: phoneId,
+          userId: id,
+        );
       }
 
       final afterPhoneIds = await _support.userPhoneIds(txn, id);
@@ -1010,21 +1002,15 @@ class UserRepository {
 
       if (equipmentCode != null && equipmentCode.trim().isNotEmpty) {
         final code = equipmentCode.trim();
-        final existingEq = await txn.query(
-          'equipment',
-          columns: ['id'],
-          where: 'code_equipment = ? AND ${DirectorySupport.notDeletedClause}',
-          whereArgs: [code],
-          limit: 1,
-        );
+        final existingEq = await _support.activeEquipmentByCode(txn, code);
         final int equipmentId;
-        if (existingEq.isEmpty) {
+        if (existingEq == null) {
           equipmentId = await txn.insert('equipment', {
             'code_equipment': code,
             'is_deleted': 0,
           });
         } else {
-          equipmentId = existingEq.first['id'] as int;
+          equipmentId = existingEq['id'] as int;
         }
         equipmentIdForAudit = equipmentId;
         final preLink = await txn.query(

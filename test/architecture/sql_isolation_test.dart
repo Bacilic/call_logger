@@ -128,4 +128,25 @@ void main() {
       );
     }
   });
+
+  test('τα τηλέφωνα υπαλλήλου γράφονται μόνο στο directory_support', () {
+    // Το κείμενο αναζήτησης των κλήσεων τα περιέχει και ξαναχτίζεται εκεί:
+    // εγγραφή από αλλού θα άφηνε τις κλήσεις να βρίσκονται με τα παλιά.
+    final write = RegExp(r"\.(insert|update|delete)\(\s*'user_phones'");
+    const allowed = {
+      'lib/core/database/directory_support.dart',
+      // Επίτηδες σπασμένα δεδομένα για δοκιμή του Ελέγχου ακεραιότητας.
+      'lib/features/database/debug/integrity_debug_seeder_service.dart',
+    };
+    final offenders = [
+      for (final file in Directory(
+        'lib',
+      ).listSync(recursive: true).whereType<File>())
+        if (file.path.endsWith('.dart') &&
+            !allowed.contains(file.path.replaceAll(r'\', '/')) &&
+            write.hasMatch(file.readAsStringSync()))
+          file.path,
+    ];
+    expect(offenders, isEmpty);
+  });
 }

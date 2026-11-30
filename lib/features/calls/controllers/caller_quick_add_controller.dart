@@ -78,8 +78,9 @@ abstract class CallerQuickAddActions {
 
 /// Ενορχηστρώνει τη γρήγορη καταχώρηση καλούντα (κουμπί «Προσθήκη»).
 ///
-/// Σειρά βημάτων: orphan quick-add → κύριο τμήμα → παρόμοιοι χρήστες →
-/// παρόμοια τμήματα → καταχώρηση. Κάθε βήμα μπορεί να τερματίσει τη ροή.
+/// Χωρίς καλούντα: παρόμοια τμήματα → κοινόχρηστα τμήματος. Με καλούντα:
+/// κύριο τμήμα → παρόμοιοι χρήστες → παρόμοια τμήματα → καταχώρηση. Κάθε βήμα
+/// μπορεί να τερματίσει τη ροή.
 class CallerQuickAddController {
   const CallerQuickAddController({
     required this.actions,
@@ -119,6 +120,7 @@ class CallerQuickAddController {
 
   Future<void> run(LookupService? lookup) async {
     if (actions.header.needsOrphanDepartmentQuickAddResolved(lookup)) {
+      if (!await _resolveSimilarDepartments(lookup)) return;
       await _runOrphanQuickAdd();
       return;
     }

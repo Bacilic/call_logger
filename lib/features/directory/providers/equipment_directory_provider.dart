@@ -467,9 +467,12 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
       final eid = equipment.id;
       UserModel? owner;
       if (eid != null) {
-        final uids = equipmentIdToUserIds[eid];
-        if (uids != null && uids.isNotEmpty) {
-          owner = usersMap[uids.first];
+        // Κάτοχος της γραμμής = ο πρώτος ΕΝΕΡΓΟΣ: ο χάρτης έχει μόνο ενεργούς
+        // υπαλλήλους, οπότε σύνδεσμος σε διαγραμμένο προσπερνιέται αντί να
+        // αφήσει τη γραμμή «Χωρίς κάτοχο».
+        for (final uid in equipmentIdToUserIds[eid] ?? const <int>[]) {
+          owner = usersMap[uid];
+          if (owner != null) break;
         }
       }
       items.add((equipment, owner));
@@ -749,11 +752,9 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
   }
 
   bool hasDuplicateCode(String code, {int? excludeId}) {
-    final c = code.trim();
-    if (c.isEmpty) return false;
     for (final row in state.allItems) {
       if (excludeId != null && row.$1.id == excludeId) continue;
-      if ((row.$1.code ?? '').trim() == c) return true;
+      if (row.$1.hasCode(code)) return true;
     }
     return false;
   }

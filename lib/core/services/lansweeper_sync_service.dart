@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../features/history/models/lansweeper_submit_progress.dart';
+import '../utils/search_text_normalizer.dart';
 import 'lansweeper_api_uri.dart';
 import 'lansweeper_asset_target.dart';
 import 'lansweeper_text_format.dart';
@@ -10,19 +11,18 @@ import 'lansweeper_ticket_requester_fields.dart';
 import 'lansweeper_ticket_submit_config.dart';
 import 'lansweeper_ticket_texts.dart';
 import 'settings_service.dart';
+import '../utils/call_duration_format.dart';
 
-typedef LansweeperRawPoster =
-    Future<LansweeperRawResponse> Function(
-      String action,
-      Map<String, String> fields,
-    );
+typedef LansweeperRawPoster = Future<LansweeperRawResponse> Function(
+  String action,
+  Map<String, String> fields,
+);
 
 /// GET προς το API (π.χ. `SearchUsers`) — οι παράμετροι μπαίνουν στο URL.
-typedef LansweeperRawGetter =
-    Future<LansweeperRawResponse> Function(
-      String action,
-      Map<String, String> params,
-    );
+typedef LansweeperRawGetter = Future<LansweeperRawResponse> Function(
+  String action,
+  Map<String, String> params,
+);
 
 class LansweeperRawResponse {
   const LansweeperRawResponse(this.statusCode, this.body);
@@ -932,7 +932,9 @@ class LansweeperSyncService {
           ? '[$category]'
           : '';
       if (part.isEmpty) continue;
-      if (seen.add(part.toLowerCase())) parts.add(part);
+      if (seen.add(SearchTextNormalizer.normalizeForSearch(part))) {
+        parts.add(part);
+      }
     }
     if (parts.isEmpty) {
       final first = entries.first;
@@ -962,14 +964,9 @@ class LansweeperSyncService {
   }
 
   static String formatCallDurationLabel(int seconds) {
-    final safe = seconds < 0 ? 0 : seconds;
-    final h = safe ~/ 3600;
-    final m = (safe % 3600) ~/ 60;
-    final s = safe % 60;
-    if (h > 0) {
-      return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-    }
-    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    // Η κοινή γραφή: μία ώρα «01:00:00», ένα λεπτό «01:00». Ως τις 26/11/2026
+    // εδώ ζούσε δική της μορφή που έκοβε τα δευτερόλεπτα πάνω από την ώρα.
+    return formatCallDurationSeconds(seconds, ifMissing: '00:00');
   }
 
   static String buildTicketDescription({

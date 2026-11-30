@@ -5,7 +5,27 @@ import 'package:call_logger/features/database/widgets/backup_failed_dialog.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+/// Φάκελος σε δίσκο δικτύου που χάθηκε: τα Windows αργούν να απαντήσουν.
+/// Μετρημένο 23/11/2026 με τον POPINIO: η πρώτη ερώτηση κράτησε 72″.
+BackupDestinationValidationResult _stuckFolder(String _) {
+  sleep(const Duration(seconds: 8));
+  return BackupDestinationValidationResult.ok;
+}
+
 void main() {
+  // Ο φάκελος που δεν απαντά δεν κρατά την εφαρμογή: μετά το όριο η
+  // απάντηση είναι «δεν είναι διαθέσιμος τώρα», και η οθόνη έμεινε ζωντανή.
+  test('φάκελος που δεν απαντά: απάντηση στο όριο, όχι όταν θυμηθεί', () async {
+    final clock = Stopwatch()..start();
+    final result = await BackupDestinationFolderValidator.validate(
+      r'\\POPINIO\CallLogger\Backups',
+      timeout: const Duration(milliseconds: 500),
+      probe: _stuckFolder,
+    );
+    expect(clock.elapsed, lessThan(const Duration(seconds: 4)));
+    expect(result.kind, BackupDestinationValidationKind.missingDirectory);
+  });
+
   group('BackupDestinationFolderValidator', () {
     test(
       'missing directory is reported distinctly from invalid path',
@@ -73,10 +93,7 @@ void main() {
         );
 
         expect(
-          backupFailureExplanation(
-            destination: file.path,
-            kind: result.kind,
-          ),
+          backupFailureExplanation(destination: file.path, kind: result.kind),
           contains('δείχνει σε αρχείο'),
         );
       });

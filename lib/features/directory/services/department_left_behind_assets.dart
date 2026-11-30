@@ -291,7 +291,7 @@ Future<DepartmentLeftBehindUndo> applyDepartmentLeftBehindInTxn(
       final toId = await resolveTarget(entry.value);
       if (toId == null) continue;
       equipmentDepartmentsBefore[entry.key] = (
-        before: await equipment.departmentIdOfEquipment(
+        before: await equipment.getEquipmentDepartmentIdByCode(
           entry.key,
           executor: txn,
         ),

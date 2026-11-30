@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'log_file_names.dart';
+import '../utils/calendar_day.dart';
 
 /// Ποια αρχεία του φακέλου `logs` σβήνονται, και πότε.
 ///
@@ -50,7 +51,7 @@ abstract final class LogRetention {
       today.year,
       today.month,
       today.day,
-    ).subtract(Duration(days: retentionCount - 1));
+    ).addCalendarDays(-(retentionCount - 1));
     for (final file in entries) {
       final name = p.basename(file.path);
       if (!LogFileNames.isLegacyDailyLogFileName(name)) continue;

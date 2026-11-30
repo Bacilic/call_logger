@@ -48,7 +48,7 @@ Future<BackupDestinationResolution> resolveBackupDestination(
   }
 
   final trimmed = rawPath.trim();
-  if (!BackupLocationHints.volumeOfPathExists(trimmed)) {
+  if (!await BackupLocationHints.volumeOfPathExists(trimmed)) {
     return BackupDestinationResolution(
       BackupDestinationOutcome.invalid,
       errorMessage: missingVolumeMessage(trimmed),

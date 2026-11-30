@@ -1,3 +1,6 @@
+import 'task_color_palette.dart';
+import 'task_due_state.dart';
+
 /// Οι **προσωπικές** ρυθμίσεις του διαλόγου εκκρεμοτήτων — ισχύουν μόνο για
 /// τον χρήστη που είναι συνδεδεμένος, σε αντίθεση με το ωράριο, τις αναβολές
 /// και το αυτόματο κλείσιμο, που είναι κοινά για όλους τους συναδέλφους.
@@ -9,21 +12,29 @@ class TaskPersonalSettings {
     required this.notifyHandovers,
     required this.showBadge,
     required this.printPreview,
+    required this.palette,
+    required this.dueSoon,
   });
 
   final bool notifyHandovers;
   final bool showBadge;
   final bool printPreview;
+  final TaskColorPalette palette;
+  final TaskDueSoonThreshold dueSoon;
 
   TaskPersonalSettings copyWith({
     bool? notifyHandovers,
     bool? showBadge,
     bool? printPreview,
+    TaskColorPalette? palette,
+    TaskDueSoonThreshold? dueSoon,
   }) {
     return TaskPersonalSettings(
       notifyHandovers: notifyHandovers ?? this.notifyHandovers,
       showBadge: showBadge ?? this.showBadge,
       printPreview: printPreview ?? this.printPreview,
+      palette: palette ?? this.palette,
+      dueSoon: dueSoon ?? this.dueSoon,
     );
   }
 
@@ -41,6 +52,10 @@ class TaskPersonalSettings {
       if (printPreview != initial.printPreview)
         'Προεπισκόπηση πριν την εκτύπωση: '
             '${yesNo(initial.printPreview)} -> ${yesNo(printPreview)}',
+      if (palette != initial.palette)
+        'Χρώματα εκκρεμοτήτων: ${initial.palette.label} -> ${palette.label}',
+      if (dueSoon != initial.dueSoon)
+        'Κοντά στη λήξη: ${initial.dueSoon.label} -> ${dueSoon.label}',
     ];
   }
 }

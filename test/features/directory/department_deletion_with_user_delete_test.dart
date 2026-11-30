@@ -447,4 +447,64 @@ void main() {
       );
     }
   });
+
+  // Ο υπολογιστής της Άννας ήταν στο «Χειρουργείο» και μεταφέρθηκε στην
+  // «Παθολογική». Η αναίρεση οφείλει να τον φέρει πίσω στο «Χειρουργείο»,
+  // όχι χωρίς τμήμα: ο εξοπλισμός έχει πάντα τμήμα.
+  test('διαγραφή τμήματος με μεταφορά του εξοπλισμού του διαγραμμένου: η αναίρεση τον φέρνει στο παλιό του τμήμα', () async {
+    final deptDel = await insertDept('Χειρουργείο');
+    final dept2 = await insertDept('Παθολογική');
+    final userA = await db.insert('users', {
+      'first_name': 'Άννα',
+      'last_name': 'Διαγράφεται',
+      'department_id': deptDel,
+      'is_deleted': 0,
+    });
+    final equipA = await db.insert('equipment', {
+      'code_equipment': 'E222',
+      'department_id': deptDel,
+      'is_deleted': 0,
+    });
+    await db.insert('user_equipment', {
+      'user_id': userA,
+      'equipment_id': equipA,
+    });
+
+    final plans = [
+      DepartmentDeletionPlan(
+        departmentId: deptDel,
+        employeeBatch: const DepartmentEmployeeReassignBatch(transfers: {}),
+        sharedBatch: const SharedAssetDisconnectBatchResult(),
+        deletedEmployees: [
+          DepartmentEmployeeDeletion(
+            userId: userA,
+            phoneBatch: const SharedAssetDisconnectBatchResult(),
+            equipmentBatch: SharedAssetDisconnectBatchResult(
+              equipmentTransfers: {
+                'E222': SharedAssetTransferTarget.existing(dept2),
+              },
+            ),
+          ),
+        ],
+      ),
+    ];
+    final outcome = await applyDepartmentDeletionPlansAtomic(db, plans);
+    expect(
+      await intVal('SELECT department_id FROM equipment WHERE id=?', [equipA]),
+      dept2,
+    );
+
+    final undo = await buildDepartmentDeletionUndoRecord(
+      db,
+      plans: plans,
+      outcome: outcome,
+      createdDepartmentIds: const [],
+    );
+    await applyDepartmentDeletionUndo(db, undo);
+
+    expect(
+      await intVal('SELECT department_id FROM equipment WHERE id=?', [equipA]),
+      deptDel,
+    );
+  });
 }

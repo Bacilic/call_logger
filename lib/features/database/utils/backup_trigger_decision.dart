@@ -1,3 +1,4 @@
+import '../../../core/utils/future_stamp_reference.dart';
 import '../models/database_backup_settings.dart';
 
 /// Γιατί (δεν) οφείλεται αυτόματο αντίγραφο αυτή τη στιγμή.
@@ -65,8 +66,9 @@ class BackupElapsedReference {
   /// αξίζουν συναγερμό (ίδια ανοχή με τον έλεγχο ταυτότητας των Windows).
   static const Duration warningTolerance = Duration(minutes: 5);
 
-  /// Πότε είδε αυτός ο σταθμός για πρώτη φορά κάθε τρέχουσα σφραγίδα.
-  final Map<DateTime, DateTime> _firstSeenAt = {};
+  /// Πότε είδε αυτός ο σταθμός για πρώτη φορά κάθε τρέχουσα σφραγίδα — ο
+  /// κοινός κανόνας με τα ίχνη ζωής των σταθμών, σε δική του μνήμη.
+  final FutureStampReference _firstSeen = FutureStampReference();
 
   /// Το αυτόματο και το χειροκίνητο αντίγραφο κρίνονται **χωριστά**: αν η
   /// μελλοντική ώρα είναι του χειροκίνητου, ένα κατοπινό αυτόματο με σωστή
@@ -77,24 +79,20 @@ class BackupElapsedReference {
 
   BackupClockReading read(Iterable<DateTime?> stamps, DateTime now) {
     final current = stamps.whereType<DateTime>().toSet();
-    _firstSeenAt.removeWhere((stamp, _) => !current.contains(stamp));
+    String keyOf(DateTime stamp) => stamp.toIso8601String();
+    _firstSeen.retainOnly({for (final stamp in current) keyOf(stamp)});
 
     DateTime? measureFrom;
     DateTime? futureStamp;
     for (final stamp in current) {
-      final seen = _firstSeenAt.putIfAbsent(stamp, () => now);
-      final DateTime from;
-      if (!stamp.isAfter(now)) {
-        from = stamp;
-      } else {
-        // Το δικό μας ρολόι γύρισε πίσω μετά την πρώτη ματιά: ξεκινάμε από
-        // τώρα, αλλιώς η μέτρηση θα ξανάβγαινε αρνητική.
-        from = seen.isAfter(now) ? now : seen;
-        _firstSeenAt[stamp] = from;
-        if (stamp.difference(now) > warningTolerance &&
-            (futureStamp == null || stamp.isAfter(futureStamp))) {
-          futureStamp = stamp;
-        }
+      final from = _firstSeen.measureFrom(
+        key: keyOf(stamp),
+        stamp: stamp,
+        now: now,
+      );
+      if (stamp.difference(now) > warningTolerance &&
+          (futureStamp == null || stamp.isAfter(futureStamp))) {
+        futureStamp = stamp;
       }
       if (measureFrom == null || from.isAfter(measureFrom)) measureFrom = from;
     }

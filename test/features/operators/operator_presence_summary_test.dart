@@ -3,6 +3,7 @@
 //   flutter test test/features/operators/operator_presence_summary_test.dart
 
 import 'package:call_logger/core/models/operator_presence.dart';
+import 'package:call_logger/core/utils/future_stamp_reference.dart';
 import 'package:call_logger/features/operators/services/operator_presence_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -136,5 +137,21 @@ void main() {
       expect(lines.single.online, isFalse);
       expect(lines.single.text, startsWith('Τελευταία σύνδεση'));
     });
+
+    // Ρολόι σταθμού δύο ώρες μπροστά, και η εφαρμογή του κατέρρευσε: ώρα στο
+    // μέλλον δεν αποδεικνύει ότι ζει. Μετρά από την πρώτη ματιά.
+    test(
+      'ίχνος με ώρα στο μέλλον που δεν ανανεώνεται: συνδεδεμένος μόνο 3 λεπτά',
+      () {
+        resetFutureStampReferenceForTests();
+        final frozen = _mark('ΤΠΕ-03', const Duration(hours: -2));
+
+        expect(frozen.isOnlineAt(_now), isTrue);
+        expect(
+          frozen.isOnlineAt(_now.add(const Duration(minutes: 4))),
+          isFalse,
+        );
+      },
+    );
   });
 }

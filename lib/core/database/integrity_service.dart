@@ -133,11 +133,7 @@ class IntegrityService {
         where: 'phone_id = ?',
         whereArgs: [phoneId],
       );
-      await txn.delete(
-        'user_phones',
-        where: 'phone_id = ?',
-        whereArgs: [phoneId],
-      );
+      await _support.deleteUserPhoneLinksInTxn(txn, phoneId: phoneId);
       await txn.update(
         'phones',
         {'department_id': null, 'is_deleted': 1},
@@ -204,10 +200,10 @@ class IntegrityService {
     Map<String, dynamic>? newValues,
   }) async {
     await db.transaction((txn) async {
-      await txn.delete(
-        'user_phones',
-        where: 'user_id = ? AND phone_id = ?',
-        whereArgs: [userId, phoneId],
+      await _support.deleteUserPhoneLinksInTxn(
+        txn,
+        phoneId: phoneId,
+        userId: userId,
       );
       final ap = _support.auditPerformingUser();
       await AuditService.log(

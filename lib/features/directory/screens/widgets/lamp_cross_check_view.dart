@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/flow_anchor.dart';
 import '../../../../core/services/settings_service.dart';
 import '../../models/lamp_cross_check_finding.dart';
 import '../../models/lamp_cross_check_rules.dart';
@@ -69,7 +70,9 @@ class _LampCrossCheckViewState extends ConsumerState<LampCrossCheckView> {
   Future<void> _run() async {
     setState(() => _running = true);
     try {
-      final result = await LampCrossCheckRunner.run(ref);
+      final result = await LampCrossCheckRunner.run(
+        FlowAnchor.of(context).container,
+      );
       if (!mounted) return;
       setState(() => _result = result);
     } finally {
@@ -131,34 +134,35 @@ class _LampCrossCheckViewState extends ConsumerState<LampCrossCheckView> {
                 children: [
                   _CheckRow(
                     label: 'Διαφορετική γραφή ονόματος',
-                    example: 'Ο ίδιος άνθρωπος, γραμμένος αλλιώς στις δύο '
+                    example:
+                        'Ο ίδιος άνθρωπος, γραμμένος αλλιώς στις δύο '
                         'βάσεις: «Νατάσσα» και «Νατάσα».',
                     enabled: rules.userNameSpellingEnabled,
-                    onToggle: (v) => _apply(
-                      (c) => c.copyWith(userNameSpellingEnabled: v),
-                    ),
+                    onToggle: (v) =>
+                        _apply((c) => c.copyWith(userNameSpellingEnabled: v)),
                   ),
                   _CheckRow(
                     label: 'Αβέβαιη ταύτιση',
-                    example: 'Μοιάζει με δύο ή περισσότερους της Λάμπας — οι '
+                    example:
+                        'Μοιάζει με δύο ή περισσότερους της Λάμπας — οι '
                         'υπόλοιποι έλεγχοι σιωπούν για αυτόν τον άνθρωπο.',
                     enabled: rules.userAmbiguousMatchEnabled,
-                    onToggle: (v) => _apply(
-                      (c) => c.copyWith(userAmbiguousMatchEnabled: v),
-                    ),
+                    onToggle: (v) =>
+                        _apply((c) => c.copyWith(userAmbiguousMatchEnabled: v)),
                   ),
                   _CheckRow(
                     label: 'Δεν βρέθηκε στη Λάμπα',
-                    example: 'Θεμιτό για όσους προσλήφθηκαν αφότου πάγωσε η '
+                    example:
+                        'Θεμιτό για όσους προσλήφθηκαν αφότου πάγωσε η '
                         'Λάμπα. Βγάζει πολλές γραμμές.',
                     enabled: rules.userMissingInLampEnabled,
-                    onToggle: (v) => _apply(
-                      (c) => c.copyWith(userMissingInLampEnabled: v),
-                    ),
+                    onToggle: (v) =>
+                        _apply((c) => c.copyWith(userMissingInLampEnabled: v)),
                   ),
                   _CheckRow(
                     label: 'Άλλο τμήμα στις δύο βάσεις',
-                    example: 'Πιάνει μετακινήσεις που έμειναν καταγραμμένες '
+                    example:
+                        'Πιάνει μετακινήσεις που έμειναν καταγραμμένες '
                         'μόνο στη μία πλευρά.',
                     enabled: rules.userDepartmentEnabled,
                     onToggle: (v) =>
@@ -186,12 +190,14 @@ class _LampCrossCheckViewState extends ConsumerState<LampCrossCheckView> {
               _CheckCard(
                 icon: Icons.apartment_outlined,
                 title: 'Τμήματα',
-                subtitle: 'Το τμήμα του Καταλόγου αντιστοιχεί στο γραφείο '
+                subtitle:
+                    'Το τμήμα του Καταλόγου αντιστοιχεί στο γραφείο '
                     'της Λάμπας.',
                 children: [
                   _CheckRow(
                     label: 'Διαφορετική ονομασία',
-                    example: 'Το ίδιο γραφείο γραμμένο αλλιώς στα δύο '
+                    example:
+                        'Το ίδιο γραφείο γραμμένο αλλιώς στα δύο '
                         'συστήματα.',
                     enabled: rules.departmentNameSpellingEnabled,
                     onToggle: (v) => _apply(
@@ -200,7 +206,8 @@ class _LampCrossCheckViewState extends ConsumerState<LampCrossCheckView> {
                   ),
                   _CheckRow(
                     label: 'Δεν βρέθηκε στη Λάμπα',
-                    example: 'Τμήματα που δημιουργήθηκαν ή μετονομάστηκαν '
+                    example:
+                        'Τμήματα που δημιουργήθηκαν ή μετονομάστηκαν '
                         'μετά. Βγάζει πολλές γραμμές.',
                     enabled: rules.departmentMissingInLampEnabled,
                     onToggle: (v) => _apply(
@@ -241,7 +248,8 @@ class _LampCrossCheckViewState extends ConsumerState<LampCrossCheckView> {
                   ),
                   _CheckRow(
                     label: 'Εκτός χρήσης στη Λάμπα',
-                    example: 'Καταστραμμένο, αποσυρμένο ή χαμένο, ενώ ο '
+                    example:
+                        'Καταστραμμένο, αποσυρμένο ή χαμένο, ενώ ο '
                         'Κατάλογος το δείχνει ζωντανό.',
                     enabled: rules.equipmentRetiredInLampEnabled,
                     onToggle: (v) => _apply(
@@ -250,7 +258,8 @@ class _LampCrossCheckViewState extends ConsumerState<LampCrossCheckView> {
                   ),
                   _CheckRow(
                     label: 'Άλλος κάτοχος',
-                    example: 'Χρεωμένο σε διαφορετικό άνθρωπο στις δύο '
+                    example:
+                        'Χρεωμένο σε διαφορετικό άνθρωπο στις δύο '
                         'βάσεις.',
                     enabled: rules.equipmentOwnerEnabled,
                     onToggle: (v) =>
@@ -294,10 +303,7 @@ class _LampCrossCheckViewState extends ConsumerState<LampCrossCheckView> {
               ),
               if (_result != null) ...[
                 const SizedBox(height: 16),
-                _ResultSection(
-                  result: _result!,
-                  onOpenRecord: _openRecord,
-                ),
+                _ResultSection(result: _result!, onOpenRecord: _openRecord),
               ],
             ],
           ),
@@ -392,10 +398,7 @@ class _CheckCard extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 4),
-            for (final child in children) ...[
-              const Divider(height: 12),
-              child,
-            ],
+            for (final child in children) ...[const Divider(height: 12), child],
           ],
         ),
       ),
@@ -539,10 +542,7 @@ class _ResultSection extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         for (final finding in findings)
-          _FindingCard(
-            finding: finding,
-            onTap: () => onOpenRecord(finding),
-          ),
+          _FindingCard(finding: finding, onTap: () => onOpenRecord(finding)),
       ],
     );
   }

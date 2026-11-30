@@ -341,14 +341,12 @@ class AssociationCallerFlows {
 
     final refreshedLookup = (await ref.read(lookupServiceProvider.future))
         .service;
-    final matchedEquipment = equipTrim.isEmpty
-        ? const <EquipmentModel>[]
-        : refreshedLookup.findEquipmentsByCode(equipTrim);
+    final matchedEquipment = refreshedLookup.findEquipmentByCode(equipTrim);
     // Πλήρες EquipmentModel με id — αλλιώς το hasEquipmentAssociation μένει
     // false και το submit κλήσης ξανατρέχει συσχέτιση + δεύτερη γρήγορη
     // εκκρεμότητα.
-    if (matchedEquipment.isNotEmpty) {
-      state = state.copyWith(selectedEquipment: matchedEquipment.first);
+    if (matchedEquipment != null) {
+      state = state.copyWith(selectedEquipment: matchedEquipment);
     }
     await _quickTask.sync(
       newEntityEligible: true,
@@ -359,7 +357,7 @@ class AssociationCallerFlows {
       departmentId:
           departmentIdNow ??
           refreshedLookup.findDepartmentByName(s.departmentText)?.id,
-      equipmentId: matchedEquipment.isEmpty ? null : matchedEquipment.first.id,
+      equipmentId: matchedEquipment?.id,
       phoneText: s.selectedPhone?.trim(),
       userText: _nullIfEmpty(s.callerDisplayText),
       equipmentText: _nullIfEmpty(equipTrim),
@@ -721,10 +719,10 @@ class AssociationCallerFlows {
     final refreshedLookup = (await ref.read(lookupServiceProvider.future))
         .service;
     final matchedEquipment = work.hadEqWork
-        ? refreshedLookup.findEquipmentsByCode(eqCode!)
-        : const <EquipmentModel>[];
-    if (matchedEquipment.isNotEmpty) {
-      state = state.copyWith(selectedEquipment: matchedEquipment.first);
+        ? refreshedLookup.findEquipmentByCode(eqCode!)
+        : null;
+    if (matchedEquipment != null) {
+      state = state.copyWith(selectedEquipment: matchedEquipment);
     }
 
     final resultMessage = _existingCallerMessage(
@@ -741,9 +739,7 @@ class AssociationCallerFlows {
       departmentId:
           written.departmentId ??
           refreshedLookup.findDepartmentByName(s.departmentText)?.id,
-      equipmentId: matchedEquipment.isNotEmpty
-          ? matchedEquipment.first.id
-          : s.selectedEquipment?.id,
+      equipmentId: matchedEquipment?.id ?? s.selectedEquipment?.id,
       phoneText: s.selectedPhone?.trim(),
       userText: _nullIfEmpty(s.callerDisplayText),
       equipmentText: _nullIfEmpty(s.equipmentText),

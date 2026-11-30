@@ -113,7 +113,7 @@ class _SnoozeChoiceDialogState extends State<SnoozeChoiceDialog> {
       ),
       TaskDueQuickChoice(
         option: TaskSettingsConfig.kDayEnd,
-        label: 'Μέσα στο ωράριο',
+        label: TaskDueOptionTooltips.withinHoursLabel,
         due: widget.calculateDue(TaskSettingsConfig.kDayEnd, _now),
         message: TaskDueOptionTooltips.withinSchedule(
           config.nextBusinessHour,

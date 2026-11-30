@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/database/database_staleness.dart';
 import '../../../core/utils/background_task.dart';
+import '../../../core/utils/int_setting_input.dart';
 
 /// Το όριο των ημερών πέρα από το οποίο μια βάση θεωρείται στάσιμη.
 ///
@@ -26,6 +27,9 @@ class DatabaseStalenessSettingSection extends StatefulWidget {
 class _DatabaseStalenessSettingSectionState
     extends State<DatabaseStalenessSettingSection> {
   final TextEditingController _controller = TextEditingController();
+
+  /// Η τιμή που ισχύει — ό,τι ξαναδείχνει το πεδίο όταν αδειάσει.
+  int _current = 0;
   bool _loading = true;
 
   @override
@@ -44,6 +48,7 @@ class _DatabaseStalenessSettingSectionState
     final days = await SettingsService().catalogs.getDatabaseStalenessDays();
     if (!mounted) return;
     setState(() {
+      _current = days;
       _controller.text = '$days';
       _loading = false;
     });
@@ -53,10 +58,18 @@ class _DatabaseStalenessSettingSectionState
   ///
   /// Το πεδίο δεν μένει ποτέ με τιμή που δεν ισχύει: αν ο χρήστης γράψει 900,
   /// βλέπει αμέσως το 60 που πράγματι αποθηκεύτηκε.
+  /// Άδειο πεδίο: καμία εγγραφή, ξαναφαίνεται ό,τι ίσχυε (όχι η προεπιλογή).
   Future<void> _commit() async {
-    final parsed = int.tryParse(_controller.text.trim());
-    final normalized = normalizeDatabaseStalenessDays(parsed);
+    final normalized = intSettingToStore(
+      _controller.text,
+      normalizeDatabaseStalenessDays,
+    );
+    if (normalized == null) {
+      _controller.text = '$_current';
+      return;
+    }
     await SettingsService().catalogs.setDatabaseStalenessDays(normalized);
+    _current = normalized;
     if (!mounted) return;
     if (_controller.text.trim() != '$normalized') {
       _controller.text = '$normalized';

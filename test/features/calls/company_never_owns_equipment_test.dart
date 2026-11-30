@@ -289,5 +289,34 @@ void main() {
       expect(await departmentIdOfEquipment(equipmentCode), hospitalId);
       expect(result!.successMessage, contains('εξοπλισμός'));
     });
+
+    test('μισό όνομα τμήματος δεν γράφει στο τμήμα που το περιέχει', () async {
+      final clerksId = await insertDepartment(
+        'Γραμματεία ΤΕΠ',
+        DepartmentKind.hospital,
+      );
+      final container = await containerReady();
+      addTearDown(container.dispose);
+
+      const equipmentCode = '5067';
+      final notifier = container.read(callSmartEntityProvider.notifier);
+      notifier.updateDepartmentText('ΤΕΠ');
+      notifier.checkContent(departmentText: 'ΤΕΠ');
+      notifier.checkContent(equipmentText: equipmentCode);
+
+      final result = await notifier.quickAddOrphanToDepartment(
+        forceSharedOnConflict: true,
+      );
+
+      expect(result, isNotNull);
+      final written = await departmentIdOfEquipment(equipmentCode);
+      expect(written, isNot(clerksId));
+      final rows = await db.query(
+        'departments',
+        where: 'id = ?',
+        whereArgs: [written],
+      );
+      expect(rows.single['name'], 'ΤΕΠ');
+    });
   });
 }

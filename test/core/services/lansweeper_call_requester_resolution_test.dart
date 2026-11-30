@@ -81,6 +81,47 @@ void main() {
     return svc;
   }
 
+  test('η Χειρουργική δεν παίρνει τον λογαριασμό του «ΤΕΠ Χειρουργικής»', () async {
+    // Σενάριο πεδίου 25/11/2026: κλήση Άγνωστου από τη Χειρουργική πρότεινε ως
+    // αιτούντα τον γιατρό του ΤΕΠ, γιατί το όνομα ταίριαζε μερικώς.
+    final lookup = LookupService.instance
+      ..resetForReload()
+      ..injectInMemoryCatalogForTests(
+        users: const [],
+        equipment: const [],
+        departmentRows: [
+          DepartmentModel(
+            id: 42,
+            name: 'ΤΕΠ Χειρουργικής',
+            lansweeperUsernames:
+                '[{"username":"gnk\\\\tepxeir1","label":"ΤΕΠ 1"}]',
+          ),
+          DepartmentModel(
+            id: 19,
+            name: 'Χειρουργική',
+            lansweeperUsernames:
+                '[{"username":"gnk\\\\docxeir1","label":"Χειρουργική 1"}]',
+          ),
+        ],
+      );
+
+    final options = await resolveLansweeperRequesterForCalls(
+      userRepository: users,
+      lookup: lookup,
+      calls: [
+        CallModel(
+          date: '2026-11-25',
+          time: '10:00',
+          issue: 'δεν εκτυπώνει',
+          callerText: 'Άγνωστος',
+          departmentText: 'Χειρουργική',
+        ),
+      ],
+    );
+
+    expect(options.selectedUsername, r'gnk\docxeir1');
+  });
+
   test('εταιρεία: ούτε ο ΙΔΙΟΣ ο καλών με δικό του αναγνωριστικό', () async {
     // Ο Δαμωράκης της DataMed έχει συμπληρωμένο αναγνωριστικό στην καρτέλα
     // του. Ο κανόνας λέει «ούτε η εταιρεία ούτε οι άνθρωποί της» — αν περνούσε

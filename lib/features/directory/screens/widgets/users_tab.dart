@@ -6,6 +6,7 @@ import '../../../../core/database/database_helper.dart';
 import '../../../../core/database/department_repository.dart';
 import '../../../../core/database/user_delete_equipment_policy.dart';
 import '../../../../core/database/user_delete_phone_policy.dart';
+import '../../../../core/providers/flow_anchor.dart';
 import '../../../calls/layout/call_form_clear.dart';
 import '../../../calls/models/user_model.dart';
 import '../../../calls/provider/lookup_provider.dart';
@@ -485,7 +486,12 @@ class _UsersTabState extends ConsumerState<UsersTab>
         : plan;
     if (!context.mounted) return;
 
-    final notifier = ref.read(directoryProvider.notifier);
+    // Από εδώ και κάτω η ροή γράφει στη βάση· ο χρήστης μπορεί να φύγει από
+    // τον Κατάλογο. Η ενημέρωση του Καταλόγου, η αναίρεση και το μήνυμα δεν
+    // εξαρτώνται πια από την οθόνη.
+    final anchor = FlowAnchor.of(context);
+    final container = anchor.container;
+    final notifier = container.read(directoryProvider.notifier);
     final undoRecord = await applyUserBulkDeletion(
       db: db,
       plan: executionPlan,
@@ -506,16 +512,15 @@ class _UsersTabState extends ConsumerState<UsersTab>
     notifier.rememberUserDeletionUndo(undoRecord);
     // Η μετάλλαξη ακύρωσε το lookup· η αλυσίδα των Κλήσεων δεν έχει listeners
     // όσο είμαστε στον Κατάλογο και πρέπει να ξεπλυθεί εκτός φάσης build.
-    flushCallsChainAfterDirectoryMutation(ref);
+    flushCallsChainAfterDirectoryMutationOn(container);
 
     if (phoneBatches.isNotEmpty || equipmentBatches.isNotEmpty) {
       await notifier.loadUsers();
-      ref.invalidate(lookupServiceProvider);
-      await ref.read(lookupServiceProvider.future);
+      container.invalidate(lookupServiceProvider);
+      await container.read(lookupServiceProvider.future);
     }
-    if (!context.mounted) return;
 
-    final deleted = ref.read(directoryProvider).lastDeleted ?? [];
+    final deleted = container.read(directoryProvider).lastDeleted ?? [];
     final names = deleted
         .map((u) => u.name?.trim().isEmpty ?? true ? '?' : u.name!)
         .toList();
@@ -534,8 +539,7 @@ class _UsersTabState extends ConsumerState<UsersTab>
     );
     final tooltipAllNames = names.isEmpty ? null : names.join(', ');
 
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
+    anchor.showSnackBar(
       SnackBar(
         content: tooltipAllNames != null
             ? Tooltip(message: tooltipAllNames, child: Text(message))
@@ -576,9 +580,8 @@ class _UsersTabState extends ConsumerState<UsersTab>
     final row = await DepartmentRepository(db).getDepartmentRowById(deptId);
     if (!context.mounted) return;
     if (row == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Δεν βρέθηκε το τμήμα.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Δεν βρέθηκε το τμήμα.')));
       return;
     }
     final model = DepartmentModel.fromMap(row);
@@ -699,8 +702,7 @@ class _CatalogModeToggle extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         CompactTooltip(
-          message:
-              'Κοινόχρηστα τηλέφωνα (τηλέφωνα που δεν σχετίζονται με υπαλλήλους)',
+          message: 'Κοινόχρηστα τηλέφωνα (τηλέφωνα που δεν σχετίζονται με υπαλλήλους)',
           child: _modeButton(
             context: context,
             selected: !personal,

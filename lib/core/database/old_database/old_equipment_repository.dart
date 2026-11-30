@@ -512,7 +512,11 @@ class OldEquipmentRepository {
         if (!_rowMatchesEquipmentGaps(row, filters)) continue;
         if (!_rowMatchesGlobalIdTokens(row, idQuery)) continue;
         if (normalizedQuery != null &&
-            !_containsAllTokens(row.normalizedText, normalizedQuery)) {
+            !SearchTextNormalizer.containsAllWords(
+              row.normalizedText,
+              normalizedQuery,
+              plainText: row.plainText,
+            )) {
           continue;
         }
         if (terms.isNotEmpty && !_matchesScopedTerms(row, terms)) continue;
@@ -2768,13 +2772,8 @@ class OldEquipmentRepository {
   String _fieldTextForPhone(Map<String, Object?> row) =>
       '${_toText(row['owner_phones'])} ${_toText(row['office_phones'])}';
 
-  bool _containsAllTokens(String normalizedText, String normalizedQuery) {
-    final tokens = normalizedQuery.split(' ').where((t) => t.isNotEmpty);
-    for (final token in tokens) {
-      if (!normalizedText.contains(token)) return false;
-    }
-    return true;
-  }
+  bool _containsAllTokens(String normalizedText, String normalizedQuery) =>
+      SearchTextNormalizer.containsAllWords(normalizedText, normalizedQuery);
 
   bool _matchesScopedTerms(
     _IndexedEquipmentRow row,
@@ -2792,7 +2791,8 @@ class OldEquipmentRepository {
       var matched = false;
       for (final column in term.columns) {
         final cellText = _normalizeMaybe(_toText(row.dto[column]));
-        if (cellText != null && cellText.contains(normalizedValue)) {
+        if (cellText != null &&
+            SearchTextNormalizer.containsWord(cellText, normalizedValue)) {
           matched = true;
           break;
         }
@@ -3044,6 +3044,12 @@ class _IndexedEquipmentRow {
 
   final int sourceId;
   final String normalizedText;
+
+  /// Το [normalizedText] χωρίς τα σύμβολα που αγνοεί η αναζήτηση. Μία φορά ανά
+  /// γραμμή: σε χιλιάδες γραμμές, σε κάθε αναζήτηση, φαινόταν στον χρόνο.
+  late final String plainText = SearchTextNormalizer.withoutIgnoredSymbols(
+    normalizedText,
+  );
   final Map<String, Object?> dto;
 }
 

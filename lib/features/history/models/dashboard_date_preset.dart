@@ -1,3 +1,4 @@
+import '../../../core/utils/calendar_day.dart';
 import 'dashboard_filter_model.dart';
 
 /// Προκαθορισμένο εύρος ημερομηνιών για τον πίνακα στατιστικών κλήσεων.
@@ -39,7 +40,7 @@ enum DashboardDatePreset {
     if (s == e) {
       return s == n ? DashboardDatePreset.today : DashboardDatePreset.custom;
     }
-    final days = e.difference(s).inDays + 1;
+    final days = s.calendarDaysUntil(e) + 1;
     if (days == 7 && e == n) return DashboardDatePreset.last7;
     if (days == 30 && e == n) return DashboardDatePreset.last30;
     return DashboardDatePreset.custom;
@@ -74,7 +75,7 @@ enum DashboardDatePreset {
           DashboardDatePreset.last30 => 30,
           _ => 1,
         };
-        final start = end.subtract(Duration(days: inclusiveDays - 1));
+        final start = end.addCalendarDays(-(inclusiveDays - 1));
         return (dateFrom: start, dateTo: end);
     }
   }

@@ -21,10 +21,12 @@ import '../../../core/widgets/main_nav_destination.dart';
 import '../../../core/services/core_lexicon_service.dart';
 import '../../../core/services/dictionary_service.dart';
 import '../../../core/services/master_dictionary_service.dart';
+import '../../../core/utils/background_task.dart';
 import '../../../core/utils/lexicon_word_metrics.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
 import '../dictionary_table_layout.dart';
 import '../providers/dictionary_layout_provider.dart';
+import '../models/lexicon_letters_filter.dart';
 import '../models/lexicon_list_filters_model.dart';
 import '../models/lexicon_row_filter.dart';
 import '../models/lexicon_selection.dart';
@@ -157,6 +159,10 @@ class DictionaryManagerScreenState
   /// Μόνο η πιο πρόσφατη φόρτωση γράφει στη λίστα.
   final _listLoader = LexiconListLoader();
   int _totalCount = 0;
+
+  /// Τα γράμματα της πιο πολυγράμματης λέξης — το όριο του φίλτρου γραμμάτων.
+  /// `null` μέχρι την πρώτη φόρτωση.
+  int? _maxLetters;
   List<Map<String, dynamic>> _rows = [];
   bool _loading = true;
   bool _loadingMore = false;
@@ -365,7 +371,6 @@ class DictionaryManagerScreenState
     if (!widget.databaseResult.isSuccess) return;
     final continuous = ref.read(lexiconContinuousScrollProvider).value ?? true;
     final pageSize = ref.read(lexiconPageSizeProvider).value ?? 40;
-    final filters = ref.read(lexiconListFiltersProvider);
 
     if (append) {
       if (!continuous || _loadingMore || _loading) return;
@@ -379,14 +384,15 @@ class DictionaryManagerScreenState
     }
 
     try {
-      final query = LexiconListQuery.from(
-        filters,
-        search: _searchCtrl.text,
-        lettersText: _lettersCountField.text,
-      );
       final dictLex = DictionaryRepository(
         await DatabaseHelper.instance.database,
       );
+      if (!append) _maxLetters = await dictLex.maxLexiconLettersCount();
+      if (!mounted) return;
+      // Μετά τις αναμονές: όποια φόρτωση φτάσει εδώ τελευταία ρωτά με ό,τι
+      // γράφει η οθόνη τώρα, όχι με ό,τι έγραφε όταν ξεκίνησε.
+      final filters = ref.read(lexiconListFiltersProvider);
+      final query = _currentListQuery(filters);
       List<Map<String, dynamic>> mutableRows(List<Map<String, dynamic>> src) =>
           src.map((r) => Map<String, dynamic>.from(r)).toList(growable: true);
 
@@ -496,11 +502,7 @@ class DictionaryManagerScreenState
   /// «Όλες του φίλτρου»: κάθε λέξη που ταιριάζει, σε όλες τις σελίδες.
   Future<void> _selectAllMatching() async {
     try {
-      final query = LexiconListQuery.from(
-        ref.read(lexiconListFiltersProvider),
-        search: _searchCtrl.text,
-        lettersText: _lettersCountField.text,
-      );
+      final query = _currentListQuery(ref.read(lexiconListFiltersProvider));
       final dict = DictionaryRepository(await DatabaseHelper.instance.database);
       final total = await query.count(dict);
       final rows = await query.page(dict, limit: total, offset: 0);
@@ -508,9 +510,8 @@ class DictionaryManagerScreenState
       ref.read(lexiconSelectionProvider.notifier).addAll(rows);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(humanizeUserFacingError(e))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(humanizeUserFacingError(e))));
     }
   }
 
@@ -552,7 +553,25 @@ class DictionaryManagerScreenState
         filters: ref.read(lexiconListFiltersProvider),
         search: _searchCtrl.text,
         lettersText: _lettersCountField.text,
+        maxLetters: _maxLetters,
       );
+
+  LexiconListQuery _currentListQuery(LexiconListFiltersModel filters) =>
+      LexiconListQuery.from(
+        filters,
+        search: _searchCtrl.text,
+        lettersText: _lettersCountField.text,
+        maxLetters: _maxLetters,
+      );
+
+  /// Μια λέξη άλλαξε ή σβήστηκε χωρίς να ξαναφορτωθεί η λίστα: το όριο
+  /// γραμμάτων μπορεί να μεγάλωσε ή να μίκρυνε.
+  Future<void> _refreshMaxLetters() async {
+    final dict = DictionaryRepository(await DatabaseHelper.instance.database);
+    final max = await dict.maxLexiconLettersCount();
+    if (!mounted || max == _maxLetters) return;
+    setState(() => _maxLetters = max);
+  }
 
   void patchLexiconRowLocally({
     required int? entryId,
@@ -561,6 +580,7 @@ class DictionaryManagerScreenState
     required String category,
     required LexiconRowWriteResult written,
   }) {
+    runBackgroundTask(_refreshMaxLetters());
     final index = _indexOfLexiconRow(entryId: entryId, normKey: oldNormKey);
     if (index < 0) return;
 
@@ -594,6 +614,7 @@ class DictionaryManagerScreenState
     required int? entryId,
     required String normKey,
   }) {
+    runBackgroundTask(_refreshMaxLetters());
     final index = _indexOfLexiconRow(entryId: entryId, normKey: normKey);
     if (index < 0) return;
 
@@ -928,7 +949,7 @@ class DictionaryManagerScreenState
         final searchField = TextField(
           controller: _searchCtrl,
           decoration: InputDecoration(
-            labelText: 'Αναζήτηση (normalized)',
+            labelText: 'Αναζήτηση',
             border: const OutlineInputBorder(),
             suffixIcon: _searchCtrl.text.isNotEmpty
                 ? IconButton(
@@ -1204,6 +1225,10 @@ class DictionaryManagerScreenState
     final listPage = vm.listPage;
     final columnGroupsDdWidth = vm.columnGroupsDdWidth;
     final diacriticFilterDdWidth = vm.diacriticFilterDdWidth;
+    final lettersMessage = LexiconLettersFilter.messageFor(
+      _lettersCountField.text,
+      maxLetters: _maxLetters,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         const filterBarStripHeight = 40.0;
@@ -1385,6 +1410,15 @@ class DictionaryManagerScreenState
                             },
                           ),
                         ),
+                        if (lettersMessage != null) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            lettersMessage,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                        ],
                         const SizedBox(width: 16),
                         Row(
                           mainAxisSize: MainAxisSize.min,

@@ -7,6 +7,7 @@ import '../providers/active_critical_operations_provider.dart';
 import '../providers/main_nav_request_provider.dart';
 import '../providers/pending_deferred_actions_provider.dart';
 import '../widgets/main_nav_destination.dart';
+import '../widgets/transient_database_notice.dart';
 import '../../features/calls/layout/call_form_clear.dart';
 import '../../features/calls/layout/call_form_content.dart';
 import '../../features/calls/provider/call_entry_provider.dart';
@@ -55,8 +56,7 @@ List<DatabaseSwitchBlocker> collectDatabaseSwitchBlockers(WidgetRef ref) {
       const DatabaseSwitchBlocker(
         kind: DatabaseSwitchBlockerKind.openCallForm,
         title: 'Ανοιχτή κλήση',
-        description:
-            'Υπάρχει ανοιχτή κλήση σε εξέλιξη (πεδία φόρμας, χρονόμετρο ή σημειώσεις).',
+        description: 'Υπάρχει ανοιχτή κλήση σε εξέλιξη (πεδία φόρμας, χρονόμετρο ή σημειώσεις).',
         interruptible: true,
       ),
     );
@@ -68,8 +68,7 @@ List<DatabaseSwitchBlocker> collectDatabaseSwitchBlockers(WidgetRef ref) {
       const DatabaseSwitchBlocker(
         kind: DatabaseSwitchBlockerKind.lansweeperSubmitRunning,
         title: 'Αποστολή Lansweeper',
-        description:
-            'Η αποστολή εισιτηρίου στο Lansweeper βρίσκεται σε εξέλιξη και δεν μπορεί να διακοπεί με ασφάλεια.',
+        description: 'Η αποστολή εισιτηρίου στο Lansweeper βρίσκεται σε εξέλιξη και δεν μπορεί να διακοπεί με ασφάλεια.',
         interruptible: false,
       ),
     );
@@ -80,8 +79,7 @@ List<DatabaseSwitchBlocker> collectDatabaseSwitchBlockers(WidgetRef ref) {
       const DatabaseSwitchBlocker(
         kind: DatabaseSwitchBlockerKind.backupJobRunning,
         title: 'Αντίγραφο ασφαλείας',
-        description:
-            'Το αντίγραφο ασφαλείας βρίσκεται σε εξέλιξη και δεν μπορεί να διακοπεί με ασφάλεια.',
+        description: 'Το αντίγραφο ασφαλείας βρίσκεται σε εξέλιξη και δεν μπορεί να διακοπεί με ασφάλεια.',
         interruptible: false,
       ),
     );
@@ -112,18 +110,37 @@ Future<bool> _finalizeAllowedDatabaseSwitch(
     return false;
   }
   if (!context.mounted) return false;
-  final labels = await ref
+  final outcome = await ref
       .read(pendingDeferredActionsProvider.notifier)
       .settleAll();
-  if (!context.mounted) return true;
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.clearSnackBars();
-  if (labels.isNotEmpty) {
-    messenger.showSnackBar(
-      SnackBar(content: Text('Ολοκληρώθηκαν πρώτα: ${labels.join(', ')}')),
-    );
-  }
+  _announceSettledDeferredActions(
+    context.mounted
+        ? ScaffoldMessenger.of(context)
+        : appScaffoldMessengerKey.currentState,
+    outcome,
+  );
   return true;
+}
+
+/// Λέει στον χρήστη τι έγινε με όσα οριστικοποιήθηκαν πριν από την αλλαγή.
+///
+/// Τα μηνύματα της οθόνης καθαρίζονται πριν από την αλλαγή βάσης — μαζί και
+/// το «η διαγραφή απέτυχε» που μόλις εμφανίστηκε. Γι' αυτό η αποτυχία ξαναλέγεται
+/// εδώ, στη σύνοψη, και μένει περισσότερο στην οθόνη.
+void _announceSettledDeferredActions(
+  ScaffoldMessengerState? messenger,
+  DeferredSettleOutcome outcome,
+) {
+  if (messenger == null) return;
+  messenger.clearSnackBars();
+  final summary = outcome.summary;
+  if (summary == null) return;
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(summary),
+      duration: Duration(seconds: outcome.hasFailures ? 8 : 4),
+    ),
+  );
 }
 
 /// Τρέχει μια ροή εναλλαγής βάσης πίσω από τον φρουρό, δηλώνοντάς την όσο διαρκεί.
@@ -141,6 +158,10 @@ Future<bool> runGuardedDatabaseSwitch(
   String actionLabel = 'Αλλαγή βάσης',
   bool Function()? canObserveOtherStations,
 }) async {
+  // Η δήλωση και το τέλος της κρίσιμης λειτουργίας δεν εξαρτώνται από την
+  // οθόνη: ο φρουρός ρωτά με διάλογο, και η οθόνη μπορεί να κλείσει στο
+  // μεταξύ (`FlowAnchor`).
+  final container = ProviderScope.containerOf(context, listen: false);
   if (!await ensureDatabaseSwitchAllowed(
     context,
     ref,
@@ -149,7 +170,7 @@ Future<bool> runGuardedDatabaseSwitch(
   )) {
     return false;
   }
-  final ops = ref.read(activeCriticalOperationsProvider.notifier);
+  final ops = container.read(activeCriticalOperationsProvider.notifier);
   ops.begin(CriticalOperation.databaseSwitch);
   try {
     await action();
@@ -213,6 +234,10 @@ Future<bool> ensureDatabaseSwitchAllowed(
   }
 
   if (!context.mounted) return false;
+  // Η οθόνη που ζήτησε την αλλαγή μπορεί να κλείσει όσο ο διάλογος περιμένει
+  // απάντηση: ό,τι διαβάζεται μετά τον διάλογο διαβάζεται από τον container,
+  // που ζει όσο η εφαρμογή, όχι από το `ref` της οθόνης.
+  final container = ProviderScope.containerOf(context, listen: false);
   final choice = await showDialog<_OpenCallFormGuardChoice>(
     context: context,
     barrierDismissible: false,
@@ -246,10 +271,16 @@ Future<bool> ensureDatabaseSwitchAllowed(
       // Πλήρης εκκαθάριση (4 βήματα + ξέπλυμα αλυσίδας): η φόρμα καθαρίζεται ενώ
       // η οθόνη κλήσεων ΔΕΝ είναι προσαρτημένη, οπότε τα σκέτα clearAll/reset θα
       // άφηναν κολλημένες επιβεβαιώσεις/μάνταλο και «dirty» providers.
-      clearCallFormCompletely(ref);
-      ref.read(quickCallSessionProvider.notifier).end();
+      clearCallFormCompletelyIn(container);
+      container.read(quickCallSessionProvider.notifier).end();
       if (!context.mounted) {
-        await ref.read(pendingDeferredActionsProvider.notifier).settleAll();
+        final outcome = await container
+            .read(pendingDeferredActionsProvider.notifier)
+            .settleAll();
+        _announceSettledDeferredActions(
+          appScaffoldMessengerKey.currentState,
+          outcome,
+        );
         return true;
       }
       return _finalizeAllowedDatabaseSwitch(
@@ -262,7 +293,8 @@ Future<bool> ensureDatabaseSwitchAllowed(
     case _OpenCallFormGuardChoice.goToCall:
       // Η ελαχιστοποιημένη γρήγορη καταγραφή επανέρχεται εκεί που βρίσκεται ο
       // χρήστης· αλλιώς η κλήση είναι η κύρια φόρμα.
-      if (ref.read(quickCallSessionProvider) == QuickCallPhase.minimized) {
+      if (container.read(quickCallSessionProvider) ==
+          QuickCallPhase.minimized) {
         if (context.mounted) unawaited(showQuickCallDialog(context));
         return false;
       }
@@ -272,7 +304,7 @@ Future<bool> ensureDatabaseSwitchAllowed(
           rootNavigator: true,
         ).popUntil((route) => route.isFirst);
       }
-      ref
+      container
           .read(mainNavRequestProvider.notifier)
           .request(const MainNavRequest(destination: MainNavDestination.calls));
       return false;

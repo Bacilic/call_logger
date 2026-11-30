@@ -1,6 +1,8 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../utils/search_text_normalizer.dart';
 import 'audit_service.dart';
+import 'calls_search_index.dart';
 
 /// Οι ιστορικές συνδέσεις ενός τηλεφώνου ή εξοπλισμού: πόσες είναι και πότε
 /// ήταν η τελευταία της κάθε κατηγορίας.
@@ -34,9 +36,9 @@ class DirectorySupport {
   String sqlPlaceholders(int count) => List.filled(count, '?').join(',');
 
   Future<Set<String>> phoneColumnNames(DatabaseExecutor e) async =>
-      (await e.rawQuery(
-        'PRAGMA table_info(phones)',
-      )).map((r) => r['name'] as String).toSet();
+      (await e.rawQuery('PRAGMA table_info(phones)'))
+          .map((r) => r['name'] as String)
+          .toSet();
 
   Future<void> ensurePhonesDepartmentColumn(DatabaseExecutor executor) async {
     final names = await phoneColumnNames(executor);
@@ -470,6 +472,52 @@ class DirectorySupport {
     entityType: AuditEntityTypes.equipment,
   );
 
+  /// Ποιο ενεργό μηχάνημα **έχει** τον κωδικό [code]· `null` όταν κανένα.
+  ///
+  /// Ίδιο κριτήριο με το `LookupService.findEquipmentByCode`: κεφαλαία και τόνοι
+  /// δεν μετρούν, και όταν δύο διαφέρουν μόνο σε αυτά προηγείται ο ίδιος
+  /// γραπτός. Η ταύτιση γίνεται εδώ και όχι σε SQL, γιατί το `LOWER`/`NOCASE`
+  /// της SQLite καταλαβαίνει μόνο λατινικά.
+  ///
+  /// Με [departmentId] μόνο ανάμεσα στα μηχανήματα αυτού του τμήματος.
+  Future<Map<String, Object?>?> activeEquipmentByCode(
+    DatabaseExecutor e,
+    String code, {
+    int? departmentId,
+  }) async {
+    final written = code.trim();
+    if (written.isEmpty) return null;
+    final scope = departmentId == null
+        ? notDeletedClause
+        : '$notDeletedClause AND department_id = ?';
+    final exact = await e.query(
+      'equipment',
+      where: 'code_equipment = ? AND $scope',
+      whereArgs: [written, ?departmentId],
+      limit: 1,
+    );
+    if (exact.isNotEmpty) return exact.first;
+    final key = SearchTextNormalizer.normalizeForSearch(written);
+    final rows = await e.query(
+      'equipment',
+      columns: ['id', 'code_equipment'],
+      where: scope,
+      whereArgs: [?departmentId],
+      orderBy: 'id',
+    );
+    for (final row in rows) {
+      final own = row['code_equipment'] as String? ?? '';
+      if (SearchTextNormalizer.normalizeForSearch(own) != key) continue;
+      final full = await e.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [row['id']],
+      );
+      return full.first;
+    }
+    return null;
+  }
+
   /// Το id του τηλεφώνου [number] για **σύνδεση** — σε υπάλληλο ή σε τμήμα·
   /// δημιουργείται αν δεν υπάρχει.
   ///
@@ -519,6 +567,44 @@ class DirectorySupport {
         'phone_id': pid,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
+    await CallsSearchIndex(db)
+        .rebuildSearchIndexForCallsByCallerId(txn, userId);
+  }
+
+  /// Λύνει συνδέσεις υπαλλήλου–τηλεφώνου και επιστρέφει πόσες λύθηκαν.
+  ///
+  /// Με [userId] μόνο του συγκεκριμένου υπαλλήλου, αλλιώς όλων των κατόχων.
+  /// Μαζί με την [replaceUserPhonesInTxn] είναι οι ΜΟΝΕΣ πόρτες που αλλάζουν
+  /// τα τηλέφωνα ενός υπαλλήλου: το κείμενο αναζήτησης των κλήσεών του τα
+  /// περιέχει και ξαναχτίζεται εδώ, ώστε κανένας καλών να μην το ξεχνά.
+  Future<int> deleteUserPhoneLinksInTxn(
+    DatabaseExecutor txn, {
+    required int phoneId,
+    int? userId,
+  }) async {
+    final where = userId == null
+        ? 'phone_id = ?'
+        : 'phone_id = ? AND user_id = ?';
+    final args = [phoneId, ?userId];
+    final owners = await txn.query(
+      'user_phones',
+      columns: ['user_id'],
+      distinct: true,
+      where: where,
+      whereArgs: args,
+    );
+    final removed = await txn.delete(
+      'user_phones',
+      where: where,
+      whereArgs: args,
+    );
+    final index = CallsSearchIndex(db);
+    for (final owner in owners) {
+      if (owner['user_id'] case final int id) {
+        await index.rebuildSearchIndexForCallsByCallerId(txn, id);
+      }
+    }
+    return removed;
   }
 
   Future<void> addDepartmentPhoneInTxn(
@@ -613,7 +699,7 @@ class DirectorySupport {
       [pid],
     );
     if (userRows.isEmpty) return;
-    await txn.delete('user_phones', where: 'phone_id = ?', whereArgs: [pid]);
+    await deleteUserPhoneLinksInTxn(txn, phoneId: pid);
     final ap = auditPerformingUser();
     for (final ur in userRows) {
       final uid = ur['user_id'] as int?;

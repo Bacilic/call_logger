@@ -31,6 +31,16 @@ void main() {
       },
     );
 
+    test('αύριο μετά την αλλαγή ώρας: ημέρα και ώρα, όχι σκέτη ώρα', () {
+      expect(
+        formatTaskDuePreview(
+          DateTime(2026, 3, 29, 18),
+          DateTime(2026, 3, 30, 8),
+        ),
+        'ΔΕΥ 08:00',
+      );
+    });
+
     test('παρελθόν: ημερομηνία', () {
       expect(
         formatTaskDuePreview(now, DateTime(2026, 7, 30, 8)),

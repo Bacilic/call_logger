@@ -6,8 +6,24 @@
 import 'package:call_logger/core/database/tasks_lansweeper_repository.dart';
 import 'package:call_logger/features/tasks/models/task.dart';
 import 'package:call_logger/features/tasks/providers/task_lansweeper_submit_provider.dart';
+import 'package:call_logger/core/database/database_helper.dart';
+import 'package:call_logger/features/tasks/providers/tasks_provider.dart';
 import 'package:call_logger/features/tasks/services/task_lansweeper_form_seed.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../test_setup.dart';
+
+/// Μετρά πόσες φορές ξαναδιαβάστηκε η λίστα των εκκρεμοτήτων.
+class _CountingTasksNotifier extends TasksNotifier {
+  static int builds = 0;
+
+  @override
+  Future<List<Task>> build() async {
+    builds++;
+    return const <Task>[];
+  }
+}
 
 Task _task({
   int? id = 7,
@@ -123,5 +139,59 @@ void main() {
         reason: 'άδεια φόρμα δεν είναι εντολή διαγραφής',
       );
     });
+  });
+
+  group('«Αποθήκευση στην εκκρεμότητα» χωρίς αποστολή', () {
+    registerCallLoggerIsolatedDatabaseHooks();
+
+    setUp(() async {
+      await seedIsolatedTestDatabase();
+      activateTestOperator('Tester Lansweeper');
+      _CountingTasksNotifier.builds = 0;
+    });
+
+    test(
+      'ο νέος τίτλος ξαναδιαβάζει τη λίστα, ώστε να τον δείξει η κάρτα',
+      () async {
+        final db = await DatabaseHelper.instance.database;
+        final taskId = await db.insert('tasks', {
+          'title': 'Παλιός τίτλος',
+          'status': 'open',
+        });
+        final container = ProviderContainer(
+          overrides: [tasksProvider.overrideWith(_CountingTasksNotifier.new)],
+        );
+        addTearDown(container.dispose);
+        container.listen(tasksProvider, (_, _) {}, fireImmediately: true);
+        await container.read(tasksProvider.future);
+        expect(_CountingTasksNotifier.builds, 1);
+
+        final saved = await container
+            .read(taskLansweeperSubmitProvider.notifier)
+            .saveTexts(
+              taskId: taskId,
+              title: 'Νέος τίτλος',
+              problem: '',
+              solution: '',
+            );
+        await container.read(tasksProvider.future);
+
+        expect(saved, isTrue);
+        expect(
+          (await db.query(
+            'tasks',
+            where: 'id = ?',
+            whereArgs: [taskId],
+          )).single['title'],
+          'Νέος τίτλος',
+        );
+        expect(
+          _CountingTasksNotifier.builds,
+          2,
+          reason:
+              'αλλιώς η κάρτα δείχνει τον παλιό τίτλο ενώ η βάση έχει τον νέο',
+        );
+      },
+    );
   });
 }

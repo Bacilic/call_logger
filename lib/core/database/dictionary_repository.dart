@@ -445,7 +445,7 @@ class DictionaryRepository {
     String? language,
     String? source,
     String? category,
-    String? normalizedSearch,
+    String? search,
     bool pendingOnly = false,
     String? lettersCountOp,
     int? lettersCountValue,
@@ -455,7 +455,7 @@ class DictionaryRepository {
       language: language,
       source: source,
       category: category,
-      normalizedSearch: normalizedSearch,
+      search: search,
       pendingOnly: pendingOnly,
       lettersCountOp: lettersCountOp,
       lettersCountValue: lettersCountValue,
@@ -473,7 +473,7 @@ class DictionaryRepository {
     String? language,
     String? source,
     String? category,
-    String? normalizedSearch,
+    String? search,
     bool pendingOnly = false,
     String? lettersCountOp,
     int? lettersCountValue,
@@ -485,7 +485,7 @@ class DictionaryRepository {
       language: language,
       source: source,
       category: category,
-      normalizedSearch: normalizedSearch,
+      search: search,
       pendingOnly: pendingOnly,
       lettersCountOp: lettersCountOp,
       lettersCountValue: lettersCountValue,
@@ -497,11 +497,24 @@ class DictionaryRepository {
     return db.rawQuery(sql, args);
   }
 
+  /// Τα γράμματα της πιο πολυγράμματης λέξης του λεξικού· 0 όταν είναι άδειο.
+  Future<int> maxLexiconLettersCount() async {
+    final rows = await db.rawQuery(
+      'SELECT MAX('
+      'COALESCE((SELECT MAX(letters_count) '
+      'FROM ${AppConfig.fullDictionaryTable}), 0), '
+      'COALESCE((SELECT MAX(letters_count) '
+      'FROM ${AppConfig.userDictionaryTable}), 0)'
+      ') AS m',
+    );
+    return (rows.first['m'] as int?) ?? 0;
+  }
+
   (String, List<Object?>) _buildCombinedLexiconSql({
     String? language,
     String? source,
     String? category,
-    String? normalizedSearch,
+    String? search,
     required bool pendingOnly,
     String? lettersCountOp,
     int? lettersCountValue,
@@ -511,16 +524,19 @@ class DictionaryRepository {
     required bool countOnly,
   }) {
     final args = <Object?>[];
+    // Και οι δύο πλευρές στη μορφή του [DictionaryService.lexiconSearchForm]:
+    // το κείμενο του χρήστη εδώ, το αποθηκευμένο κλειδί (ήδη πεζά χωρίς
+    // τόνους) μέσα στο ερώτημα, που του λείπει μόνο το ενιαίο σίγμα.
+    final needle = DictionaryService.lexiconSearchForm(search ?? '');
     final fullWhere = StringBuffer('1=1');
-    if (normalizedSearch != null && normalizedSearch.trim().isNotEmpty) {
-      fullWhere.write(' AND f.normalized_word ${SqlLike.op}');
-      args.add(SqlLike.contains(normalizedSearch.trim()));
-    }
-
     final draftWhere = StringBuffer('1=1');
-    if (normalizedSearch != null && normalizedSearch.trim().isNotEmpty) {
-      draftWhere.write(' AND u.word ${SqlLike.op}');
-      args.add(SqlLike.contains(normalizedSearch.trim()));
+    if (needle.isNotEmpty) {
+      fullWhere.write(
+        " AND REPLACE(f.normalized_word, 'ς', 'σ') ${SqlLike.op}",
+      );
+      args.add(SqlLike.contains(needle));
+      draftWhere.write(" AND REPLACE(u.word, 'ς', 'σ') ${SqlLike.op}");
+      args.add(SqlLike.contains(needle));
     }
 
     var innerSelect =
@@ -620,9 +636,7 @@ SELECT * FROM combined WHERE 1=1
     final lcVal = lettersCountValue;
     if (lcOp != null &&
         (lcOp == '>=' || lcOp == '<=' || lcOp == '=') &&
-        lcVal != null &&
-        lcVal >= 1 &&
-        lcVal <= 100) {
+        lcVal != null) {
       innerSelect += ' AND letters_count $lcOp ?';
       args.add(lcVal);
     }

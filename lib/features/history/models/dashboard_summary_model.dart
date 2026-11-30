@@ -1,7 +1,9 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/utils/call_duration_format.dart';
+import '../../../core/utils/history_entity_display_utils.dart';
 import 'dashboard_filter_model.dart';
+import '../../../core/utils/count_phrase.dart';
 
 /// Ετικέτα για κλήσεις χωρίς κατηγορία προβλήματος — συμφωνεί με το SQL του dashboard.
 const String kDashboardNoCategoryLabel =
@@ -63,10 +65,28 @@ class DailyTrendPoint {
 
 /// Στατιστικά ανά καλούντα.
 class CallerStat {
-  const CallerStat({required this.name, required this.count});
+  const CallerStat({
+    required this.name,
+    required this.count,
+    this.isDeleted = false,
+  });
 
+  /// Το όνομα όπως το γράφουν οι κλήσεις — καθαρό, χωρίς ένδειξη: με αυτό
+  /// φιλτράρει το Ιστορικό η «Προβολή όλων».
   final String name;
   final int count;
+
+  /// Ο καλών έχει διαγραφεί από τον Κατάλογο. Η ένδειξη «(διαγραμμένο)» μπαίνει
+  /// μόνο στην εμφάνιση (οθόνη, εξαγωγή), ποτέ στο [name].
+  final bool isDeleted;
+
+  /// Το όνομα όπως εμφανίζεται: με «(διαγραμμένο)» όταν ο καλών έχει
+  /// διαγραφεί, όπως στο Ιστορικό κλήσεων.
+  String get displayName => historyDeletedDisplayLabel(
+    name,
+    isDeleted: isDeleted,
+    deletedSuffix: kCatalogEntityDeletedSuffix,
+  );
 }
 
 /// Συγκεντρωτικός χρόνος ενός καλούντα στο επιλεγμένο διάστημα.
@@ -379,6 +399,7 @@ class DashboardSummaryModel {
     this.historyDateTo,
     this.allDatesBarSparklines,
     required this.dailyTrend,
+    this.dailyBreakdown = const <DailyTrendPoint>[],
     required this.sparklineLast7Days,
     required this.topCallers,
     required this.longestCalls,
@@ -429,7 +450,12 @@ class DashboardSummaryModel {
     final toStr = endDay == today
         ? 'Σήμερα'
         : DashboardFilterModel.formatDisplayDate(endDay);
-    return 'Συνολικές κλήσεις - $totalActiveDays ενεργές ημέρες (Από $fromStr έως $toStr)';
+    final days = byCount(
+      totalActiveDays,
+      one: '1 ενεργή ημέρα',
+      many: '$totalActiveDays ενεργές ημέρες',
+    );
+    return 'Συνολικές κλήσεις - $days (Από $fromStr έως $toStr)';
   }
 
   /// Μέσος αριθμός κλήσεων ανά ενεργή ημέρα.
@@ -446,6 +472,14 @@ class DashboardSummaryModel {
 
   /// Τάση τελευταίων ημερών (σχετίζεται με το επιλεγμένο φίλτρο — για γράφημα «Περισσότερα»).
   final List<DailyTrendPoint> dailyTrend;
+
+  /// Κάθε μέρα του φίλτρου, για τον πίνακα «Ανά ημέρα» της εξαγωγής: αθροίζει
+  /// όσο το [totalCalls].
+  ///
+  /// Με φίλτρο ημερομηνιών έχει **κάθε** μέρα του διαστήματος, και τις άδειες με
+  /// 0· στο «όλες οι ημερομηνίες» μόνο τις μέρες με κλήσεις, ώστε να μη γεμίζει
+  /// με κενά Σαββατοκύριακα και αργίες (απόφαση χρήστη 26/11/2026).
+  final List<DailyTrendPoint> dailyBreakdown;
 
   /// Τελευταίες 7 ημερολογιακές ημέρες (σήμερα + 6 προηγούμενες) — για sparklines στις KPI κάρτες.
   final List<DailyTrendPoint> sparklineLast7Days;

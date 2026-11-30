@@ -3,6 +3,17 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+/// Η γωνία που έγραψε ο χρήστης στο πεδίο περιστροφής· `null` όταν το
+/// κείμενο δεν είναι γωνία.
+///
+/// Δέχεται κόμμα ή τελεία («45,5» ή «45.5»), όπως τα αδελφά πεδία του χάρτη
+/// (μήκη, διαστάσεις, πάχος τοίχου). Τα «NaN» και «Infinity» δεν είναι γωνία.
+double? parseMapRotationDegrees(String text) {
+  final value = double.tryParse(text.trim().replaceAll(',', '.'));
+  if (value == null || value.isNaN || value.isInfinite) return null;
+  return value;
+}
+
 /// Αιωρούμενο στοιχείο για περιστροφή κάτοψης (glassmorphism), πάνω από τον καμβά.
 class MapRotationPod extends StatefulWidget {
   const MapRotationPod({
@@ -63,8 +74,7 @@ class _MapRotationPodState extends State<MapRotationPod> {
 
   void _commitText() {
     if (!widget.enabled) return;
-    final text = _controller.text.trim();
-    final val = double.tryParse(text);
+    final val = parseMapRotationDegrees(_controller.text);
     if (val != null) {
       _fireDirectCommit(val);
     } else {

@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:call_logger/core/database/calls_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/tasks_repository.dart';
+import 'package:call_logger/features/tasks/models/task_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -65,6 +66,29 @@ void main() {
         isNot(contains('DataMed')),
         reason: 'ο τίτλος χτίζεται από τη σκέτη περιγραφή, χωρίς τα βήματα',
       );
+    });
+
+    test('κλήση → εκκρεμότητα: η λύση βρίσκεται στην αναζήτηση', () async {
+      final row = await tasks.buildCreateFromCallRow(
+        callId: null,
+        callerName: 'Βαρβάρα',
+        description: 'Δεν μπορώ να τιμολογήσω',
+        callSolution: 'Να γίνει αίτημα στην DataMed',
+        callDate: DateTime(2026, 8, 26, 10),
+        userText: 'Βαρβάρα',
+        phoneText: '2534',
+        equipmentText: '5067',
+        departmentText: 'Γραμματεία ΤΕΠ',
+      );
+      await db.insert('tasks', row);
+
+      for (final query in ['datamed', 'τιμολογήσω αίτημα', '2534 5067 τεπ']) {
+        expect(
+          await tasks.getFilteredTasks(TaskFilter(searchQuery: query)),
+          hasLength(1),
+          reason: query,
+        );
+      }
     });
 
     test('χωρίς λύση η περιγραφή μένει όπως ήταν', () async {

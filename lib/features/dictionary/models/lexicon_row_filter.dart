@@ -1,4 +1,6 @@
 import '../../../core/database/dictionary_repository.dart';
+import '../../../core/services/dictionary_service.dart';
+import 'lexicon_letters_filter.dart';
 import 'lexicon_list_filters_model.dart';
 
 /// Ανήκει ακόμη αυτή η γραμμή στη λίστα που βλέπει ο χρήστης;
@@ -9,22 +11,19 @@ import 'lexicon_list_filters_model.dart';
 /// ερώτημα της λίστας ([LexiconListQuery]).
 ///
 /// [search] και [lettersText] είναι τα κείμενα των πεδίων της οθόνης, όπως
-/// πληκτρολογήθηκαν.
+/// πληκτρολογήθηκαν· το [maxLetters] είναι το όριο του δεύτερου.
 bool lexiconRowMatchesFilters(
   Map<String, dynamic> row, {
   required LexiconListFiltersModel filters,
   required String search,
   required String lettersText,
+  required int? maxLetters,
 }) {
-  final needleSource = search.trim();
-  if (needleSource.isNotEmpty) {
-    final normKey = (row['norm_key'] as String? ?? '').toLowerCase();
-    final display = (row['display_word'] as String? ?? '').toLowerCase();
-    final needle = needleSource.toLowerCase();
-    if (!normKey.contains(needle) && !display.contains(needle)) {
-      return false;
-    }
-  }
+  final needle = DictionaryService.lexiconSearchForm(search);
+  final key = DictionaryService.lexiconSearchForm(
+    row['norm_key'] as String? ?? '',
+  );
+  if (!key.contains(needle)) return false;
 
   final category = filters.categoryFilter;
   if (category != null && category.isNotEmpty) {
@@ -49,7 +48,7 @@ bool lexiconRowMatchesFilters(
     if ((row['lang'] as String? ?? '') != langFilter) return false;
   }
 
-  if (!_rowPassesLettersFilter(row, filters, lettersText) ||
+  if (!_rowPassesLettersFilter(row, filters, lettersText, maxLetters) ||
       !_rowPassesDiacriticFilter(row, filters)) {
     return false;
   }
@@ -60,11 +59,13 @@ bool _rowPassesLettersFilter(
   Map<String, dynamic> row,
   LexiconListFiltersModel filters,
   String lettersText,
+  int? maxLetters,
 ) {
-  final text = lettersText.trim();
-  if (text.isEmpty) return true;
-  final parsed = int.tryParse(text);
-  if (parsed == null || parsed < 1 || parsed > 100) return true;
+  final parsed = LexiconLettersFilter.parse(
+    lettersText,
+    maxLetters: maxLetters,
+  ).value;
+  if (parsed == null) return true;
   final lettersCount = row['letters_count'] as int? ?? 0;
   return switch (filters.lettersCompareOp) {
     '>=' => lettersCount >= parsed,

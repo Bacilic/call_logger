@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../calls/layout/call_form_clear.dart';
 import '../models/database_integrity_finding.dart';
 import '../models/database_integrity_report.dart';
 import '../models/integrity_fix_models.dart';
@@ -11,8 +12,10 @@ import 'integrity_fix_dialogs.dart';
 import 'other_sessions_gate.dart';
 
 /// Callback για μηνύματα επιτυχίας/σφάλματος μέσα στον διάλογο ακεραιότητας.
-typedef IntegrityFeedbackCallback =
-    void Function(String message, {bool isError});
+typedef IntegrityFeedbackCallback = void Function(
+  String message, {
+  bool isError,
+});
 
 /// Κατανοητές περιγραφές των ελέγχων (για tooltip πληροφοριών).
 const _integrityCheckDescriptions = <String>[
@@ -260,6 +263,9 @@ class _DatabaseIntegrityPanelState
     if (!mounted) return;
     switch (result) {
       case IntegrityFixSuccess():
+        // Εδώ και όχι στον καλούντα: καλύπτει και την επιτυχία μετά από
+        // «Δοκιμή ξανά» σε κλειδωμένη βάση.
+        _flushCallsChain();
         _feedback('Η επιδιόρθωση ολοκληρώθηκε.');
       case IntegrityFixFailure(:final message):
         _feedback(message, isError: true);
@@ -319,6 +325,14 @@ class _DatabaseIntegrityPanelState
     await _handleFixResult(context, finding, result, retry: apply);
   }
 
+  /// Η επιδιόρθωση άλλαξε τον Κατάλογο και ο notifier ανανέωσε τον κατάλογο
+  /// αναζήτησης· η αλυσίδα της οθόνης Κλήσεων ξεπλένεται από εδώ, όπως μετά
+  /// από κάθε αλλαγή στις καρτέλες του Καταλόγου.
+  void _flushCallsChain() {
+    if (!mounted) return;
+    flushCallsChainAfterDirectoryMutation(ref);
+  }
+
   Future<void> _runBulkFix(
     BuildContext context,
     IntegrityCheckType checkType,
@@ -345,13 +359,14 @@ class _DatabaseIntegrityPanelState
 
     final notifier = ref.read(databaseIntegrityProvider.notifier);
     final result = await notifier.applyBulkFix(checkType, findings);
+    if (result.anySuccess) _flushCallsChain();
     if (!context.mounted) return;
 
     if (result.hasLockFailures) {
       final failedFindings = result.lockFailureFindings;
-      final firstLock =
-          result.results.firstWhere((r) => r is IntegrityFixLockFailure)
-              as IntegrityFixLockFailure;
+      final firstLock = result.results.firstWhere(
+        (r) => r is IntegrityFixLockFailure,
+      ) as IntegrityFixLockFailure;
       final retryRequested = await showIntegrityLockRetryDialog(
         context,
         dbPath: firstLock.dbPath,
@@ -600,15 +615,7 @@ class _FindingTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Tooltip(
-              message: finding.description,
-              child: Text(
-                finding.description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
+            Text(finding.description, style: theme.textTheme.bodySmall),
             if (entityRef != null)
               Text(
                 entityRef,

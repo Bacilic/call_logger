@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart';
 import 'package:win32/win32.dart';
 
 /// Τμήμα κειμένου για εμφάνιση με [Text.rich] (έντονα γράμματα τόμου κ.λπ.).
@@ -37,7 +40,24 @@ class BackupLocationHints {
   /// Υπάρχει για να μη ζητά η εφαρμογή «να δημιουργήσω τον φάκελο;» πάνω σε
   /// δίσκο που δεν είναι καν συνδεδεμένος: η δημιουργία θα αποτύγχανε ούτως ή
   /// άλλως, και η ερώτηση δίνει ελπίδα που δεν υπάρχει.
-  static bool volumeOfPathExists(String path) {
+  static Future<bool> volumeOfPathExists(
+    String path, {
+    Duration timeout = const Duration(seconds: 3),
+    @visibleForTesting bool Function(String path)? probe,
+  }) async {
+    // Το γράμμα μπορεί να δείχνει σε δίσκο δικτύου που χάθηκε: μετρημένο
+    // 23/11/2026, η πρώτη ερώτηση κράτησε 72″. Σε ξεχωριστή εργασία με όριο,
+    // ώστε η οθόνη να μένει ζωντανή· δίσκος που δεν απάντησε στο όριο «δεν
+    // υπάρχει τώρα».
+    final check = probe ?? _volumeOfPathExistsNow;
+    try {
+      return await Isolate.run(() => check(path)).timeout(timeout);
+    } on TimeoutException {
+      return false;
+    }
+  }
+
+  static bool _volumeOfPathExistsNow(String path) {
     final letter = windowsDriveLetterFromPath(path);
     if (letter == null) return true;
     try {

@@ -59,6 +59,16 @@ Future<void> _pumpExpandedCallsScreen(WidgetTester tester) async {
 void main() {
   registerCallLoggerIsolatedDatabaseHooks();
 
+  test('προτάσεις κατηγοριών: κεφαλαία, τόνοι και σύμβολα δεν μετρούν', () {
+    const all = ['Nexus', 'Εκτυπωτής', 'email', 'RIS-PACS'];
+    for (final query in ['ΕΚΤΥΠΩΤΗΣ', 'εκτυπωτης', 'κτύπ']) {
+      expect(categoryOptionsMatching(all, query), ['Εκτυπωτής']);
+    }
+    expect(categoryOptionsMatching(all, 'rispacs'), ['RIS-PACS']);
+    expect(categoryOptionsMatching(all, 'xyz'), isEmpty);
+    expect(categoryOptionsMatching(all, '  '), hasLength(4));
+  });
+
   group('κανόνες φόρμας κλήσης', () {
     testWidgets(
       'το τικ Εκκρεμότητα ζει μέσα στο χαρτί σημειώσεων — χωρίς κάρτα-τίτλο',

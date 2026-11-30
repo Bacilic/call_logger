@@ -112,6 +112,28 @@ final globalPendingTasksCountProvider = FutureProvider<int>((ref) async {
 
 /// Συνολικό πλήθος εγγραφών στον πίνακα tasks (χωρίς φίλτρα UI).
 /// Δεν παρακολουθεί [tasksProvider] — ανανεώνεται ρητά μετά από προσθήκη/διαγραφή.
+/// Ό,τι εξαρτάται από τις εκκρεμότητες, πέρα από την ίδια τη λίστα: σύνολα,
+/// ορφανές κλήσεις, Ανάλυση **και** το εύρος «Όλα» της Ανάλυσης.
+///
+/// Μία απάντηση στο «τι ανανεώνεται μετά από αλλαγή εκκρεμότητας», για κάθε
+/// δρόμο που την αλλάζει: την οθόνη Εκκρεμοτήτων, την οθόνη Κλήσεων και τις
+/// ορφανές κλήσεις. Το εύρος «Όλα» είναι «από την πρώτη ως την τελευταία
+/// εκκρεμότητα»· αν δεν ξαναμετρηθεί, η καινούργια μένει έξω ως την
+/// επανεκκίνηση.
+void refreshAfterTasksChanged(Ref ref) {
+  ref.invalidate(totalTasksCountProvider);
+  ref.invalidate(orphanCallsProvider);
+  ref.invalidate(taskAnalyticsProvider);
+  unawaited(ref.read(taskAnalyticsDateProvider.notifier).refreshCreationSpan());
+}
+
+/// Η ίδια [refreshAfterTasksChanged] για οθόνες, που κρατούν `WidgetRef` και
+/// όχι `Ref`: `ref.read(tasksChangedRefreshProvider)()`.
+final tasksChangedRefreshProvider = Provider<void Function()>(
+  (ref) =>
+      () => refreshAfterTasksChanged(ref),
+);
+
 final totalTasksCountProvider = FutureProvider<int>((ref) async {
   return ref.read(taskServiceProvider).getTotalTaskCount();
 });
@@ -126,15 +148,15 @@ class TasksNotifier extends AsyncNotifier<List<Task>> {
     return service.getFilteredTasks(filter);
   }
 
-  void _afterTasksMutated({bool refreshAnalytics = false}) {
-    ref.invalidate(totalTasksCountProvider);
-    ref.invalidate(orphanCallsProvider);
-    if (refreshAnalytics) {
-      ref.invalidate(taskAnalyticsProvider);
-      unawaited(
-        ref.read(taskAnalyticsDateProvider.notifier).refreshCreationSpan(),
-      );
-    }
+  /// Μία εκκρεμότητα για κάθε κλήση που περιμένει χωρίς εκκρεμότητα· επιστρέφει
+  /// πόσες δημιουργήθηκαν.
+  Future<int> createTasksForOrphanCalls() async {
+    final created = await ref
+        .read(taskServiceProvider)
+        .createTasksForOrphanCalls();
+    refreshAfterTasksChanged(ref);
+    await refresh();
+    return created;
   }
 
   Future<void> refresh() async {
@@ -170,7 +192,7 @@ class TasksNotifier extends AsyncNotifier<List<Task>> {
   Future<void> addTask(Task task) async {
     final service = ref.read(taskServiceProvider);
     await service.createTask(task);
-    _afterTasksMutated(refreshAnalytics: true);
+    refreshAfterTasksChanged(ref);
     await refresh();
   }
 
@@ -185,7 +207,7 @@ class TasksNotifier extends AsyncNotifier<List<Task>> {
   }) async {
     final service = ref.read(taskServiceProvider);
     await service.updateTask(task, expected: expected, force: force);
-    _afterTasksMutated(refreshAnalytics: true);
+    refreshAfterTasksChanged(ref);
     await refresh();
   }
 
@@ -194,7 +216,7 @@ class TasksNotifier extends AsyncNotifier<List<Task>> {
   Future<void> deleteTask(int id, {Task? expected, bool force = false}) async {
     final service = ref.read(taskServiceProvider);
     await service.deleteTask(id, expected: expected, force: force);
-    _afterTasksMutated(refreshAnalytics: true);
+    refreshAfterTasksChanged(ref);
     await refresh();
   }
 
@@ -212,7 +234,7 @@ class TasksNotifier extends AsyncNotifier<List<Task>> {
     if (id == null) return;
     final service = ref.read(taskServiceProvider);
     await service.closeTask(id, solutionNotes, expected: task, force: force);
-    _afterTasksMutated(refreshAnalytics: true);
+    refreshAfterTasksChanged(ref);
     await refresh();
   }
 }

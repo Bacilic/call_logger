@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/owner_filter.dart';
 import 'call_owner_filter_providers.dart';
+
 import 'package:path/path.dart' as p;
 
 import '../../../core/database/calls_repository.dart';
@@ -9,7 +10,6 @@ import '../../../core/database/database_helper.dart';
 import '../../../core/database/category_repository.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/utils/id_search_query.dart';
-import '../../../core/utils/search_text_normalizer.dart';
 import '../models/dashboard_filter_model.dart';
 import '../models/dashboard_summary_model.dart';
 import '../models/lansweeper_sync_state.dart';
@@ -326,10 +326,6 @@ final historyCallsProvider =
       // αποτέλεσμα», αντί για σιωπηλή μετάπτωση σε αναζήτηση κειμένου.
       if (query.hasInvalidIdToken) return const <Map<String, dynamic>>[];
 
-      final normalizedKeyword = SearchTextNormalizer.normalizeForSearch(
-        query.text,
-      );
-
       final db = await DatabaseHelper.instance.database;
       final calls = CallsRepository(db);
       return calls.getHistoryCalls(
@@ -338,7 +334,7 @@ final historyCallsProvider =
         category: filter.category != null && filter.category!.isEmpty
             ? null
             : filter.category,
-        keyword: normalizedKeyword.isEmpty ? null : normalizedKeyword,
+        keyword: query.text,
         department: filter.department,
         userName: filter.userName,
         equipmentCode: filter.equipmentCode,

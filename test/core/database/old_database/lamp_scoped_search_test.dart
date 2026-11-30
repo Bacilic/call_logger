@@ -58,6 +58,44 @@ void main() {
     }
   }
 
+  test('η αναζήτηση αγνοεί παύλες, τελείες και αποστρόφους', () async {
+    final db = await openDatabase(dbPath, singleInstance: false);
+    try {
+      await createOldDatabaseSchema(db);
+      await db.insert('equipment', <String, Object?>{
+        'code': 300,
+        'description': 'KEYB.COMPAQ',
+        'serial_no': '8105761-6',
+      });
+      await db.insert('equipment', <String, Object?>{
+        'code': 301,
+        'description': 'Οθόνη',
+        'serial_no': '81057617',
+      });
+    } finally {
+      await db.close();
+    }
+    Future<int> global(String query) async => (await repository.globalSearch(
+      dbPath,
+      query,
+      maxDisplay: 10,
+    )).totalCount;
+
+    expect(await global('81057616'), 1);
+    expect(await global('8105761-6'), 1);
+    expect(await global('keybcompaq'), 1);
+
+    final parsed = LampSearchQueryParser.parse('σειριακός: 81057616');
+    final scoped = await repository.globalSearch(
+      dbPath,
+      'σειριακός: 81057616',
+      maxDisplay: 10,
+      scopedTerms: parsed.scopedTerms,
+      freeText: parsed.freeText,
+    );
+    expect(scoped.totalCount, 1);
+  });
+
   test(
     'κατηγορια: υπολογιστης χωρίς στοχευμένους όρους επιστρέφει 0',
     () async {

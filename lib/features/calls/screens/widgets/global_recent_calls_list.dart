@@ -8,6 +8,7 @@ import '../../../../core/utils/text_layout_utils.dart';
 import '../../../../core/widgets/deleted_catalog_entity_text.dart';
 import '../../models/call_model.dart';
 import '../../provider/calls_dashboard_providers.dart';
+import '../../../../core/utils/calendar_day.dart';
 
 /// Διάκενο μεταξύ στήλων ώρα / τηλέφωνο / καλών.
 const double _kGlobalRecentGap = 8;
@@ -49,7 +50,7 @@ String _globalRecentCallDateTimeLabel(CallModel call) {
   final callDay = DateTime(d.year, d.month, d.day);
   if (callDay == today) return timePart;
 
-  final yesterday = today.subtract(const Duration(days: 1));
+  final yesterday = today.addCalendarDays(-1);
   if (callDay == yesterday) return 'Χθες $timePart';
 
   final dd = d.day.toString().padLeft(2, '0');

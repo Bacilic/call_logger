@@ -10,11 +10,15 @@
 import 'dart:io';
 
 import 'package:call_logger/core/database/call_department_deleted_flag.dart';
+import 'package:call_logger/core/database/calls_audit_line.dart';
+import 'package:call_logger/core/database/calls_dashboard_repository.dart';
 import 'package:call_logger/core/database/calls_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/utils/search_text_normalizer.dart';
 import 'package:call_logger/features/calls/models/call_model.dart';
+import 'package:call_logger/features/history/models/dashboard_filter_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
@@ -122,6 +126,165 @@ void main() {
     await insertDepartment('Φαρμακείο', deleted: true);
 
     expect((await callWithDepartment('  ')).departmentLinkedDeleted, isFalse);
+  });
+
+  group('το Ιστορικό σημαδεύει το τμήμα όπως οι Πρόσφατες κλήσεις', () {
+    setUp(() async {
+      await db.delete('users');
+    });
+
+    Future<Map<String, dynamic>> historyRow() async =>
+        (await calls.getHistoryCalls()).single;
+
+    test('τμήμα της κλήσης που διαγράφηκε → σημαία', () async {
+      await insertDepartment('Φαρμακείο', deleted: true);
+      await db.insert('calls', {
+        'date': '2026-09-20',
+        'time': '10:00',
+        'department_text': 'Φαρμακείο',
+        'issue': 'δοκιμή',
+        'status': 'completed',
+        'is_deleted': 0,
+      });
+
+      final row = await historyRow();
+
+      expect(row['user_department'], 'Φαρμακείο');
+      expect(row['department_is_deleted'], 1);
+    });
+
+    test('διαγραμμένο τμήμα του καλούντα → σημαία', () async {
+      await insertDepartment('Αιμοδοσία', deleted: true);
+      final deptId = (await db.query(
+        'departments',
+        where: 'name = ?',
+        whereArgs: ['Αιμοδοσία'],
+      )).single['id'];
+      final userId = await db.insert('users', {
+        'first_name': 'Βαρβάρα',
+        'last_name': 'Ψαρρά',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      await db.insert('calls', {
+        'date': '2026-09-20',
+        'time': '10:00',
+        'caller_id': userId,
+        'issue': 'δοκιμή',
+        'status': 'completed',
+        'is_deleted': 0,
+      });
+
+      final row = await historyRow();
+
+      expect(row['user_department'], 'Αιμοδοσία');
+      expect(row['department_is_deleted'], 1);
+    });
+
+    test('η γραμμή καταγραφής ενεργειών σημαδεύει το ίδιο τμήμα', () async {
+      await insertDepartment('Φαρμακείο', deleted: true);
+      final callId = await db.insert('calls', {
+        'date': '2026-09-20',
+        'time': '10:00',
+        'phone_text': '2580',
+        'department_text': 'Φαρμακείο',
+        'issue': 'δοκιμή',
+        'status': 'completed',
+        'is_deleted': 0,
+      });
+
+      final line = await CallsAuditLine(db).buildCallAuditDisplayLine(callId);
+
+      expect(line, '2580 - Φαρμακείο (διαγραμμένο)');
+    });
+
+    test('ορθογραφικό λάθος στο Ιστορικό δεν σημαδεύεται', () async {
+      await insertDepartment('Πρωτόκολλο', deleted: false);
+      await db.insert('calls', {
+        'date': '2026-09-20',
+        'time': '10:00',
+        'department_text': 'Προτόκωλο',
+        'issue': 'δοκιμή',
+        'status': 'completed',
+        'is_deleted': 0,
+      });
+
+      expect((await historyRow())['department_is_deleted'], 0);
+    });
+  });
+
+  group('Αναφορά Lansweeper και Στατιστικά (μόνο μέσα στην εφαρμογή)', () {
+    setUpAll(() async {
+      await initializeDateFormatting('el');
+    });
+
+    setUp(() async {
+      await db.delete('users');
+      await db.delete('equipment');
+    });
+
+    test(
+      'οι κλήσεις της Αναφοράς δηλώνουν διαγραμμένο τμήμα και εξοπλισμό',
+      () async {
+        await insertDepartment('Φαρμακείο', deleted: true);
+        final eqId = await db.insert('equipment', {
+          'code_equipment': '5010',
+          'is_deleted': 1,
+        });
+        await db.insert('calls', {
+          'date': '2026-09-20',
+          'time': '10:00',
+          'department_text': 'Φαρμακείο',
+          'equipment_id': eqId,
+          'equipment_text': '5010',
+          'issue': 'δοκιμή',
+          'status': 'completed',
+          'is_deleted': 0,
+        });
+
+        final call = (await CallsDashboardRepository(
+          db,
+        ).getDashboardCalls(const DashboardFilterModel())).single;
+
+        expect(call.departmentLinkedDeleted, isTrue);
+        expect(call.equipmentLinkedDeleted, isTrue);
+      },
+    );
+
+    test('οι Κορυφαίοι καλούντες δηλώνουν τον διαγραμμένο υπάλληλο', () async {
+      final gone = await db.insert('users', {
+        'first_name': 'Βαρβάρα',
+        'last_name': 'Ψαρρά',
+        'is_deleted': 1,
+      });
+      final live = await db.insert('users', {
+        'first_name': 'Γεωργία',
+        'last_name': 'Παπαφίλη',
+        'is_deleted': 0,
+      });
+      for (final userId in [gone, gone, live]) {
+        await db.insert('calls', {
+          'date': '2026-09-20',
+          'time': '10:00',
+          'caller_id': userId,
+          'issue': 'δοκιμή',
+          'status': 'completed',
+          'is_deleted': 0,
+        });
+      }
+
+      final stats = await CallsDashboardRepository(db)
+          .getDashboardStatistics(const DashboardFilterModel());
+      final byName = {for (final c in stats.topCallers) c.name: c};
+
+      expect(byName['Βαρβάρα Ψαρρά']!.isDeleted, isTrue);
+      expect(
+        byName['Βαρβάρα Ψαρρά']!.name,
+        'Βαρβάρα Ψαρρά',
+        reason: 'το όνομα μένει καθαρό: με αυτό φιλτράρει η «Προβολή όλων»',
+      );
+      expect(byName['Γεωργία Παπαφίλη']!.isDeleted, isFalse);
+    });
   });
 
   test('το κριτήριο ζει σε ένα σημείο και ονομάζει τη στήλη του', () {

@@ -45,6 +45,7 @@ import 'audit_entity_side_panel.dart';
 import 'audit_filter_autocomplete.dart';
 import 'deferred_deletion_snackbar.dart';
 import '../../../core/widgets/audit_summary_rich_text.dart';
+import '../../../core/utils/count_phrase.dart';
 
 /// Προορισμός «Μετάβαση» από γραμμή audit (null όταν δεν υπάρχει λογική οθόνη).
 MainNavRequest? mainNavRequestForAuditEntry(AuditLogModel row) {
@@ -313,7 +314,12 @@ class _ApplicationAuditTabState extends ConsumerState<ApplicationAuditTab> {
       builder: (ctx) => AlertDialog(
         title: const Text('Μόνιμη διαγραφή καταγραφών'),
         content: Text(
-          'Θα διαγραφούν μόνιμα από τη βάση δεδομένων ${ids.length} εγγραφές.',
+          byCount(
+            ids.length,
+            one: 'Θα διαγραφεί μόνιμα από τη βάση δεδομένων 1 εγγραφή.',
+            many:
+                'Θα διαγραφούν μόνιμα από τη βάση δεδομένων ${ids.length} εγγραφές.',
+          ),
         ),
         actions: [
           TextButton(
@@ -342,7 +348,11 @@ class _ApplicationAuditTabState extends ConsumerState<ApplicationAuditTab> {
     scheduleDeferredDeletionWithUndo(
       messenger: messenger,
       deferredActions: deferredActions,
-      label: 'Διαγραφή ${deleteIds.length} εγγραφών ιστορικού εφαρμογής',
+      label: byCount(
+        deleteIds.length,
+        one: 'Διαγραφή 1 εγγραφής ιστορικού εφαρμογής',
+        many: 'Διαγραφή ${deleteIds.length} εγγραφών ιστορικού εφαρμογής',
+      ),
       countdownMessage: (s) => deleteIds.length == 1
           ? 'Η εγγραφή θα διαγραφεί οριστικά σε $s″.'
           : 'Οι ${deleteIds.length} εγγραφές θα διαγραφούν οριστικά σε $s″.',
@@ -553,8 +563,7 @@ class _ApplicationAuditTabState extends ConsumerState<ApplicationAuditTab> {
                             controller: _keywordController,
                             onChanged: _onKeywordChanged,
                             decoration: InputDecoration(
-                              hintText:
-                                  'Λέξη-κλειδί (λεπτομέρειες, τύπος, ενέργεια…)',
+                              hintText: 'Λέξη-κλειδί (λεπτομέρειες, τύπος, ενέργεια…)',
                               prefixIcon: const Icon(Icons.search),
                               suffixIcon: filter.keyword.trim().isEmpty
                                   ? null
@@ -730,7 +739,8 @@ class _ApplicationAuditTabState extends ConsumerState<ApplicationAuditTab> {
             builder: (context, constraints) {
               final pageLabel = listAsync.maybeWhen(
                 data: (r) =>
-                    'Σελίδα ${pageIndex + 1} / $totalPages · ${r.totalCount} εγγραφές',
+                    'Σελίδα ${pageIndex + 1} / $totalPages · '
+                    '${byCount(r.totalCount, one: '1 εγγραφή', many: '${r.totalCount} εγγραφές')}',
                 orElse: () => 'Φόρτωση…',
               );
               return Row(

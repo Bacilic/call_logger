@@ -351,13 +351,8 @@ bool lampUnlinkedMatchesFields(
 }
 
 /// Περιέχει το κείμενο **όλες** τις λέξεις του ερωτήματος;
-bool lampNormalizedTextContainsAll(String normalizedText, String query) {
-  for (final token in query.split(' ')) {
-    if (token.isEmpty) continue;
-    if (!normalizedText.contains(token)) return false;
-  }
-  return true;
-}
+bool lampNormalizedTextContainsAll(String normalizedText, String query) =>
+    SearchTextNormalizer.containsAllWords(normalizedText, query);
 
 void _add(List<String> parts, String label, Object? value) {
   final text = _nonEmpty(value);

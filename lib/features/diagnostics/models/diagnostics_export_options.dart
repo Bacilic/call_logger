@@ -1,5 +1,6 @@
 import '../../../core/services/log_record.dart';
 import 'windows_events.dart';
+import '../../../core/utils/calendar_day.dart';
 
 /// Τι ζητείται από τα ημερολόγια των Windows **αυτού** του υπολογιστή.
 class WindowsEventsOptions {
@@ -85,7 +86,7 @@ class DiagnosticsExportOptions {
   /// Οι τελευταίες [days] ημέρες, με τελευταία το [today].
   static (DateTime, DateTime) lastDays(int days, DateTime today) {
     final end = _dayOf(today);
-    return (end.subtract(Duration(days: days - 1)), end);
+    return (end.addCalendarDays(-(days - 1)), end);
   }
 
   /// Αληθές όταν η εγγραφή περνά και τα τρία φίλτρα.

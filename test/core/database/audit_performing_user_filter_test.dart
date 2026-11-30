@@ -133,8 +133,7 @@ void main() {
       expect(
         await countWith(performer: 'Βασίλης', action: 'Κλήση - Δημιουργία'),
         1,
-        reason:
-            'Ο Βασίλης έχει 2 εγγραφές και η ενέργεια 3· η τομή τους είναι μία.',
+        reason: 'Ο Βασίλης έχει 2 εγγραφές και η ενέργεια 3· η τομή τους είναι μία.',
       );
       expect(
         await countWith(
@@ -151,6 +150,20 @@ void main() {
       expect(await countWith(keyword: 'Φαρμακείο'), 1);
       expect(await countWith(performer: 'Βασίλης', keyword: 'Φαρμακείο'), 0);
       expect(await countWith(performer: 'v.drosos', keyword: 'Φαρμακείο'), 1);
+    });
+
+    test('η λέξη-κλειδί αγνοεί παύλες, τελείες και αποστρόφους', () async {
+      await insertRow(
+        action: 'ΔΗΜΙΟΥΡΓΙΑ ΤΜΗΜΑΤΟΣ',
+        performer: 'Βασίλης',
+        entityType: 'department',
+        entityName: 'Πιστοποιητικών-Βεβαιώσεων Κ.Υ.',
+        timestamp: '2026-08-20T13:00:00.000',
+      );
+
+      expect(await countWith(keyword: 'πιστοποιητικωνβεβαιωσεων'), 1);
+      expect(await countWith(keyword: 'κυ'), 1);
+      expect(await countWith(keyword: 'Πιστοποιητικών-Βεβ'), 1);
     });
 
     test('άδειο φίλτρο δεν στενεύει τίποτα', () async {

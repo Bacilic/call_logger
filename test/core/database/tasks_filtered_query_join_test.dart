@@ -79,6 +79,24 @@ void main() {
       expect(tasks.single.title, 'Αυτόνομη');
     });
 
+    test('η αναζήτηση αγνοεί παύλες, τελείες και αποστρόφους', () async {
+      await repo.createTask(
+        Task(
+          title: 'Έλεγχος MX-B427W',
+          dueDate: DateTime.now().toIso8601String(),
+          status: 'open',
+        ),
+      );
+      Future<List<String>> found(String query) async =>
+          (await repo.getFilteredTasks(
+            TaskFilter(statuses: const [TaskStatus.open], searchQuery: query),
+          )).map((t) => t.title).toList();
+
+      expect(await found('mxb427w'), ['Έλεγχος MX-B427W']);
+      expect(await found('MX.B427W ελεγχος'), ['Έλεγχος MX-B427W']);
+      expect(await found('mxb428'), isEmpty);
+    });
+
     test('κάθε ταξινόμηση δουλεύει πάνω στην ένωση', () async {
       for (final option in TaskSortOption.values) {
         final tasks = await repo.getFilteredTasks(
@@ -117,15 +135,132 @@ void main() {
       final linked = tasks.firstWhere((t) => t.callId == callId);
 
       expect(linked.lansweeperMainTicketId, isNull);
-      await TasksLansweeperRepository(
-        db,
-      ).markSubmitted(taskId: linked.id!, ticketId: '7100');
+      await TasksLansweeperRepository(db)
+          .markSubmitted(taskId: linked.id!, ticketId: '7100');
 
       final after = (await repo.getFilteredTasks(
         const TaskFilter(statuses: [TaskStatus.open]),
       )).firstWhere((t) => t.callId == callId);
       expect(after.lansweeperMainTicketId, '7100');
       expect(after.linkedCallTicketId, '6005');
+    });
+
+    // Το ημερολόγιο δίνει σκέτες μέρες (μεσάνυχτα)· η λήξη έχει και ώρα.
+    group('το εύρος ημερομηνιών είναι ολόκληρες μέρες', () {
+      Future<void> seedDueAt(List<String> dueDates) async {
+        await db.delete('tasks');
+        for (final due in dueDates) {
+          await repo.createTask(
+            Task(
+              title: due,
+              dueDate: DateTime.parse(due).toIso8601String(),
+              status: 'open',
+            ),
+          );
+        }
+      }
+
+      TaskFilter range(DateTime start, DateTime end) => TaskFilter(
+        statuses: const [TaskStatus.open],
+        startDate: start,
+        endDate: end,
+        sortBy: TaskSortOption.dueAt,
+        sortAscending: true,
+      );
+
+      Future<List<String>> listed(TaskFilter filter) async =>
+          (await repo.getFilteredTasks(filter)).map((t) => t.title).toList();
+
+      const november = [
+        '2026-11-03 23:59',
+        '2026-11-04 00:00',
+        '2026-11-04 08:00',
+        '2026-11-04 23:59',
+        '2026-11-05 08:00',
+        '2026-11-06 08:00',
+        '2026-11-06 23:59',
+        '2026-11-07 00:00',
+        '2026-11-07 08:00',
+      ];
+
+      test('η τελευταία μέρα του εύρους περιλαμβάνεται ολόκληρη', () async {
+        await seedDueAt(november);
+
+        expect(
+          await listed(range(DateTime(2026, 11, 4), DateTime(2026, 11, 6))),
+          november.sublist(1, 7),
+        );
+      });
+
+      test('εύρος μίας μέρας δείχνει όλη τη μέρα', () async {
+        await seedDueAt(november);
+
+        expect(
+          await listed(range(DateTime(2026, 11, 4), DateTime(2026, 11, 4))),
+          november.sublist(1, 4),
+        );
+      });
+
+      test('τα πλήθη συμφωνούν με τη λίστα', () async {
+        await seedDueAt(november);
+        final filter = range(DateTime(2026, 11, 4), DateTime(2026, 11, 6));
+
+        expect(await repo.countFilteredTasks(filter), 6);
+        expect((await repo.getTaskCounts(filter))[TaskStatus.open], 6);
+      });
+
+      test('η μέρα των 25 ωρών δεν χάνει την τελευταία', () async {
+        await seedDueAt(['2026-10-25 23:30', '2026-10-26 00:00']);
+
+        expect(
+          await listed(range(DateTime(2026, 10, 25), DateTime(2026, 10, 25))),
+          ['2026-10-25 23:30'],
+        );
+      });
+
+      test('η 31/12 δεν παίρνει μαζί την Πρωτοχρονιά', () async {
+        await seedDueAt(['2026-12-31 23:59', '2027-01-01 00:00']);
+
+        expect(
+          await listed(range(DateTime(2026, 12, 31), DateTime(2026, 12, 31))),
+          ['2026-12-31 23:59'],
+        );
+      });
+    });
+
+    test('μία εκκρεμότητα διαβάζεται με τη σημαία διαγραμμένου καλούντα, '
+        'όπως στη λίστα', () async {
+      final userId = await db.insert('users', {
+        'first_name': 'Βαρβάρα',
+        'last_name': 'Ψαρρά',
+        'is_deleted': 1,
+      });
+      final taskId = await repo.createTask(
+        Task(
+          callId: callId,
+          callerId: userId,
+          userText: 'Βαρβάρα Ψαρρά',
+          title: 'Με διαγραμμένο καλούντα',
+          dueDate: DateTime.now().toIso8601String(),
+          status: 'open',
+        ),
+      );
+
+      final byId = await repo.getTaskById(taskId);
+      final row = await repo.getTaskRowById(taskId);
+      final forCall = await repo.getTasksForCall(callId);
+
+      expect(byId!.callerLinkedDeleted, isTrue, reason: 'getTaskById');
+      expect(
+        Task.fromMap(row!).callerLinkedDeleted,
+        isTrue,
+        reason: 'getTaskRowById',
+      );
+      expect(
+        forCall.singleWhere((t) => t.id == taskId).callerLinkedDeleted,
+        isTrue,
+        reason: 'getTasksForCall',
+      );
     });
   });
 }

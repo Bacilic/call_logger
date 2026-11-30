@@ -314,7 +314,7 @@ class PhoneRepository {
           where: 'phone_id = ?',
           whereArgs: [id],
         );
-        await txn.delete('user_phones', where: 'phone_id = ?', whereArgs: [id]);
+        await _support.deleteUserPhoneLinksInTxn(txn, phoneId: id);
         await txn.update(
           'phones',
           {'department_id': null, 'is_deleted': 1},
@@ -573,10 +573,10 @@ ORDER BY p.number COLLATE NOCASE ASC
       );
       final pid = rows.isEmpty ? null : rows.first['id'] as int?;
       if (pid == null) return;
-      final removed = await txn.delete(
-        'user_phones',
-        where: 'user_id = ? AND phone_id = ?',
-        whereArgs: [userId, pid],
+      final removed = await _support.deleteUserPhoneLinksInTxn(
+        txn,
+        phoneId: pid,
+        userId: userId,
       );
       if (removed == 0) return;
       await AuditService.log(

@@ -263,6 +263,32 @@ class TaskLansweeperSubmitNotifier extends AsyncNotifier<void> {
     }
   }
 
+  /// Η «Αποθήκευση στην εκκρεμότητα» του παραθύρου: γράφει το κείμενο της
+  /// φόρμας πάνω στην εκκρεμότητα, χωρίς να δημιουργήσει αίτημα.
+  ///
+  /// Περνά από εδώ —και όχι απευθείας από το παράθυρο στη βάση— για τον ίδιο
+  /// λόγο με την αποστολή: κάθε εγγραφή στην εκκρεμότητα ξαναδιαβάζει τη
+  /// λίστα. Αλλιώς η κάρτα δείχνει τον παλιό τίτλο μέχρι να ανανεωθεί η λίστα
+  /// από άλλη αιτία, ενώ στη βάση έχει γραφτεί ο νέος.
+  ///
+  /// `true` όταν γράφτηκε κάτι· `false` όταν δεν υπήρχε αλλαγή.
+  Future<bool> saveTexts({
+    required int taskId,
+    required String title,
+    required String problem,
+    required String solution,
+  }) async {
+    final db = await DatabaseHelper.instance.database;
+    final saved = await TasksLansweeperRepository(db).saveTexts(
+      taskId: taskId,
+      title: title,
+      problem: problem,
+      solution: solution,
+    );
+    if (saved) _refreshTasks();
+    return saved;
+  }
+
   void _refreshTasks() {
     if (!ref.mounted) return;
     ref.invalidate(tasksProvider);

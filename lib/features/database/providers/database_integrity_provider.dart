@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../directory/providers/directory_cache_refresh.dart';
 import '../models/database_integrity_finding.dart';
 import '../models/database_integrity_report.dart';
 import '../models/integrity_fix_models.dart';
@@ -128,8 +129,11 @@ class DatabaseIntegrityNotifier extends Notifier<DatabaseIntegrityState> {
       final fixService = ref.read(databaseIntegrityFixServiceProvider);
       final result = await fixService.applyFix(finding, decision);
       if (result is IntegrityFixLockFailure) return result;
-      if (result.success && state is DatabaseIntegritySuccess) {
-        await _refreshAfterSingleFix(finding);
+      if (result.success) {
+        await _refreshCatalogAfterFix();
+        if (state is DatabaseIntegritySuccess) {
+          await _refreshAfterSingleFix(finding);
+        }
       }
       return result;
     } finally {
@@ -146,6 +150,7 @@ class DatabaseIntegrityNotifier extends Notifier<DatabaseIntegrityState> {
     try {
       final fixService = ref.read(databaseIntegrityFixServiceProvider);
       final result = await fixService.applyBulkFix(findings);
+      if (result.anySuccess) await _refreshCatalogAfterFix();
       if (result.anySuccess && state is DatabaseIntegritySuccess) {
         final fixedKeys = <String>[];
         for (var i = 0; i < result.results.length; i++) {
@@ -160,6 +165,15 @@ class DatabaseIntegrityNotifier extends Notifier<DatabaseIntegrityState> {
       _markFixingAll(findings.map((f) => f.findingKey), fixing: false);
     }
   }
+
+  /// Μια επιδιόρθωση γράφει στον Κατάλογο (τηλέφωνα, τμήματα υπαλλήλων,
+  /// διαγραφές), άρα περνά από την ίδια ανανέωση με κάθε άλλη αλλαγή του:
+  /// κατάλογος αναζήτησης της οθόνης Κλήσεων και Εκκρεμότητες. Αλλιώς η φόρμα
+  /// κλήσης βλέπει ακόμη «ορφανό» ένα τηλέφωνο που μόλις συνδέθηκε.
+  ///
+  /// Το ξέπλυμα της αλυσίδας των Κλήσεων ανήκει στο widget layer — το κάνει ο
+  /// καλών με [flushCallsChainAfterDirectoryMutation].
+  Future<void> _refreshCatalogAfterFix() => refreshDirectoryCaches(ref);
 
   /// Μετά ατομική επιδιόρθωση: αφαιρεί μόνο το διορθωμένο εύρημα από τη λίστα.
   /// Δεν ξανατρέχει ολόκληρο τον έλεγχο τύπου — τα υπόλοιπα ομοειδή ευρήματα

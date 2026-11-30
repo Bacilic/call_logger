@@ -114,6 +114,23 @@ abstract final class ProfileSettingKeys {
     legacySource: ProfileSettingLegacySource.bornPersonal,
   );
 
+  /// Χρωματική παλέτα των εκκρεμοτήτων.
+  ///
+  /// Γεννιέται προσωπική: η αντίληψη των χρωμάτων είναι του ανθρώπου — και η
+  /// δυσκολία κόκκινου-πράσινου τον ακολουθεί σε όποιον υπολογιστή καθίσει.
+  static const ProfileSettingKey taskColorPalette = ProfileSettingKey(
+    'task_color_palette_v1',
+    legacySource: ProfileSettingLegacySource.bornPersonal,
+  );
+
+  /// Πότε μια εκκρεμότητα φαίνεται «κοντά στη λήξη» σε αυτόν τον χρήστη.
+  ///
+  /// Δεν αγγίζει την κοινή προθεσμία — μόνο το πότε αλλάζει χρώμα η κάρτα.
+  static const ProfileSettingKey taskDueSoonThreshold = ProfileSettingKey(
+    'task_due_soon_threshold_v1',
+    legacySource: ProfileSettingLegacySource.bornPersonal,
+  );
+
   /// Ερώτηση πριν ανοίξει σύνδεσμος ή διαδρομή από σημείωση.
   ///
   /// Γεννιέται προσωπική: όποιος ανοίγει συνεχώς τις ίδιες γνωστές διαδρομές
@@ -514,6 +531,8 @@ abstract final class ProfileSettingKeys {
     showUpdateOnStartup,
     printersLimitedViewHint,
     taskPrintPreview,
+    taskColorPalette,
+    taskDueSoonThreshold,
     dashboardDatePreset,
     dashboardDateFrom,
     dashboardDateTo,

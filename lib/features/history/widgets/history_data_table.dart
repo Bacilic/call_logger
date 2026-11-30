@@ -322,6 +322,9 @@ class _HistoryDataTableState extends ConsumerState<HistoryDataTable> {
     final callerDeleted = historyEntityIsDeleted(row['caller_is_deleted']);
     final phone = row['user_phone']?.toString().trim() ?? '—';
     final department = historyRowText(row['user_department']);
+    final departmentDeleted = historyEntityIsDeleted(
+      row['department_is_deleted'],
+    );
     final equipment = historyRowText(row['equipment_code']);
     final equipmentDeleted = historyEntityIsDeleted(
       row['equipment_is_deleted'],
@@ -409,8 +412,9 @@ class _HistoryDataTableState extends ConsumerState<HistoryDataTable> {
               _dataCell(
                 width: columnWidths[4],
                 horizontalPadding: horizontalPadding,
-                child: EllipsisTooltipText(
+                child: HistoryDeletedEntityText(
                   text: department.isEmpty ? '—' : department,
+                  isDeleted: departmentDeleted && department.isNotEmpty,
                   style: bodyStyle,
                 ),
               ),
@@ -619,9 +623,8 @@ class _HistoryDataTableState extends ConsumerState<HistoryDataTable> {
         child: SizedBox(
           width: tableWidth,
           child: MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(zoomLevel)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(zoomLevel)),
             child: IconTheme(
               data: IconThemeData(size: 24.0 * zoomLevel),
               child: Column(

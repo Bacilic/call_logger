@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_helper.dart';
 import '../../../core/database/dictionary_repository.dart';
+import '../../../core/providers/flow_anchor.dart';
+import '../../../core/providers/spell_check_provider.dart';
 import '../providers/lexicon_ai_review_provider.dart';
 import '../providers/lexicon_selection_provider.dart';
 import '../services/lexicon_ai_prompts.dart';
@@ -29,11 +31,15 @@ Future<void> runLexiconAiReviewFlow({
       .firstBatch(kLexiconAiReviewBatchSize);
   if (batch.isEmpty) return;
 
-  final messenger = ScaffoldMessenger.of(context);
+  // Η ΤΝ και η εγγραφή κρατούν δευτερόλεπτα· ο χρήστης μπορεί να φύγει από
+  // το Λεξικό. Η επιλογή, ο ορθογράφος και το μήνυμα δεν εξαρτώνται πια από
+  // την οθόνη.
+  final anchor = FlowAnchor.of(context);
+  final container = anchor.container;
   onWaiting(true);
   final LexiconAiReviewOutcome outcome;
   try {
-    outcome = await ref.read(lexiconAiReviewRunnerProvider)([
+    outcome = await container.read(lexiconAiReviewRunnerProvider)([
       for (final row in batch) row['display_word'] as String? ?? '',
     ]);
   } finally {
@@ -45,7 +51,7 @@ Future<void> runLexiconAiReviewFlow({
     case LexiconAiReviewed(verdicts: final answered):
       verdicts = answered;
     case LexiconAiReviewFailed(:final message):
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      anchor.showSnackBar(SnackBar(content: Text(message)));
       return;
   }
 
@@ -64,15 +70,19 @@ Future<void> runLexiconAiReviewFlow({
   if (chosen == null) return;
 
   final applied = await applyLexiconReview(chosen, writer);
-  ref.read(lexiconSelectionProvider.notifier).removeAll(batch);
-  await refreshList();
+  container.read(lexiconSelectionProvider.notifier).removeAll(batch);
+  // Η αναθεώρηση σβήνει ή προσθέτει λέξεις χρήστη· ο ορθογράφος τις κρατά
+  // στη μνήμη ώσπου να ξαναφορτωθεί.
+  refreshSpellCheckAfterUserWordsChangedOn(container);
+  // Η λίστα ανήκει στην οθόνη: χωρίς οθόνη δεν υπάρχει τι να ανανεωθεί.
+  if (anchor.screenAlive) await refreshList();
 
   final failed = applied.failed.isEmpty
       ? ''
       : ' · δεν γράφτηκαν ${applied.failed.length}: '
             '${applied.failed.take(5).join(', ')}'
             '${applied.failed.length > 5 ? '…' : ''}';
-  messenger.showSnackBar(
+  anchor.showSnackBar(
     SnackBar(
       content: Text(
         'Διορθώθηκαν ${applied.fixed} · διαγράφηκαν ${applied.deleted} · '

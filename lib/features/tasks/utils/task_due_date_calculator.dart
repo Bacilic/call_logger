@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show TimeOfDay;
 
 import '../models/task_settings_config.dart';
+import '../../../core/utils/calendar_day.dart';
 
 /// Η προτεινόμενη προθεσμία μιας εκκρεμότητας, από τις ρυθμίσεις ωραρίου.
 ///
@@ -10,7 +11,7 @@ abstract final class TaskDueDateCalculator {
   /// Επόμενη προτεινόμενη ημερομηνία/ώρα λήξης βάσει ρυθμίσεων.
   ///
   /// [option]: `TaskSettingsConfig.kOptionDefault` → χρήση [TaskSettingsConfig.defaultSnoozeOption],
-  /// αλλιώς `one_hour` / `day_end` («Μέσα στο ωράριο») / `next_business`.
+  /// αλλιώς `one_hour` / `day_end` («+1 ώρα εντός ωρών») / `next_business`.
   static DateTime nextDueDate(
     TaskSettingsConfig config, {
     String option = TaskSettingsConfig.kOptionDefault,
@@ -46,7 +47,7 @@ abstract final class TaskDueDateCalculator {
     );
   }
 
-  /// Επιλογή «Μέσα στο ωράριο» (`kDayEnd`): **μία ώρα εργασίας**, μετρημένη
+  /// Επιλογή «+1 ώρα εντός ωρών» (`kDayEnd`): **μία ώρα εργασίας**, μετρημένη
   /// μόνο μέσα στο ωράριο (απόφαση Διευθυντή 17/10/2026).
   /// - Μέσα στο ωράριο: +1 ώρα· ό,τι περισσεύει μετά τη λήξη συνεχίζει από
   ///   την έναρξη της επόμενης εργάσιμης (12:30 → αύριο 08:30).
@@ -105,12 +106,12 @@ abstract final class TaskDueDateCalculator {
     DateTime base,
   ) {
     var day = DateTime(base.year, base.month, base.day);
-    day = day.add(const Duration(days: 1));
+    day = day.addCalendarDays(1);
     var candidate = _atTimeOnDay(day, config.nextBusinessHour);
     if (config.skipWeekends) {
       while (candidate.weekday == DateTime.saturday ||
           candidate.weekday == DateTime.sunday) {
-        day = day.add(const Duration(days: 1));
+        day = day.addCalendarDays(1);
         candidate = _atTimeOnDay(day, config.nextBusinessHour);
       }
     }

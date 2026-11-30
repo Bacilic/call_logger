@@ -91,6 +91,8 @@ Future<NetworkDatabaseReturnOutcome> returnToNetworkDatabase({
     );
   }
 
+  // Η επιστροφή ξανανοίγει βάσεις και κρατά δευτερόλεπτα (`FlowAnchor`).
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   LocalDatabaseSessionFallback.forget();
   final result = await _runChecks(runInitChecks, networkPath);
   if (!result.isSuccess) {
@@ -100,7 +102,7 @@ Future<NetworkDatabaseReturnOutcome> returnToNetworkDatabase({
     // Η ειδοποίηση «επανήλθε» αποδείχθηκε πρόωρη: ο φρουρός ξεκινά από την
     // αρχή, ώστε η λωρίδα να ξαναπεί «δεν απαντά» αντί να προσφέρει ξανά
     // μετάβαση που μόλις απέτυχε.
-    ref.invalidate(networkDatabaseReturnedProvider(networkPath));
+    container.invalidate(networkDatabaseReturnedProvider(networkPath));
     return NetworkDatabaseReturnOutcome.stayedLocal(
       result.message ?? 'Η δικτυακή βάση δεν άνοιξε.',
     );
