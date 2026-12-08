@@ -119,6 +119,21 @@ void main() {
     });
   });
 
+  group('Εισαγωγή αναφοράς Lansweeper — μόνο ο διαχειριστής', () {
+    test('ο διαχειριστής εισάγει', () {
+      CurrentOperator.activate(_operator(1, isAdmin: true));
+      expect(gate.canImportLansweeperInventory(), isTrue);
+    });
+
+    test('ο απλός χρήστης δεν εισάγει, ακόμη και με όλα τα τικ', () {
+      final everything = <String, bool>{
+        for (final permission in AppPermission.values) permission.key: true,
+      };
+      CurrentOperator.activate(_operator(2, overrides: everything));
+      expect(gate.canImportLansweeperInventory(), isFalse);
+    });
+  });
+
   test('ο ρητός χρήστης του ορίσματος υπερισχύει του συνδεδεμένου', () {
     CurrentOperator.activate(_operator(1, isAdmin: true));
     final other = _operator(

@@ -32,6 +32,7 @@ import '../models/catalog_validation_rules.dart';
 import '../models/department_kind.dart';
 import '../models/department_model.dart';
 import 'naming_irregularities.dart';
+import 'reversed_name_detector.dart';
 
 /// Πόσο ύποπτη είναι μια μεμονωμένη τιμή — η κλίμακα που χρωματίζει τα chips.
 ///
@@ -241,6 +242,27 @@ class CatalogValidationService {
     );
   }
 
+  /// Όνομα και επώνυμο γραμμένα ανάποδα — η κρίση, ή `null`.
+  ///
+  /// Η **μία** πόρτα του ελέγχου: τη ρωτούν η φόρμα υπαλλήλου, ο Καλών της
+  /// φόρμας κλήσης, η γρήγορη καταχώρηση και ο «Έλεγχος δεδομένων». Ο
+  /// [catalog] είναι ο Κατάλογος από τον οποίο μαθαίνει ποια είναι ονόματα·
+  /// ο [selfId] ο ίδιος ο υπάλληλος, που δεν μετρά ως απόδειξη για τον εαυτό
+  /// του.
+  ReversedNameVerdict? reversedNameVerdict({
+    required String firstName,
+    required String lastName,
+    required ReversedNameDetector catalog,
+    int? selfId,
+  }) {
+    if (!rules.namingIrregularitiesEnabled) return null;
+    return catalog.judge(
+      firstName: firstName,
+      lastName: lastName,
+      selfId: selfId,
+    );
+  }
+
   /// Υπόδειξη για το ψευδώνυμο υπαλλήλου: παρατυπίες ονοματολογίας
   /// (ψευδώνυμο ίδιο με το όνομα ή με το επώνυμο).
   String? nicknameHint({
@@ -382,15 +404,30 @@ class CatalogValidationService {
   ///
   /// Ίδια μορφή με τη λίστα του «Έλεγχος δεδομένων» (`πεδίο — μήνυμα`), ώστε
   /// ο χρήστης να αναγνωρίζει το ίδιο πράγμα όπου κι αν το δει.
+  ///
+  /// Ο [catalog] χρειάζεται μόνο για τον έλεγχο του ανάποδου ονοματεπώνυμου·
+  /// χωρίς αυτόν ο έλεγχος απλώς παραλείπεται.
   List<String> quickAddHints({
     String? callerName,
     String? phones,
     String? departmentName,
     String? equipmentCode,
+    ReversedNameDetector? catalog,
   }) {
     final out = <String>[];
     final nameHint = personNameHint(callerName ?? '');
     if (nameHint != null) out.add('Όνομα — $nameHint');
+    if (catalog != null) {
+      final parsed = NameParserUtility.parse(
+        NameParserUtility.stripDisplayDecorations(callerName ?? ''),
+      );
+      final reversed = reversedNameVerdict(
+        firstName: parsed.firstName,
+        lastName: parsed.lastName,
+        catalog: catalog,
+      );
+      if (reversed != null) out.add('Ονοματεπώνυμο — ${reversed.message}');
+    }
     final phoneHint = phonesFieldHint(phones ?? '');
     if (phoneHint != null) out.add('Τηλέφωνο — $phoneHint');
     final departmentHint = departmentNameHint(departmentName ?? '');
@@ -467,9 +504,8 @@ class CatalogValidationService {
       knownIdentities: [
         for (final user in activeUsers) user.lansweeperUsername ?? '',
         for (final department in departments)
-          ...decodeLansweeperAccounts(
-            department.lansweeperUsernames,
-          ).map((account) => account.username),
+          ...decodeLansweeperAccounts(department.lansweeperUsernames)
+              .map((account) => account.username),
       ],
     );
 
@@ -496,6 +532,13 @@ class CatalogValidationService {
       departments: departments,
       equipment: activeEquipment,
       sharedPhonesByDepartmentId: sharedPhonesByDepartmentId,
+      departmentNameById: departmentNameById,
+      equipmentCodesByUserId: equipmentCodesByUserId,
+    );
+    _addReversedNameFindings(
+      findings,
+      users: activeUsers,
+      catalog: ReversedNameDetector.fromUsers(users),
       departmentNameById: departmentNameById,
       equipmentCodesByUserId: equipmentCodesByUserId,
     );
@@ -995,6 +1038,53 @@ class CatalogValidationService {
               'ίσως γράφτηκε σε λάθος πεδίο',
           records: records,
           subject: code,
+        ),
+      );
+    }
+  }
+
+  /// Όνομα και επώνυμο γραμμένα ανάποδα — μία κάρτα ανά υπάλληλο, με
+  /// «Σωστό» για τις εξαιρέσεις (η «Μαργαρίτα Ελένη» όπου το «Ελένη» είναι
+  /// όντως επώνυμο).
+  ///
+  /// Το `subject` είναι ο συνδυασμός όπως είναι γραμμένος: μια απόφαση
+  /// «Σωστό» ισχύει μόνο για αυτόν τον υπάλληλο με αυτό το όνομα και αυτό το
+  /// επώνυμο. Αν αλλάξει κάποιο από τα δύο, η κάρτα ξαναβγαίνει.
+  void _addReversedNameFindings(
+    List<CatalogValidationFinding> findings, {
+    required List<UserModel> users,
+    required ReversedNameDetector catalog,
+    required Map<int, String> departmentNameById,
+    required Map<int, List<String>> equipmentCodesByUserId,
+  }) {
+    if (!rules.namingIrregularitiesEnabled) return;
+    for (final user in users) {
+      final firstName = user.firstName ?? '';
+      final lastName = user.lastName ?? '';
+      final verdict = reversedNameVerdict(
+        firstName: firstName,
+        lastName: lastName,
+        catalog: catalog,
+        selfId: user.id,
+      );
+      if (verdict == null) continue;
+      findings.add(
+        CatalogValidationFinding(
+          type: CatalogFindingType.reversedName,
+          message:
+              '${verdict.message} (Όνομα: «${firstName.trim()}», '
+              'Επώνυμο: «${lastName.trim()}»)',
+          subject:
+              '${SearchTextNormalizer.normalizeForSearch(firstName)}|'
+              '${SearchTextNormalizer.normalizeForSearch(lastName)}',
+          records: [
+            _userRecord(
+              user,
+              focusedField: 'firstName',
+              departmentNameById: departmentNameById,
+              equipmentCodesByUserId: equipmentCodesByUserId,
+            ),
+          ],
         ),
       );
     }

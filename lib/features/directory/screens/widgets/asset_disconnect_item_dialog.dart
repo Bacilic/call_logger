@@ -140,9 +140,10 @@ Future<AssetDisconnectItemResolution?> resolveAssetDisconnectItem({
                   AssetDisconnectQuickActionsSection(
                     session: session,
                     canKeepInDepartment: canKeepInDepartment,
-                    onIntent: (intent) => Navigator.of(
-                      ctx,
-                    ).pop(_DisconnectDialogAnswer.quick(intent)),
+                    mode: mode,
+                    onIntent: (intent) =>
+                        Navigator.of(ctx)
+                            .pop(_DisconnectDialogAnswer.quick(intent)),
                   ),
                 ],
               ),

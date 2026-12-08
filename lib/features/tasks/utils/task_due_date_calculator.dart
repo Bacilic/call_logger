@@ -70,8 +70,8 @@ abstract final class TaskDueDateCalculator {
 
     var day = today;
     var from = base;
-    if (_isWeekend(day) || !base.isBefore(endToday)) {
-      day = _nextWeekday(day);
+    if (_isOffDay(config, day) || !base.isBefore(endToday)) {
+      day = _nextWorkingDay(config, day);
       from = _atTimeOnDay(day, config.nextBusinessHour);
     } else if (base.isBefore(startToday)) {
       from = startToday;
@@ -83,7 +83,7 @@ abstract final class TaskDueDateCalculator {
       final available = end.difference(from);
       if (remaining <= available) return from.add(remaining);
       remaining -= available;
-      day = _nextWeekday(day);
+      day = _nextWorkingDay(config, day);
       from = _atTimeOnDay(day, config.nextBusinessHour);
     }
   }
@@ -91,16 +91,20 @@ abstract final class TaskDueDateCalculator {
   static bool _isWeekend(DateTime day) =>
       day.weekday == DateTime.saturday || day.weekday == DateTime.sunday;
 
-  /// Η επόμενη ημέρα Δευτέρα–Παρασκευή μετά την [day].
-  static DateTime _nextWeekday(DateTime day) {
+  /// Σαββατοκύριακο ή αργία — μη εργάσιμη για το «+1 ώρα εντός ωρών».
+  static bool _isOffDay(TaskSettingsConfig config, DateTime day) =>
+      _isWeekend(day) || config.holidays.isHoliday(day);
+
+  /// Η επόμενη ημέρα Δευτέρα–Παρασκευή που δεν είναι αργία, μετά την [day].
+  static DateTime _nextWorkingDay(TaskSettingsConfig config, DateTime day) {
     var next = DateTime(day.year, day.month, day.day + 1);
-    while (_isWeekend(next)) {
+    while (_isOffDay(config, next)) {
       next = DateTime(next.year, next.month, next.day + 1);
     }
     return next;
   }
 
-  /// Επόμενη ημέρα (ημερολογιακά μετά την ημέρα του [base]) στην [nextBusinessHour], με παράλειψη Σ/Κ αν [skipWeekends].
+  /// Επόμενη ημέρα (ημερολογιακά μετά την ημέρα του [base]) στην [nextBusinessHour], με παράλειψη Σ/Κ αν [skipWeekends] και πάντα των αργιών.
   static DateTime _nextBusinessMorningDateTime(
     TaskSettingsConfig config,
     DateTime base,
@@ -108,12 +112,11 @@ abstract final class TaskDueDateCalculator {
     var day = DateTime(base.year, base.month, base.day);
     day = day.addCalendarDays(1);
     var candidate = _atTimeOnDay(day, config.nextBusinessHour);
-    if (config.skipWeekends) {
-      while (candidate.weekday == DateTime.saturday ||
-          candidate.weekday == DateTime.sunday) {
-        day = day.addCalendarDays(1);
-        candidate = _atTimeOnDay(day, config.nextBusinessHour);
-      }
+    // Οι αργίες παραλείπονται πάντα· τα Σαββατοκύριακα μόνο με τη ρύθμιση.
+    while ((config.skipWeekends && _isWeekend(candidate)) ||
+        config.holidays.isHoliday(candidate)) {
+      day = day.addCalendarDays(1);
+      candidate = _atTimeOnDay(day, config.nextBusinessHour);
     }
     return candidate;
   }

@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/lookup_service.dart';
+import '../../models/catalog_validation_rules.dart';
+import '../../models/department_kind.dart';
+import '../../providers/catalog_validation_provider.dart';
+import '../../services/bulk_user_actions.dart' show bulkUserDisplayName;
 import '../../services/department_deletion_messages.dart';
+import '../../services/phone_transfer_split.dart';
 import 'department_form_dialog.dart';
 import 'shared_asset_disconnect_dialog.dart';
 
@@ -639,6 +644,126 @@ class DepartmentFormSharedLinks {
       equipmentTransfers: transfers,
       equipmentToDelete: batch.equipmentToDelete,
       equipmentOwnersToUnlink: decided,
+    );
+  }
+
+  /// Τα εσωτερικά του κέντρου μας όταν το τμήμα **φεύγει** από το νοσοκομείο
+  /// (γίνεται εξωτερική μονάδα ή εταιρεία).
+  ///
+  /// Εκεί δεν χτυπά τετραψήφιο δικό μας, οπότε κάθε εσωτερικό — κοινόχρηστο
+  /// του τμήματος ή των υπαλλήλων του — ρωτιέται ονομαστικά: μεταφορά σε άλλο
+  /// τμήμα του νοσοκομείου, κατάργηση, ή «μένει όπως είναι», γιατί συχνά η
+  /// αλλαγή Είδους διορθώνει λάθος χαρακτηρισμό (απόφαση Διευθυντή 03/12/2026).
+  ///
+  /// Καμία εγγραφή εδώ. `null` σημαίνει ότι ο χρήστης διέκοψε.
+  Future<
+    ({
+      Map<String, SharedAssetTransferTarget> phoneTransfers,
+      List<String> phonesToDelete,
+      Map<String, Set<int>> phoneHoldersToUnlink,
+    })?
+  >
+  applyKindLeavesHospitalInternalPhones({
+    required int departmentId,
+    required String departmentName,
+    required List<String> departmentPhones,
+  }) async {
+    const nothing = (
+      phoneTransfers: <String, SharedAssetTransferTarget>{},
+      phonesToDelete: <String>[],
+      phoneHoldersToUnlink: <String, Set<int>>{},
+    );
+    final lookup = LookupService.instance;
+    final stranded = findInternalPhonesLeavingHospital(
+      fromKind: host.widget.initialDepartment?.kind ?? DepartmentKind.hospital,
+      toKind: host.selectedKind,
+      departmentPhones: departmentPhones,
+      departmentUsers: [
+        for (final user in lookup.getUsersByDepartment(departmentId))
+          if (user.id != null)
+            (
+              userId: user.id!,
+              name: bulkUserDisplayName(user),
+              phones: user.phones,
+            ),
+      ],
+      rules:
+          host.ref.read(catalogValidationRulesProvider).value ??
+          const CatalogValidationRules(),
+    );
+    if (stranded.isEmpty) return nothing;
+    if (!host.mounted) return null;
+
+    // ΟΛΑ τα τμήματα: ο επιλογέας μεταφοράς κόβει μόνος του όσα δεν είναι
+    // του νοσοκομείου, επειδή τα τηλέφωνα είναι εσωτερικά — και πρέπει να τα
+    // ξέρει, ώστε να μην προσφέρει «δημιουργία νέου» για πληκτρολογημένη
+    // εταιρεία που υπάρχει ήδη.
+    final liveDepartments = lookup.departments
+        .where(
+          (d) =>
+              d.id != null &&
+              d.id != departmentId &&
+              !d.isDeleted &&
+              d.name.trim().isNotEmpty,
+        )
+        .toList();
+    final session = AssetDisconnectSession(
+      items: [
+        for (final s in stranded)
+          AssetDisconnectItem.phone(
+            s.phone,
+            ownerName: s.holders.isEmpty ? null : s.holders.values.join(', '),
+            departmentId: departmentId,
+            departmentName: departmentName,
+          ),
+      ],
+    );
+
+    final transfers = <String, SharedAssetTransferTarget>{};
+    final deletes = <String>[];
+    // Τα κοινόχρηστα με μία ροή· όσα έχουν υπάλληλοι, ένα-ένα, ώστε το
+    // κείμενο να λέει ποιος τα έχει. Η συνεδρία κρατά κοινό μετρητή και τις
+    // επιλογές «για όλα».
+    final groups = <({List<String> phones, String? holders})>[
+      (
+        phones: [
+          for (final s in stranded)
+            if (s.sharedByDepartment) s.phone,
+        ],
+        holders: null,
+      ),
+      for (final s in stranded)
+        if (!s.sharedByDepartment)
+          (phones: [s.phone], holders: s.holders.values.join(', ')),
+    ];
+    for (final group in groups) {
+      if (group.phones.isEmpty) continue;
+      if (!host.mounted) return null;
+      final batch = await showSharedAssetDisconnectFlow(
+        context: host.context,
+        sourceDepartmentId: departmentId,
+        sourceDepartmentName: departmentName,
+        phones: group.phones,
+        availableDepartments: liveDepartments,
+        mode: SharedAssetDisconnectMode.hospitalInternalPhone,
+        personalPhoneUserDisplayName: group.holders,
+        session: session,
+      );
+      if (!host.mounted || batch == null) return null;
+      transfers.addAll(batch.phoneTransfers);
+      deletes.addAll(batch.phonesToDelete);
+    }
+
+    // Η κατάργηση κόβει ούτως ή άλλως κάθε σύνδεση· η μεταφορά παίρνει τον
+    // αριθμό μόνο από τους υπαλλήλους του τμήματος.
+    return (
+      phoneTransfers: transfers,
+      phonesToDelete: deletes,
+      phoneHoldersToUnlink: <String, Set<int>>{
+        for (final s in stranded)
+          if (transfers.containsKey(s.phone) && s.holders.isNotEmpty)
+            s.phone: s.holders.keys.toSet(),
+      },
     );
   }
 

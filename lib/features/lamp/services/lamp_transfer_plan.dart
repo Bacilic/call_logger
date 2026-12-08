@@ -209,16 +209,11 @@ TransferFieldPlan<TKey> evaluateField<TKey extends Enum>({
 List<TransferItemPlan> evaluateItemsField<TKey extends Enum>({
   required TKey fieldKey,
   required List<String> currentItems,
-  required List<String> lampItems,
   required List<String> destinationItems,
   String? Function(String item, TransferFieldAction action)? conflictCheck,
 }) {
   final destinationKeys = <String>{
     for (final item in destinationItems)
-      if (transferFieldTextKey(item).isNotEmpty) transferFieldTextKey(item),
-  };
-  final lampKeys = <String>{
-    for (final item in lampItems)
       if (transferFieldTextKey(item).isNotEmpty) transferFieldTextKey(item),
   };
   final currentKeys = <String>{
@@ -232,8 +227,6 @@ List<TransferItemPlan> evaluateItemsField<TKey extends Enum>({
     if (key.isEmpty) continue;
     final action = destinationKeys.contains(key)
         ? TransferFieldAction.unchanged
-        : lampKeys.contains(key)
-        ? TransferFieldAction.created
         : TransferFieldAction.created;
     final warningMessage = conflictCheck?.call(item, action);
     plans.add(

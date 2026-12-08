@@ -19,9 +19,12 @@ import 'package:call_logger/core/services/lookup_service.dart';
 import 'package:call_logger/features/calls/models/call_model.dart';
 import 'package:call_logger/features/calls/provider/lookup_provider.dart';
 import 'package:call_logger/features/calls/provider/remote_paths_provider.dart';
+import 'package:call_logger/features/lansweeper_inventory/providers/lansweeper_latest_inventory_provider.dart';
+import 'package:call_logger/features/lansweeper_inventory/services/lansweeper_inventory_hints.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'test_reporter.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -318,6 +321,7 @@ List<Override> callLoggerTestProviderOverrides({
   bool showDatabaseNav = true,
   bool showDictionaryNav = true,
   bool coreLexiconLoaded = true,
+  LansweeperInventorySnapshot? lansweeperReport,
 }) {
   return <Override>[
     appInitProvider.overrideWith(
@@ -364,6 +368,12 @@ List<Override> callLoggerTestProviderOverrides({
         showSecondaryInOverflow: true,
         showEmptyRemoteLaunchers: true,
       ),
+    ),
+    // Η αναφορά Lansweeper των υποδείξεων: διαβάζει τη βάση όσο είναι ανοιχτή
+    // μια φόρμα εξοπλισμού, και με ψεύτικο ρολόι το ερώτημα μένει εκκρεμές.
+    // Στο τέλος: κάποια τεστ κόβουν αυτή τη λίστα ανά θέση.
+    lansweeperLatestInventoryProvider.overrideWith(
+      (ref) async => lansweeperReport,
     ),
   ];
 }

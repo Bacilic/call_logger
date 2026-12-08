@@ -17,6 +17,7 @@ import '../providers/task_appearance_provider.dart';
 import '../providers/task_settings_config_provider.dart';
 import '../ui/task_due_option_tooltips.dart';
 import '../widgets/task_appearance_settings.dart';
+import '../widgets/task_holiday_settings.dart';
 
 /// Διάλογος ρυθμίσεων εκκρεμοτήτων, σε δύο φανερές ομάδες: **κοινές για
 /// όλους** (`app_settings`) και **δικές μου** (προσωπικές του χρήστη).
@@ -40,6 +41,7 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
   TaskPersonalSettings? _personal;
   TaskPersonalSettings? _personalInitial;
   bool _loading = true;
+  int _holidayYear = DateTime.now().year;
 
   static const String _msgInvalidDaysFormat =
       'Μη έγκυρη τιμή· μόνο αριθμός από 1 έως 365';
@@ -197,6 +199,9 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
       changes.add(
         'Παράλειψη Σαββατοκύριακων: ${initial.skipWeekends ? 'Ναι' : 'Όχι'} -> ${draft.skipWeekends ? 'Ναι' : 'Όχι'}',
       );
+    }
+    if (draft.holidays != initial.holidays) {
+      changes.add('Αργίες: αλλαγμένες');
     }
     if (draft.defaultSnoozeOption != initial.defaultSnoozeOption) {
       changes.add(
@@ -473,6 +478,20 @@ class _TaskSettingsDialogState extends ConsumerState<TaskSettingsDialog>
                         value: d.skipWeekends,
                         onChanged: (v) => setState(
                           () => _draft = d.copyWith(skipWeekends: v),
+                        ),
+                      ),
+                      if (!d.skipWeekends)
+                        WeekendHolidaysNote(
+                          calendar: d.holidays,
+                          year: _holidayYear,
+                        ),
+                      _sectionTitle('Αργίες'),
+                      TaskHolidaySettings(
+                        calendar: d.holidays,
+                        year: _holidayYear,
+                        onYearChanged: (y) => setState(() => _holidayYear = y),
+                        onChanged: (c) => setState(
+                          () => _draft = _draft?.copyWith(holidays: c),
                         ),
                       ),
                       _sectionTitle('Ολοκλήρωση εκκρεμοτήτας μέσα σε:'),

@@ -262,6 +262,33 @@ void main() {
       service = LansweeperSyncService(poster: fakePoster.call);
     });
 
+    test(
+      'το ίχνος κάθε βήματος κρατά τι στάλθηκε και τι απαντήθηκε, χωρίς κλειδί',
+      () async {
+        final result = await service.submitTicketWorkflow(_workflowRequest());
+
+        final trace = result.rawPayloads!['AddTicket'] as Map<String, dynamic>;
+        final sent = trace['sent'] as Map<String, dynamic>;
+        expect(sent['Description'], 'Πρόβλημα δοκιμής');
+        expect(trace['received'], {'Success': true, 'TicketID': '17476'});
+        expect(jsonEncode(result.rawPayloads), isNot(contains(_kTestApiKey)));
+      },
+    );
+
+    test(
+      'φρουρός: πεδίο που μοιάζει με κλειδί δεν γράφεται ποτέ στο ίχνος',
+      () {
+        final kept = lansweeperSentFieldsForTrace({
+          'Subject': 'Τίτλος',
+          'Key': 'μυστικό',
+          'ApiKey': 'μυστικό',
+          'api_key': 'μυστικό',
+        });
+
+        expect(kept, {'Subject': 'Τίτλος'});
+      },
+    );
+
     test('AddTicket: το Description περιέχει ΜΟΝΟ το πρόβλημα (όχι τη λύση) και υπάρχουν Type/Priority/Team από το config', () async {
       await service.submitTicketWorkflow(_workflowRequest());
 

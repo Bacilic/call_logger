@@ -3,23 +3,76 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Τοπικό [ScaffoldMessenger] μέσα σε διάλογο — τα snackbar εμφανίζονται πάνω από το overlay.
+/// Τοπικό [ScaffoldMessenger] μέσα σε διάλογο — τα snackbar εμφανίζονται πάνω
+/// από το σκούρο φόντο του διαλόγου, όχι θολά πίσω του.
+///
+/// **Το κλείσιμο του παραθύρου περνά ανέπαφο.** Το [Scaffold] που χρειάζεται
+/// το snackbar απλώνεται σε όλη την οθόνη: τρώει το κλικ έξω από το παράθυρο
+/// (δεν φτάνει ποτέ στο φόντο του διαλόγου) και κρατά το Esc για τον εαυτό
+/// του (η δική του ενέργεια «κλείσε το πλαϊνό μενού» είναι πιο κοντά στο
+/// πεδίο με την εστίαση από εκείνη του διαλόγου). Γι' αυτό εδώ ξαναδίνονται
+/// και τα δύο στον διάλογο, **με τους δικούς του όρους**: κλείνει μόνο όπου
+/// ο διάλογος ανοίχτηκε με `barrierDismissible: true`, και πάντα μέσω
+/// `maybePop`, ώστε ο φρουρός εξόδου μιας φόρμας να ρωτά κανονικά.
 class DialogSnackbarScope extends StatelessWidget {
   const DialogSnackbarScope({
     required this.messengerKey,
     required this.child,
+    this.messageContextKey,
     super.key,
   });
 
   final GlobalKey<ScaffoldMessengerState> messengerKey;
   final Widget child;
 
+  /// Σημείο **μέσα** στο φύλλο μηνυμάτων — βλ. [DialogSnackbarHost.messageContext].
+  final GlobalKey? messageContextKey;
+
   @override
   Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    final dismissible = route is PopupRoute && route.barrierDismissible;
     return ScaffoldMessenger(
       key: messengerKey,
-      child: Scaffold(backgroundColor: Colors.transparent, body: child),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Actions(
+          actions: <Type, Action<Intent>>{
+            DismissIntent: _DismissDialogAction(context, enabled: dismissible),
+          },
+          child: Stack(
+            children: [
+              // Το «φόντο» που βλέπει ο χρήστης έξω από το παράθυρο.
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: dismissible
+                      ? () => Navigator.of(context).maybePop()
+                      : null,
+                ),
+              ),
+              KeyedSubtree(key: messageContextKey, child: child),
+            ],
+          ),
+        ),
+      ),
     );
+  }
+}
+
+/// Το Esc του διαλόγου, όπως θα το χειριζόταν ο ίδιος χωρίς [Scaffold].
+class _DismissDialogAction extends DismissAction {
+  _DismissDialogAction(this.context, {required this.enabled});
+
+  final BuildContext context;
+  final bool enabled;
+
+  @override
+  bool isEnabled(DismissIntent intent) => enabled;
+
+  @override
+  void invoke(DismissIntent intent) {
+    unawaited(Navigator.of(context).maybePop());
   }
 }
 
@@ -27,6 +80,20 @@ class DialogSnackbarScope extends StatelessWidget {
 mixin DialogSnackbarHost<T extends StatefulWidget> on State<T> {
   final GlobalKey<ScaffoldMessengerState> dialogMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
+
+  /// Δίνεται στο [DialogSnackbarScope.messageContextKey].
+  final GlobalKey dialogMessageContextKey = GlobalKey();
+
+  /// Context για μηνύματα που αφορούν τη φόρμα **όσο μένει ανοιχτή**.
+  ///
+  /// Το `context` του ίδιου του State κάθεται **πάνω** από το φύλλο μηνυμάτων,
+  /// οπότε `ScaffoldMessenger.of(context)` βρίσκει την οθόνη από κάτω — σωστό
+  /// για το «Αποθηκεύτηκε» μετά το κλείσιμο, λάθος για μια απόρριψη, που
+  /// βγαίνει θολή πίσω από το σκούρο φόντο. Αυτό εδώ κάθεται **μέσα**. Πριν
+  /// χτιστεί το φύλλο (ή χωρίς αυτό) πέφτει στο `context`, ώστε το μήνυμα να
+  /// μη χαθεί.
+  BuildContext get messageContext =>
+      dialogMessageContextKey.currentContext ?? context;
 
   /// Εμφανίζει το μήνυμα στον τοπικό messenger του διαλόγου· αν εκείνος δεν
   /// μπορεί να το δείξει, πέφτει στον ριζικό.

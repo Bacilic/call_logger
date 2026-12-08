@@ -199,29 +199,88 @@ class AuditRetentionRunner {
       );
     }
 
-    var deleted = 0;
+    // Διαγραφή, συμπίεση και ίχνος σε μία συναλλαγή: αν το Ιστορικό δεν
+    // μπορεί να γράψει ότι σβήστηκαν γραμμές, δεν σβήνεται καμία — ίδιος
+    // κανόνας με τη χειροκίνητη εκκαθάριση (απόφαση Διευθυντή 23/11/2026).
+    return db.transaction((txn) async {
+      var deleted = 0;
+      for (final classPlan in plan.classPlans) {
+        final cutoff = classPlan.cutoff;
+        if (cutoff == null || classPlan.rowsToDelete <= 0) continue;
+        deleted += await svc.deleteOlderThanInClass(
+          classPlan.retentionClass,
+          cutoff,
+          limit: classPlan.rowsToDelete,
+          executor: txn,
+        );
+      }
+
+      final trimmed = await svc.deleteOldestErasable(
+        plan.trimRows,
+        executor: txn,
+      );
+      deleted += trimmed;
+
+      var compacted = 0;
+      final compactCutoff = plan.compactCutoff;
+      if (compactCutoff != null) {
+        compacted = await svc.compactSearchTextOlderThan(
+          compactCutoff,
+          executor: txn,
+        );
+      }
+
+      // Μόνο όταν σβήστηκε κάτι: η συμπίεση δεν χάνει πληροφορία, και ένα
+      // ίχνος σε κάθε εκκίνηση για μηδέν διαγραφές θα ήταν σκέτος θόρυβος.
+      if (deleted > 0) {
+        await AuditService.log(
+          txn,
+          action: 'ΕΚΚΑΘΑΡΙΣΗ ΠΑΛΑΙΩΝ ΕΓΓΡΑΦΩΝ AUDIT',
+          userPerforming: AuditService.performingUser(),
+          entityType: AuditEntityTypes.maintenance,
+          details: 'Κανόνες διατήρησης',
+          newValues: _traceValues(
+            plan,
+            deleted: deleted,
+            trimmed: trimmed,
+            compacted: compacted,
+            exportPath: exportPath,
+          ),
+        );
+      }
+
+      return (deleted: deleted, compacted: compacted, exportPath: exportPath);
+    });
+  }
+
+  /// Τα στοιχεία του ίχνους: πόσες σβήστηκαν και μέχρι ποια ημερομηνία.
+  ///
+  /// Το `cutoff` είναι το **νεότερο** όριο από τις κλάσεις που έσβησαν —
+  /// «σβήστηκαν εγγραφές παλαιότερες από…», στη μορφή της χειροκίνητης
+  /// εκκαθάρισης. Τα όρια ανά κλάση μένουν χωριστά για όποιον θέλει λεπτομέρεια.
+  static Map<String, dynamic> _traceValues(
+    AuditRetentionPlan plan, {
+    required int deleted,
+    required int trimmed,
+    required int compacted,
+    required String? exportPath,
+  }) {
+    final cutoffs = <String, String>{};
+    DateTime? latest;
     for (final classPlan in plan.classPlans) {
       final cutoff = classPlan.cutoff;
       if (cutoff == null || classPlan.rowsToDelete <= 0) continue;
-      deleted += await svc.deleteOlderThanInClass(
-        classPlan.retentionClass,
-        cutoff,
-        limit: classPlan.rowsToDelete,
-      );
+      cutoffs[classPlan.retentionClass.name] = cutoff.toIso8601String();
+      if (latest == null || cutoff.isAfter(latest)) latest = cutoff;
     }
-
-    if (plan.trimRows > 0) {
-      final target = plan.totalRowsBefore - deleted - plan.trimRows;
-      deleted += await svc.trimToMaxRows(target < 0 ? 0 : target);
-    }
-
-    var compacted = 0;
-    final compactCutoff = plan.compactCutoff;
-    if (compactCutoff != null) {
-      compacted = await svc.compactSearchTextOlderThan(compactCutoff);
-    }
-
-    return (deleted: deleted, compacted: compacted, exportPath: exportPath);
+    return {
+      'removed': deleted,
+      'cutoff': latest?.toIso8601String(),
+      if (cutoffs.isNotEmpty) 'cutoff_by_class': cutoffs,
+      if (trimmed > 0) 'removed_by_row_limit': trimmed,
+      if (compacted > 0) 'compacted': compacted,
+      'export': ?exportPath,
+    };
   }
 
   /// Χτίζει και εκτελεί σε μία κίνηση — για την εκκίνηση, όπου δεν υπάρχει

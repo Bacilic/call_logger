@@ -170,6 +170,27 @@ class MiniMapCardData {
 /// Υπογραφή φόρτωσης — injectable ώστε τα widget tests να μη χρειάζονται βάση.
 typedef MiniMapDataLoad = Future<MiniMapCardData> Function(MiniMapRequest);
 
+/// Σε τι κατέληξαν τα κείμενα που πληκτρολογεί ο χρήστης: ποιος εξοπλισμός
+/// ταίριαξε και σε ποιο τμήμα δείχνει το τηλέφωνο. Ίδιο κλειδί = ίδιος χάρτης,
+/// άρα κανένας λόγος να ξαναδιαβαστεί η βάση.
+typedef MiniMapSourceKey = ({
+  int? equipmentId,
+  int? equipmentDepartmentId,
+  int? phoneDepartmentId,
+});
+
+/// Το κλειδί των δεδομένων που ήδη δείχνει ο χάρτης.
+MiniMapSourceKey miniMapSourceKeyOf(MiniMapCardData data) => (
+  equipmentId: data.equipmentEntity?.id,
+  equipmentDepartmentId: data.equipmentEntity?.departmentId,
+  phoneDepartmentId: data.candidates.phoneDepartmentId,
+);
+
+/// Υπογραφή του φθηνού ελέγχου «σε τι κατέληξαν τα κείμενα;».
+typedef MiniMapSourceResolve = Future<MiniMapSourceKey> Function(
+  MiniMapRequest,
+);
+
 /// Συγκεντρώνει από τη βάση ό,τι χρειάζεται ο μικρός χάρτης της κλήσης.
 ///
 /// Ζει εκτός widget: η κάρτα δηλώνει UI, τα ερωτήματα γίνονται εδώ.
@@ -200,8 +221,7 @@ class MiniMapDataLoader {
             equipmentRepo,
             equipment,
           );
-    final phoneDeptIds = await departmentsRepo
-        .resolveActiveDepartmentIdsForPhone(request.phoneText);
+    final phoneDeptIds = await _phoneDepartmentIds(departmentsRepo, request);
 
     final candidates = MiniMapCandidateDepartments(
       headerDepartmentId: request.departmentId,
@@ -323,6 +343,31 @@ class MiniMapDataLoader {
     }
     return result;
   }
+
+  /// Ο φθηνός έλεγχος που τρέχει σε κάθε πλήκτρο: ο εξοπλισμός βρίσκεται στη
+  /// μνήμη, το τηλέφωνο θέλει ένα μόνο ερώτημα και μόνο όταν υπάρχει. Χρησιμοποιεί
+  /// τους **ίδιους** κανόνες ταιριάσματος με το [load], ώστε το κλειδί να
+  /// συμφωνεί πάντα με τα δεδομένα που φορτώνονται.
+  Future<MiniMapSourceKey> resolveSourceKey(MiniMapRequest request) async {
+    final equipment = await _resolveEquipment(request);
+    final phoneText = request.phoneText.trim();
+    final phoneDeptIds = phoneText.isEmpty
+        ? const <int>[]
+        : await _phoneDepartmentIds(
+            DepartmentRepository(await DatabaseHelper.instance.database),
+            request,
+          );
+    return (
+      equipmentId: equipment?.id,
+      equipmentDepartmentId: equipment?.departmentId,
+      phoneDepartmentId: phoneDeptIds.firstOrNull,
+    );
+  }
+
+  Future<List<int>> _phoneDepartmentIds(
+    DepartmentRepository departments,
+    MiniMapRequest request,
+  ) => departments.resolveActiveDepartmentIdsForPhone(request.phoneText);
 
   Future<EquipmentModel?> _resolveEquipment(MiniMapRequest request) async {
     if (request.equipment != null) return request.equipment;

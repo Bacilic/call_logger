@@ -301,15 +301,12 @@ class NotesStickyFieldState extends ConsumerState<NotesStickyField> {
           ),
         );
         extras.add(
-          ContextMenuButtonItem(
-            label: 'Προσθήκη στο λεξικό μου',
-            onPressed: () {
-              state.hideToolbar();
-              unawaited(() async {
-                await spell.insertUserWord(raw);
-                if (mounted) controller.refreshSpellDecorations();
-              }());
-            },
+          LexiconSpellMenuHelper.addToUserDictionaryButtonItem(
+            word: raw,
+            spell: spell,
+            controller: controller,
+            state: state,
+            isMounted: () => mounted,
           ),
         );
       }
@@ -642,9 +639,9 @@ class NotesStickyFieldState extends ConsumerState<NotesStickyField> {
                               '$used / $kNotesTotalMaxLength',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                     fontWeight: FontWeight.w500,
                                   ),
                             );

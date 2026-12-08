@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/backup_zip_inventory.dart';
+import '../../../core/utils/greek_number_format.dart';
 
 /// Μόνο διεπαφή: δέχεται έτοιμη απογραφή και επιστρέφει την επιλογή χρήστη.
 ///
@@ -136,7 +137,7 @@ class _BackupZipDatabaseChoiceDialogState
   }
 
   String _candidateSubtitle(BackupZipEligibleCandidate c) {
-    final parts = <String>[_formatBytes(c.sizeBytes)];
+    final parts = <String>[formatFileSizeEl(c.sizeBytes)];
     if (c.checkFailed) {
       parts.add(c.checkWarning ?? 'Ο έλεγχος απέτυχε');
     } else {
@@ -150,13 +151,5 @@ class _BackupZipDatabaseChoiceDialogState
       }
     }
     return parts.join(' · ');
-  }
-
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    }
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 }

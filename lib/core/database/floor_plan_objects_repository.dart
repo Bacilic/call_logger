@@ -174,6 +174,18 @@ class FloorPlanObjectsRepository {
     return [for (final row in rows) FloorPlanObject.fromMap(row)];
   }
 
+  /// Όλα τα αντικείμενα του χάρτη, σε όλα τα κτίρια και τους ορόφους, που
+  /// έχουν IP — για τον έλεγχο «η ίδια διεύθυνση σε δύο μηχανήματα».
+  Future<List<FloorPlanObject>> objectsWithIp() async {
+    final rows = await db.query(
+      _objects,
+      columns: FloorPlanObject.columns,
+      where: "TRIM(COALESCE(ip, '')) <> ''",
+      orderBy: 'id ASC',
+    );
+    return [for (final row in rows) FloorPlanObject.fromMap(row)];
+  }
+
   /// Τα αντικείμενα των ορόφων [floorIds] που έχουν όνομα, IP ή όνομα
   /// Lansweeper — ό,τι μπορεί να βρει η αναζήτηση του χάρτη.
   Future<List<FloorPlanObject>> searchableObjects(Set<int> floorIds) async {
@@ -208,6 +220,35 @@ class FloorPlanObjectsRepository {
     return {
       for (final row in rows) row['id'] as int: FloorPlanObject.fromMap(row),
     };
+  }
+
+  /// Στοχευμένη εγγραφή στηλών ενός αντικειμένου μέσα σε υπάρχουσα συναλλαγή
+  /// — π.χ. IP, μοντέλο ή αριθμός Lansweeper από τη διασταύρωση. Ενημερώνει
+  /// και το «πότε άλλαξε» του ορόφου, ώστε να το δουν οι άλλοι σταθμοί.
+  ///
+  /// Επιστρέφει πόσες γραμμές γράφτηκαν (0 = το αντικείμενο δεν υπάρχει πια).
+  static Future<int> updateColumnsInTxn(
+    DatabaseExecutor txn,
+    int id,
+    Map<String, Object?> values,
+  ) async {
+    if (values.isEmpty) return 0;
+    final rows = await txn.query(
+      _objects,
+      columns: ['floor_id'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) return 0;
+    final n = await txn.update(
+      _objects,
+      values,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    await touchFloorPlan(txn, rows.first['floor_id'] as int);
+    return n;
   }
 
   /// Γράφει νέο αντικείμενο και επιστρέφει το id του.

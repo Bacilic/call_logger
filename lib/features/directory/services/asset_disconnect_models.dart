@@ -1,7 +1,17 @@
 // Μοντέλα ροής αποδέσμευσης τηλεφώνων/εξοπλισμού (χωρίς widgets/βάση).
 
 /// Πλαίσιο αποδέσμευσης: κοινόχρηστο στοιχείο τμήματος ή προσωπικό στοιχείο χρήστη.
-enum SharedAssetDisconnectMode { sharedAsset, personalPhone, personalEquipment }
+///
+/// [hospitalInternalPhone]: εσωτερικό του κέντρου μας σε τμήμα που παύει να
+/// είναι του νοσοκομείου (αλλαγή Είδους). Δεν «αποδεσμεύεται» από κάποιον —
+/// ρωτιέται αν μένει όπως είναι, γιατί η αλλαγή μπορεί να διορθώνει λάθος
+/// χαρακτηρισμό.
+enum SharedAssetDisconnectMode {
+  sharedAsset,
+  personalPhone,
+  personalEquipment,
+  hospitalInternalPhone,
+}
 
 /// Επιλογή στον κύριο διάλογο αποδέσμευσης κοινόχρηστου στοιχείου.
 enum SharedAssetDisconnectChoice { keepInDepartment, transfer, delete }

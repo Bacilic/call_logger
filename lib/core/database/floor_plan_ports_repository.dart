@@ -43,8 +43,9 @@ class FloorPlanPortsRepository {
   /// βρίσκεται η καθεμιά — για την προειδοποίηση για ίδιο όνομα.
   Future<List<FloorPlanWrittenPortName>> writtenNames() async {
     final rows = await db.rawQuery(
-      'SELECT p.id, p.number, p.written_name, o.name, k.name AS kind_name, '
-      'c.name AS cabinet_name, f.label AS floor_label '
+      'SELECT p.id, p.number, p.group_index, p.written_name, o.name, '
+      'o.stack_unit, o.port_type, o.port_groups, k.symbol, '
+      'k.name AS kind_name, c.name AS cabinet_name, f.label AS floor_label '
       'FROM $_ports p '
       'JOIN $_objects o ON o.id = p.object_id '
       'LEFT JOIN $_kinds k ON k.id = o.kind_id '
@@ -64,6 +65,13 @@ class FloorPlanPortsRepository {
           },
           cabinetName: r['cabinet_name'] as String?,
           floorLabel: r['floor_label'] as String?,
+          symbol: FloorPlanSymbol.fromKey(r['symbol'] as String?),
+          stackUnit: r['stack_unit'] as int?,
+          groups: floorPlanPortGroupsFrom(
+            r['port_type'] as String?,
+            r['port_groups'] as String?,
+          ),
+          groupIndex: r['group_index'] as int? ?? 0,
         ),
     ];
   }

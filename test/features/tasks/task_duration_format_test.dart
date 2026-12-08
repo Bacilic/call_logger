@@ -27,11 +27,67 @@ void main() {
 
     test('ελάχιστο 1 λεπτό όταν η διαφορά είναι μηδενική ή αρνητική', () {
       final at = DateTime(2026, 7, 12, 12, 0);
-      expect(durationSince(at, at), '1 λεπτά');
+      expect(durationSince(at, at), '1 λεπτό');
       expect(
         durationSince(at, at.subtract(const Duration(minutes: 5))),
-        '1 λεπτά',
+        '1 λεπτό',
       );
+    });
+
+    test('ενικός όπου χρειάζεται', () {
+      final from = DateTime(2026, 7, 10, 9, 0);
+      expect(
+        durationSince(from, from.add(const Duration(hours: 1, minutes: 1))),
+        '1 ώρα και 1 λεπτό',
+      );
+      expect(
+        durationSince(from, from.add(const Duration(days: 1, hours: 1))),
+        '1 μ. και 1 ώρα',
+      );
+    });
+  });
+
+  group('relativeCreatedAtLabel', () {
+    final now = DateTime(2026, 11, 5, 10, 0);
+
+    test('ενικός σε λεπτά και ώρες', () {
+      expect(
+        relativeCreatedAtLabel(now, now.subtract(const Duration(minutes: 1))),
+        'πριν 1 λεπτό',
+      );
+      expect(
+        relativeCreatedAtLabel(now, now.subtract(const Duration(hours: 1))),
+        'πριν 1 ώρα',
+      );
+    });
+
+    test('κάτω από 24 ώρες μετρά ώρες, ακόμη κι αν ήταν χθες', () {
+      expect(
+        relativeCreatedAtLabel(now, DateTime(2026, 11, 4, 20, 0)),
+        'πριν 14 ώρες',
+      );
+    });
+
+    test('«χθες» είναι η προηγούμενη ημερολογιακή μέρα', () {
+      expect(relativeCreatedAtLabel(now, DateTime(2026, 11, 4, 8, 0)), 'χθες');
+    });
+
+    test('προχθεσινό απόγευμα δεν είναι «χθες» ας έχουν περάσει < 48 ώρες', () {
+      expect(
+        relativeCreatedAtLabel(now, DateTime(2026, 11, 3, 20, 0)),
+        '2 μέρες πριν',
+      );
+    });
+
+    test('πάνω από εβδομάδα: ημερομηνία', () {
+      expect(
+        relativeCreatedAtLabel(now, DateTime(2026, 10, 20, 9, 0)),
+        '20/10/2026',
+      );
+    });
+
+    test('χωρίς ημερομηνία: κενό', () {
+      expect(relativeCreatedAtLabel(now, null), '');
     });
   });
 

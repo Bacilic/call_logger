@@ -14,6 +14,7 @@ import '../../../core/utils/user_facing_error_messages.dart';
 import '../../../core/services/ai_prompt_template_controller.dart';
 import '../../../core/services/lansweeper_department_accounts.dart';
 import '../../../core/services/lansweeper_identity_diagnosis.dart';
+import '../../../core/services/lansweeper_requester_directory_search.dart';
 import '../services/lansweeper_ticket_form_prefs.dart';
 import '../../../core/services/lookup_service.dart';
 import '../../../core/widgets/quick_call_fab.dart';
@@ -52,6 +53,7 @@ import 'lansweeper_report_knowledge.dart';
 import 'lansweeper_report_registration.dart';
 import 'lansweeper_report_settings.dart';
 import '../models/dashboard_summary_model.dart' show formatKpiCallCountLabel;
+import '../../../core/utils/background_task.dart';
 
 /// Τι δείχνει αυτή τη στιγμή η αναφορά, σε μία γραμμή.
 ///
@@ -809,7 +811,7 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
                 ),
               ],
               selected: {data.grouping},
-              onSelectionChanged: (selection) => unawaited(
+              onSelectionChanged: (selection) => runBackgroundTask(
                 ref
                     .read(lansweeperReportGroupingProvider.notifier)
                     .select(selection.single),
@@ -880,6 +882,7 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
               referenceDomain: data.requesterReferenceDomain,
               onRequesterChanged: (value) =>
                   setState(() => selectedRequesterUsername = value),
+              requesterSearch: searchLansweeperRequesterInCatalog,
               config: data.ticketConfig,
               customFieldValues: customFieldValues,
               onCustomFieldChanged: (id, value) =>
@@ -927,7 +930,7 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
                   disabledReason: () =>
                       callSaveFlow.saveDisabledReason(data.selected),
                   onSave: () =>
-                      unawaited(callSaveFlow.saveToCall(data.selected)),
+                      runBackgroundTask(callSaveFlow.saveToCall(data.selected)),
                 ),
               ],
             ),

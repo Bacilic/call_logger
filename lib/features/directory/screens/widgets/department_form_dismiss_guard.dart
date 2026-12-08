@@ -114,10 +114,10 @@ class DepartmentFormDismissGuard {
       for (final label in labels) {
         buf.write('\n- $label');
       }
-      buf.write('\n\nΘέλεται να γίνει:');
+      buf.write('\n\nΘέλετε να γίνει:');
       return buf.toString();
     }
-    return 'Το τμήμα δεν έχει αποθηκευτεί.\n\nΘέλεται να γίνει:';
+    return 'Το τμήμα δεν έχει αποθηκευτεί.\n\nΘέλετε να γίνει:';
   }
 
   Future<_UnsavedChangesAction?> _showUnsavedChangesDialog() {

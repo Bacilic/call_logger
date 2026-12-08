@@ -42,9 +42,20 @@ void main() {
     await Directory(p.join(projectRoot.path, 'assets')).create(recursive: true);
   });
 
+  // Τα Windows κρατούν κάποτε για δευτερόλεπτα τα zip που μόλις γράφτηκαν
+  // (τα ελέγχει το πρόγραμμα προστασίας)· η υπηρεσία δεν αφήνει δικό της
+  // αρχείο ανοιχτό — δουλεύει μόνο με bytes. Ξαναδοκιμάζουμε για λίγο, κι αν
+  // ο φάκελος μένει κλειδωμένος τον αφήνουμε: ζει στο αναλώσιμο
+  // `build/test_tmp`, και το σβήσιμό του δεν είναι αυτό που ελέγχεται εδώ.
   tearDown(() async {
-    if (await tempRoot.exists()) {
-      await tempRoot.delete(recursive: true);
+    for (var attempt = 1; attempt <= 25; attempt++) {
+      if (!await tempRoot.exists()) return;
+      try {
+        await tempRoot.delete(recursive: true);
+        return;
+      } on FileSystemException {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
     }
   });
 
@@ -54,26 +65,21 @@ void main() {
     required String changelogJson,
     required String pubspec,
   }) async {
-    await File(
-      p.join(projectRoot.path, 'assets', 'changelog.json'),
-    ).writeAsString(changelogJson);
+    await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+        .writeAsString(changelogJson);
     await File(p.join(projectRoot.path, 'pubspec.yaml')).writeAsString(pubspec);
   }
 
   Future<void> seedReleaseArtifacts() async {
     await releaseDir.create(recursive: true);
-    await File(
-      p.join(releaseDir.path, 'call_logger.exe'),
-    ).writeAsBytes([0x4D, 0x5A]);
-    await File(
-      p.join(releaseDir.path, 'flutter_windows.dll'),
-    ).writeAsBytes([1, 2, 3]);
-    await File(
-      p.join(releaseDir.path, 'call_logger.pdb'),
-    ).writeAsBytes([9, 9, 9]);
-    await File(
-      p.join(releaseDir.path, 'native_assets.json'),
-    ).writeAsString('{}');
+    await File(p.join(releaseDir.path, 'call_logger.exe'))
+        .writeAsBytes([0x4D, 0x5A]);
+    await File(p.join(releaseDir.path, 'flutter_windows.dll'))
+        .writeAsBytes([1, 2, 3]);
+    await File(p.join(releaseDir.path, 'call_logger.pdb'))
+        .writeAsBytes([9, 9, 9]);
+    await File(p.join(releaseDir.path, 'native_assets.json'))
+        .writeAsString('{}');
     final dataDir = Directory(p.join(releaseDir.path, 'data'));
     await dataDir.create(recursive: true);
     await File(p.join(dataDir.path, 'app.so')).writeAsBytes([4, 5, 6]);
@@ -166,46 +172,41 @@ environment:
 
     expect(result.status, ReleasePublishStatus.emptyUnreleasedWarning);
     expect(result.failedStep, isNull);
-    final pubspec = await File(
-      p.join(projectRoot.path, 'pubspec.yaml'),
-    ).readAsString();
+    final pubspec = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+        .readAsString();
     expect(pubspec, contains('version: 0.23.1+31'));
   });
 
-  test(
-    'διπλό κλειδί στο changelog: άρνηση με τη γραμμή, κανένα αρχείο δεν αλλάζει',
-    () async {
-      // Η παγίδα: εγγραφή γραμμένη σε δεύτερο «fixed» της ίδιας κάρτας. Η
-      // ανάγνωση κρατά μόνο το δεύτερο, και η σφράγιση θα έσβηνε οριστικά τις
-      // εγγραφές του πρώτου.
-      const changelog = _duplicateKeyChangelog;
-      await writeProjectFiles(changelogJson: changelog, pubspec: samplePubspec);
-      var processCalls = 0;
-      final service = buildService(
-        processRunner: (_, _, {workingDirectory, onOutput}) async {
-          processCalls++;
-          return 0;
-        },
-      );
+  test('διπλό κλειδί στο changelog: άρνηση με τη γραμμή, κανένα αρχείο δεν αλλάζει', () async {
+    // Η παγίδα: εγγραφή γραμμένη σε δεύτερο «fixed» της ίδιας κάρτας. Η
+    // ανάγνωση κρατά μόνο το δεύτερο, και η σφράγιση θα έσβηνε οριστικά τις
+    // εγγραφές του πρώτου.
+    const changelog = _duplicateKeyChangelog;
+    await writeProjectFiles(changelogJson: changelog, pubspec: samplePubspec);
+    var processCalls = 0;
+    final service = buildService(
+      processRunner: (_, _, {workingDirectory, onOutput}) async {
+        processCalls++;
+        return 0;
+      },
+    );
 
-      final result = await service.publish();
+    final result = await service.publish();
 
-      expect(result.status, ReleasePublishStatus.failure);
-      expect(result.message, contains('«fixed» στη γραμμή 9'));
-      expect(processCalls, 0, reason: 'Καμία μεταγλώττιση');
-      expect(
-        await File(
-          p.join(projectRoot.path, 'assets', 'changelog.json'),
-        ).readAsString(),
-        changelog,
-        reason: 'Και η «Πρώτη διόρθωση» μένει στο αρχείο, να διορθωθεί',
-      );
-      expect(
-        await File(p.join(projectRoot.path, 'pubspec.yaml')).readAsString(),
-        contains('version: 0.23.1+31'),
-      );
-    },
-  );
+    expect(result.status, ReleasePublishStatus.failure);
+    expect(result.message, contains('«fixed» στη γραμμή 9'));
+    expect(processCalls, 0, reason: 'Καμία μεταγλώττιση');
+    expect(
+      await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+          .readAsString(),
+      changelog,
+      reason: 'Και η «Πρώτη διόρθωση» μένει στο αρχείο, να διορθωθεί',
+    );
+    expect(
+      await File(p.join(projectRoot.path, 'pubspec.yaml')).readAsString(),
+      contains('version: 0.23.1+31'),
+    );
+  });
 
   test('added → minor: creates new card and resets Unreleased', () async {
     await writeProjectFiles(
@@ -228,13 +229,10 @@ environment:
     expect(result.newVersion, '0.24.0');
     expect(result.newBuild, 32);
 
-    final jsonList =
-        jsonDecode(
-              await File(
-                p.join(projectRoot.path, 'assets', 'changelog.json'),
-              ).readAsString(),
-            )
-            as List<dynamic>;
+    final jsonList = jsonDecode(
+      await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+          .readAsString(),
+    ) as List<dynamic>;
     expect(jsonList.first['version'], 'Unreleased');
     expect(jsonList.first['added'], isEmpty);
     expect(jsonList.first['improvements'], isEmpty);
@@ -243,9 +241,8 @@ environment:
     expect(jsonList[1]['added'], contains('Νέο feature δοκιμής'));
     expect(jsonList[2]['version'], '0.23.1');
 
-    final pubspec = await File(
-      p.join(projectRoot.path, 'pubspec.yaml'),
-    ).readAsString();
+    final pubspec = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+        .readAsString();
     expect(pubspec, contains('version: 0.24.0+32'));
 
     expect(
@@ -277,13 +274,10 @@ environment:
       expect(result.newVersion, '0.23.2');
       expect(result.newBuild, 32);
 
-      final jsonList =
-          jsonDecode(
-                await File(
-                  p.join(projectRoot.path, 'assets', 'changelog.json'),
-                ).readAsString(),
-              )
-              as List<dynamic>;
+      final jsonList = jsonDecode(
+        await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+            .readAsString(),
+      ) as List<dynamic>;
       expect(jsonList.length, 2);
       expect(jsonList.first['version'], 'Unreleased');
       expect(jsonList.first['improvements'], isEmpty);
@@ -299,9 +293,8 @@ environment:
         containsAll(['Παλιά διόρθωση', 'Νέα διόρθωση']),
       );
 
-      final pubspec = await File(
-        p.join(projectRoot.path, 'pubspec.yaml'),
-      ).readAsString();
+      final pubspec = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+          .readAsString();
       expect(pubspec, contains('version: 0.23.2+32'));
     },
   );
@@ -316,22 +309,18 @@ environment:
     final order = <String>[];
     final service = buildService(
       processRunner: (_, _, {workingDirectory, onOutput}) async {
-        final pubspec = await File(
-          p.join(projectRoot.path, 'pubspec.yaml'),
-        ).readAsString();
+        final pubspec = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+            .readAsString();
         order.add('build');
         expect(
           pubspec,
           contains('version: 0.24.0+32'),
           reason: 'Το bump πρέπει να έχει γίνει πριν το flutter build',
         );
-        final jsonList =
-            jsonDecode(
-                  await File(
-                    p.join(projectRoot.path, 'assets', 'changelog.json'),
-                  ).readAsString(),
-                )
-                as List<dynamic>;
+        final jsonList = jsonDecode(
+          await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+              .readAsString(),
+        ) as List<dynamic>;
         expect(
           jsonList[1]['version'],
           '0.24.0',
@@ -381,9 +370,8 @@ environment:
       final jsonBefore = await File(
         p.join(projectRoot.path, 'assets', 'changelog.json'),
       ).readAsBytes();
-      final pubBefore = await File(
-        p.join(projectRoot.path, 'pubspec.yaml'),
-      ).readAsBytes();
+      final pubBefore = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+          .readAsBytes();
 
       final service = buildService(
         processRunner: (_, _, {workingDirectory, onOutput}) async => 1,
@@ -393,9 +381,8 @@ environment:
       expect(result.status, ReleasePublishStatus.failure);
 
       expect(
-        await File(
-          p.join(projectRoot.path, 'assets', 'changelog.json'),
-        ).readAsBytes(),
+        await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+            .readAsBytes(),
         jsonBefore,
       );
       expect(
@@ -403,9 +390,8 @@ environment:
         pubBefore,
       );
       expect(
-        await File(
-          p.join(updateFolder.path, 'current', 'version.json'),
-        ).exists(),
+        await File(p.join(updateFolder.path, 'current', 'version.json'))
+            .exists(),
         isFalse,
       );
     },
@@ -426,9 +412,8 @@ environment:
       await service.publish();
       await service.publish();
 
-      final pubspec = await File(
-        p.join(projectRoot.path, 'pubspec.yaml'),
-      ).readAsString();
+      final pubspec = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+          .readAsString();
       expect(pubspec, contains('version: 0.23.1+31'));
     },
   );
@@ -444,9 +429,8 @@ environment:
       final jsonBefore = await File(
         p.join(projectRoot.path, 'assets', 'changelog.json'),
       ).readAsBytes();
-      final pubBefore = await File(
-        p.join(projectRoot.path, 'pubspec.yaml'),
-      ).readAsBytes();
+      final pubBefore = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+          .readAsBytes();
 
       final service = buildService(
         processRunner: (_, _, {workingDirectory, onOutput}) async => 0,
@@ -460,21 +444,18 @@ environment:
       expect(result.status, ReleasePublishStatus.failure);
       expect(result.failedStep, contains('επαλήθευση'));
       expect(
-        await File(
-          p.join(updateFolder.path, 'current', 'version.json'),
-        ).exists(),
+        await File(p.join(updateFolder.path, 'current', 'version.json'))
+            .exists(),
         isFalse,
       );
       expect(
-        await File(
-          p.join(updateFolder.path, 'current', 'version.json.tmp'),
-        ).exists(),
+        await File(p.join(updateFolder.path, 'current', 'version.json.tmp'))
+            .exists(),
         isFalse,
       );
       expect(
-        await File(
-          p.join(projectRoot.path, 'assets', 'changelog.json'),
-        ).readAsBytes(),
+        await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+            .readAsBytes(),
         jsonBefore,
       );
       expect(
@@ -505,9 +486,8 @@ environment:
       final versionPath = p.join(updateFolder.path, 'current', 'version.json');
       expect(await File(versionPath).exists(), isTrue);
       expect(
-        await File(
-          p.join(updateFolder.path, 'current', 'version.json.tmp'),
-        ).exists(),
+        await File(p.join(updateFolder.path, 'current', 'version.json.tmp'))
+            .exists(),
         isFalse,
       );
 
@@ -524,9 +504,9 @@ environment:
       expect(batIdx, greaterThan(appIdx));
       expect(verIdx, greaterThan(batIdx));
 
-      final manifest =
-          jsonDecode(await File(versionPath).readAsString())
-              as Map<String, dynamic>;
+      final manifest = jsonDecode(
+        await File(versionPath).readAsString(),
+      ) as Map<String, dynamic>;
       final zipFile = File(
         p.join(updateFolder.path, 'current', manifest['zipFile'] as String),
       );
@@ -545,9 +525,8 @@ environment:
       final jsonBefore = await File(
         p.join(projectRoot.path, 'assets', 'changelog.json'),
       ).readAsBytes();
-      final pubBefore = await File(
-        p.join(projectRoot.path, 'pubspec.yaml'),
-      ).readAsBytes();
+      final pubBefore = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+          .readAsBytes();
 
       final service = buildService(
         processRunner: (_, _, {workingDirectory, onOutput}) async =>
@@ -564,9 +543,8 @@ environment:
       expect(preview.hasUnreleasedEntries, isTrue);
 
       expect(
-        await File(
-          p.join(projectRoot.path, 'assets', 'changelog.json'),
-        ).readAsBytes(),
+        await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+            .readAsBytes(),
         jsonBefore,
       );
       expect(
@@ -607,9 +585,8 @@ environment:
       final jsonBefore = await File(
         p.join(projectRoot.path, 'assets', 'changelog.json'),
       ).readAsBytes();
-      final pubBefore = await File(
-        p.join(projectRoot.path, 'pubspec.yaml'),
-      ).readAsBytes();
+      final pubBefore = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+          .readAsBytes();
 
       final service = buildService(
         processRunner: (_, _, {workingDirectory, onOutput}) async =>
@@ -619,15 +596,13 @@ environment:
       final result = await service.writeInstallerOnly();
       expect(result.status, ReleasePublishStatus.success);
       expect(
-        await File(
-          p.join(updateFolder.path, 'install_call_logger.bat'),
-        ).exists(),
+        await File(p.join(updateFolder.path, 'install_call_logger.bat'))
+            .exists(),
         isTrue,
       );
       expect(
-        await File(
-          p.join(updateFolder.path, 'current', 'version.json'),
-        ).exists(),
+        await File(p.join(updateFolder.path, 'current', 'version.json'))
+            .exists(),
         isFalse,
       );
       expect(
@@ -635,9 +610,8 @@ environment:
         isFalse,
       );
       expect(
-        await File(
-          p.join(projectRoot.path, 'assets', 'changelog.json'),
-        ).readAsBytes(),
+        await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+            .readAsBytes(),
         jsonBefore,
       );
       expect(
@@ -794,9 +768,8 @@ environment:
         );
         // Το ιστορικό δεν αγγίχτηκε καθόλου — καμία νέα κάρτα, καμία σφράγιση.
         expect(
-          await File(
-            p.join(projectRoot.path, 'assets', 'changelog.json'),
-          ).readAsBytes(),
+          await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+              .readAsBytes(),
           changelogBefore,
         );
         expect(progress.any((m) => m.contains('Σφράγιση changelog')), isFalse);
@@ -805,30 +778,23 @@ environment:
         // Το κτίσιμο στο όνομα ξεχωρίζει το πακέτο από εκείνο του build 31.
         final currentDir = Directory(p.join(updateFolder.path, 'current'));
         expect(
-          await File(
-            p.join(currentDir.path, 'call_logger_0.23.1(32).zip'),
-          ).exists(),
+          await File(p.join(currentDir.path, 'call_logger_0.23.1(32).zip'))
+              .exists(),
           isTrue,
         );
         expect(
-          await File(
-            p.join(currentDir.path, 'app', 'call_logger.exe'),
-          ).exists(),
+          await File(p.join(currentDir.path, 'app', 'call_logger.exe'))
+              .exists(),
           isTrue,
         );
         expect(
-          await File(
-            p.join(updateFolder.path, 'install_call_logger.bat'),
-          ).exists(),
+          await File(p.join(updateFolder.path, 'install_call_logger.bat'))
+              .exists(),
           isTrue,
         );
-        final manifest =
-            jsonDecode(
-                  await File(
-                    p.join(currentDir.path, 'version.json'),
-                  ).readAsString(),
-                )
-                as Map<String, dynamic>;
+        final manifest = jsonDecode(
+          await File(p.join(currentDir.path, 'version.json')).readAsString(),
+        ) as Map<String, dynamic>;
         expect(manifest['version'], '0.23.1');
         expect(manifest['build'], 32);
       },
@@ -883,19 +849,14 @@ environment:
         expect(live, ['call_logger_0.23.1(33).zip']);
 
         // Το manifest δείχνει στο πακέτο που όντως υπάρχει.
-        final manifest =
-            jsonDecode(
-                  await File(
-                    p.join(currentDir.path, 'version.json'),
-                  ).readAsString(),
-                )
-                as Map<String, dynamic>;
+        final manifest = jsonDecode(
+          await File(p.join(currentDir.path, 'version.json')).readAsString(),
+        ) as Map<String, dynamic>;
         expect(manifest['zipFile'], 'call_logger_0.23.1(33).zip');
         expect(manifest['build'], 33);
         expect(
-          await File(
-            p.join(currentDir.path, manifest['zipFile'] as String),
-          ).exists(),
+          await File(p.join(currentDir.path, manifest['zipFile'] as String))
+              .exists(),
           isTrue,
         );
       },
@@ -906,9 +867,8 @@ environment:
         changelogJson: sampleChangelogJson(emptyUnreleased: true),
         pubspec: samplePubspec,
       );
-      final pubBefore = await File(
-        p.join(projectRoot.path, 'pubspec.yaml'),
-      ).readAsBytes();
+      final pubBefore = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+          .readAsBytes();
 
       final service = buildService(
         processRunner: (_, _, {workingDirectory, onOutput}) async => 1,
@@ -923,9 +883,8 @@ environment:
         pubBefore,
       );
       expect(
-        await File(
-          p.join(updateFolder.path, 'current', 'version.json'),
-        ).exists(),
+        await File(p.join(updateFolder.path, 'current', 'version.json'))
+            .exists(),
         isFalse,
       );
     });
@@ -955,9 +914,8 @@ environment:
       ]) {
         await File(p.join(currentDir.path, name)).writeAsBytes([1]);
       }
-      await File(
-        p.join(currentDir.path, 'σημειώσεις.txt'),
-      ).writeAsString('δικό μου');
+      await File(p.join(currentDir.path, 'σημειώσεις.txt'))
+          .writeAsString('δικό μου');
 
       // 7 φάκελοι εκδόσεων + ξένος φάκελος στο releases/.
       final releasesRoot = Directory(p.join(updateFolder.path, 'releases'));
@@ -975,9 +933,8 @@ environment:
         await dir.create(recursive: true);
         await File(p.join(dir.path, 'call_logger_$v.zip')).writeAsBytes([1]);
       }
-      await Directory(
-        p.join(releasesRoot.path, 'παλιές_σημειώσεις'),
-      ).create(recursive: true);
+      await Directory(p.join(releasesRoot.path, 'παλιές_σημειώσεις'))
+          .create(recursive: true);
 
       final progress = <String>[];
       final service = buildService(
@@ -1039,9 +996,8 @@ environment:
 
     final currentDir = Directory(p.join(updateFolder.path, 'current'));
     await currentDir.create(recursive: true);
-    await File(
-      p.join(currentDir.path, 'call_logger_0.20.0.zip'),
-    ).writeAsBytes([1]);
+    await File(p.join(currentDir.path, 'call_logger_0.20.0.zip'))
+        .writeAsBytes([1]);
     final oldRelease = Directory(
       p.join(updateFolder.path, 'releases', '0.1.0'),
     );

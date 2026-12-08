@@ -168,7 +168,19 @@ String departmentDeletionSummaryMessage({
     return '$deletedPart Επιτυχής μεταφορά '
         '${joinGreekGenitive(movedCategories)} στο $kind ${target.name}.';
   }
-  return '$deletedPart Τα στοιχεία μεταφέρθηκαν σε άλλα τμήματα.';
+  // Με πολλούς προορισμούς δεν απαριθμούνται όλοι (το μήνυμα θα γινόταν
+  // κατάλογος)· ονομάζονται όμως όσα τμήματα **δημιούργησε** η διαγραφή, γιατί
+  // αυτά ο χρήστης δεν τα έβλεπε πριν στη λίστα.
+  final newNames = [
+    for (final t in transferTargets)
+      if (t.isNew) t.name,
+  ];
+  final createdPart = switch (newNames.length) {
+    0 => '',
+    1 => ' Δημιουργήθηκε το νέο τμήμα ${newNames.single}.',
+    _ => ' Δημιουργήθηκαν τα νέα τμήματα ${joinGreekGenitive(newNames)}.',
+  };
+  return '$deletedPart Τα στοιχεία μεταφέρθηκαν σε άλλα τμήματα.$createdPart';
 }
 
 /// «υπαλλήλων, εξοπλισμού και τηλεφώνων» — κόμματα ως το τελευταίο, μετά «και».

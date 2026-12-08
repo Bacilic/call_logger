@@ -11,6 +11,7 @@ import 'catalog_selection_bar.dart';
 import 'categories_data_table.dart';
 import 'category_form_dialog.dart';
 import 'category_undo_snackbar.dart';
+import '../../../../core/widgets/mixed_script_warning_builder.dart';
 
 /// Προβολή κατηγοριών προβλήματος (χρήση από hub «Διάφορα» ή αλλού).
 class CategoriesView extends ConsumerStatefulWidget {
@@ -57,21 +58,26 @@ class _CategoriesViewState extends ConsumerState<CategoriesView> {
           child: Row(
             children: [
               Expanded(
-                child: TextField(
+                child: MixedScriptWarningBuilder(
                   controller: _searchController,
-                  onChanged: notifier.setSearchQuery,
-                  decoration: InputDecoration(
-                    labelText: 'Αναζήτηση',
-                    hintText: 'Όνομα κατηγορίας...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: state.searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close),
-                            tooltip: 'Καθαρισμός',
-                            onPressed: () => notifier.setSearchQuery(''),
-                          )
-                        : null,
+                  builder: (context, mixedWarning) => TextField(
+                    controller: _searchController,
+                    onChanged: notifier.setSearchQuery,
+                    decoration: InputDecoration(
+                      errorText: mixedWarning,
+                      errorMaxLines: 2,
+                      labelText: 'Αναζήτηση',
+                      hintText: 'Όνομα κατηγορίας...',
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: state.searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close),
+                              tooltip: 'Καθαρισμός',
+                              onPressed: () => notifier.setSearchQuery(''),
+                            )
+                          : null,
+                    ),
                   ),
                 ),
               ),
@@ -149,14 +155,10 @@ class _CategoriesViewState extends ConsumerState<CategoriesView> {
     WidgetRef ref,
     CategoryModel? category,
   ) async {
-    await showDialog<void>(
-      context: context,
-      // Σημερινή συμπεριφορά, δηλωμένη: το κλικ έξω δεν κλείνει.
-      barrierDismissible: false,
-      builder: (ctx) => CategoryFormDialog(
-        initialCategory: category,
-        notifier: ref.read(categoryDirectoryProvider.notifier),
-      ),
+    await CategoryFormDialog.show(
+      context,
+      initialCategory: category,
+      notifier: ref.read(categoryDirectoryProvider.notifier),
     );
   }
 

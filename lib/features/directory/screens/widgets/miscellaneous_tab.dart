@@ -5,6 +5,7 @@ import '../../../../core/widgets/app_asset_image.dart';
 import '../../providers/misc_dashboard_request_provider.dart';
 import '../../providers/remote_tools_view_intent_provider.dart';
 import '../../../operators/screens/operators_management_view.dart';
+import '../../../lansweeper_inventory/screens/lansweeper_inventory_view.dart';
 import '../../../settings/screens/remote_tools_management_screen.dart';
 import 'categories_tab.dart';
 import 'departments_settings_view.dart';
@@ -22,6 +23,7 @@ enum MiscView {
   servers,
   departments,
   lampCrossCheck,
+  lansweeperCrossCheck,
 }
 
 /// Καρτέλα «Διάφορα»: κεντρικό hub με πλοήγηση σε υπο-οθόνες.
@@ -89,7 +91,8 @@ class _MiscellaneousTabState extends ConsumerState<MiscellaneousTab> {
             _view == MiscView.operators ||
             _view == MiscView.servers ||
             _view == MiscView.departments ||
-            _view == MiscView.lampCrossCheck)
+            _view == MiscView.lampCrossCheck ||
+            _view == MiscView.lansweeperCrossCheck)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
             child: Row(
@@ -101,9 +104,8 @@ class _MiscellaneousTabState extends ConsumerState<MiscellaneousTab> {
                 ),
                 Text(
                   'Επιστροφή',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -122,6 +124,7 @@ class _MiscellaneousTabState extends ConsumerState<MiscellaneousTab> {
               MiscView.servers => const ServersManagementView(),
               MiscView.departments => const DepartmentsSettingsView(),
               MiscView.lampCrossCheck => const LampCrossCheckView(),
+              MiscView.lansweeperCrossCheck => const LansweeperInventoryView(),
               MiscView.dashboard => const SizedBox.shrink(),
             },
           ),
@@ -193,6 +196,16 @@ class _MiscellaneousTabState extends ConsumerState<MiscellaneousTab> {
                   assetPath: 'assets/lamp_cross_check.png',
                   fallbackIcon: Icons.compare_arrows,
                   onTap: () => setState(() => _view = MiscView.lampCrossCheck),
+                ),
+              ),
+              SizedBox(
+                width: cardWidth.clamp(280.0, 520.0),
+                child: _HubNavCard(
+                  title: 'Διασταύρωση με Lansweeper',
+                  assetPath: 'assets/lansweeper_cross_check.png',
+                  fallbackIcon: Icons.fact_check_outlined,
+                  onTap: () =>
+                      setState(() => _view = MiscView.lansweeperCrossCheck),
                 ),
               ),
               SizedBox(

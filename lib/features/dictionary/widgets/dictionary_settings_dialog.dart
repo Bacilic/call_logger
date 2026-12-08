@@ -68,6 +68,7 @@ class _DictionarySettingsDialogState
   late final TextEditingController _lexiconCategoriesCtrl;
   bool _compileBusy = false;
   String _savedSourcePath = '';
+  String _savedExportPath = '';
   String _savedLexiconCategories = '';
 
   @override
@@ -88,14 +89,24 @@ class _DictionarySettingsDialogState
     _exportPathCtrl.text = e ?? '';
     _lexiconCategoriesCtrl.text = c;
     _savedSourcePath = _sourcePathCtrl.text.trim();
+    _savedExportPath = _exportPathCtrl.text.trim();
     _savedLexiconCategories = _lexiconCategoriesCtrl.text.trim();
     setState(() {});
   }
 
   bool get _sourcePathDirty => _sourcePathCtrl.text.trim() != _savedSourcePath;
 
+  bool get _exportPathDirty => _exportPathCtrl.text.trim() != _savedExportPath;
+
   bool get _lexiconCategoriesDirty =>
       _lexiconCategoriesCtrl.text.trim() != _savedLexiconCategories;
+
+  /// Τα πεδία με πληκτρολογημένη τιμή που δεν έχει αποθηκευτεί ακόμη.
+  List<String> get _unsavedFields => [
+    if (_sourcePathDirty) 'Διαδρομή πηγής',
+    if (_exportPathDirty) 'Διαδρομή εξαγωγής',
+    if (_lexiconCategoriesDirty) 'Κατηγορίες λεξικού',
+  ];
 
   void _markSourcePathSaved([String? value]) {
     _savedSourcePath = (value ?? _sourcePathCtrl.text).trim();
@@ -169,7 +180,8 @@ class _DictionarySettingsDialogState
     );
   }
 
-  Future<void> _saveSourcePath() async {
+  /// `true` όταν η διαδρομή γράφτηκε (και, αν δεν είναι κενή, φορτώθηκε).
+  Future<bool> _saveSourcePath() async {
     final t = _sourcePathCtrl.text.trim();
     // Η ρύθμιση γράφεται στη βάση· αν το παράθυρο κλείσει στο μεταξύ, η
     // εφαρμογή πρέπει να δει την αλλαγή ούτως ή άλλως (`FlowAnchor`).
@@ -198,7 +210,7 @@ class _DictionarySettingsDialogState
           ),
         );
       }
-      return;
+      return true;
     }
 
     final validation = await validateCoreDictionaryFile(t);
@@ -206,18 +218,18 @@ class _DictionarySettingsDialogState
       if (mounted) {
         showDialogSnackBar(SnackBar(content: Text(validation)));
       }
-      return;
+      return false;
     }
 
     final ok = await container
         .read(coreLexiconProvider.notifier)
         .loadFromDiskPath(t);
-    if (!mounted) return;
+    if (!mounted) return ok;
     if (!ok) {
       final err =
           ref.read(coreLexiconProvider).lastError ?? 'Αποτυχία φόρτωσης.';
       showDialogSnackBar(SnackBar(content: Text(err)));
-      return;
+      return false;
     }
     _markSourcePathSaved(t);
     setState(() {});
@@ -226,19 +238,24 @@ class _DictionarySettingsDialogState
         content: Text('Αποθηκεύτηκε και φορτώθηκε λεξικό-πυρήνας'),
       ),
     );
+    return true;
   }
 
-  Future<void> _saveExportPath() async {
+  Future<bool> _saveExportPath() async {
     final t = _exportPathCtrl.text.trim();
     await _settings.catalogs.setDictionaryExportPath(t.isEmpty ? null : t);
+    _savedExportPath = t;
     if (mounted) {
+      setState(() {});
       showDialogSnackBar(
         const SnackBar(content: Text('Αποθηκεύτηκε διαδρομή εξαγωγής')),
       );
     }
+    return true;
   }
 
-  Future<void> _saveLexiconCategories() async {
+  /// `true` όταν οι κατηγορίες γράφτηκαν.
+  Future<bool> _saveLexiconCategories() async {
     final t = _lexiconCategoriesCtrl.text.trim();
     if (t.isEmpty) {
       if (mounted) {
@@ -250,7 +267,7 @@ class _DictionarySettingsDialogState
           ),
         );
       }
-      return;
+      return false;
     }
     final container = FlowAnchor.of(context).container;
     // Η λίστα γράφεται ολόκληρη και είναι κοινή για όλα τα μηχανήματα: αν
@@ -264,10 +281,10 @@ class _DictionarySettingsDialogState
       ),
     );
     container.invalidate(lexiconCategoriesProvider);
-    if (!mounted) return;
+    if (!mounted) return saved;
     if (!saved) {
       final fresh = await _settings.catalogs.getLexiconCategoriesRaw();
-      if (!mounted) return;
+      if (!mounted) return false;
       _lexiconCategoriesCtrl.text = fresh;
       _markLexiconCategoriesSaved(fresh);
       setState(() {});
@@ -279,13 +296,75 @@ class _DictionarySettingsDialogState
           ),
         ),
       );
-      return;
+      return false;
     }
     _markLexiconCategoriesSaved(t);
     setState(() {});
     showDialogSnackBar(
       const SnackBar(content: Text('Αποθηκεύτηκαν κατηγορίες λεξικού')),
     );
+    return true;
+  }
+
+  /// Αποθηκεύει ό,τι έχει πληκτρολογηθεί και δεν έχει γραφτεί. `false` αν
+  /// κάποιο πεδίο δεν γράφτηκε — το μήνυμά του έχει ήδη φανεί.
+  Future<bool> _saveUnsaved() async {
+    if (_sourcePathDirty && !await _saveSourcePath()) return false;
+    if (_exportPathDirty && !await _saveExportPath()) return false;
+    if (_lexiconCategoriesDirty && !await _saveLexiconCategories()) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Κλείσιμο με πληκτρολογημένες τιμές που δεν αποθηκεύτηκαν: ρωτά, αντί
+  /// να τις χάσει σιωπηλά.
+  Future<void> _closeAskingAboutUnsaved() async {
+    final navigator = Navigator.of(context);
+    final fields = _unsavedFields;
+    if (fields.isEmpty) {
+      navigator.pop();
+      return;
+    }
+    final choice = await showDialog<_UnsavedChoice>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Μη αποθηκευμένες αλλαγές'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Δεν έχουν αποθηκευτεί:'),
+            const SizedBox(height: 8),
+            for (final f in fields) Text('• $f'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(_UnsavedChoice.back),
+            child: const Text('Επιστροφή'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(_UnsavedChoice.discard),
+            child: const Text('Απόρριψη αλλαγών'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(_UnsavedChoice.save),
+            child: const Text('Αποθήκευση'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case _UnsavedChoice.discard:
+        navigator.pop();
+      case _UnsavedChoice.save:
+        if (await _saveUnsaved() && mounted) navigator.pop();
+      case _UnsavedChoice.back:
+      case null:
+        break;
+    }
   }
 
   Future<void> _pickSaveSourcePath() async {
@@ -365,6 +444,10 @@ class _DictionarySettingsDialogState
   }
 
   Future<void> _runCompile() async {
+    // Η εξαγωγή διαβάζει την αποθηκευμένη διαδρομή: μια νέα πληκτρολογημένη
+    // γράφεται πρώτα, ώστε το αρχείο να πάει εκεί που δείχνει το πεδίο.
+    if (_exportPathDirty && !await _saveExportPath()) return;
+    if (!mounted) return;
     setState(() => _compileBusy = true);
     try {
       await widget.onCompile();
@@ -399,47 +482,153 @@ class _DictionarySettingsDialogState
 
     final theme = Theme.of(context);
 
-    return DialogSnackbarScope(
-      messengerKey: dialogMessengerKey,
-      child: Center(
-        child: AlertDialog(
-          title: const Text('Ρυθμίσεις λεξικού'),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (recalcLoading) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: recalcProgress.clamp(0.0, 1.0),
-                        minHeight: 6,
+    return PopScope<Object?>(
+      canPop: _unsavedFields.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeAskingAboutUnsaved();
+      },
+      child: DialogSnackbarScope(
+        messengerKey: dialogMessengerKey,
+        child: Center(
+          child: AlertDialog(
+            title: const Text('Ρυθμίσεις λεξικού'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (recalcLoading) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: recalcProgress.clamp(0.0, 1.0),
+                          minHeight: 6,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: recalcLoading
+                                ? null
+                                : _recalculateLanguages,
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: const Icon(
+                              Icons.translate_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Επανέλεγχος Γλωσσών'),
+                          ),
+                          const SizedBox(width: 2),
+                          Tooltip(
+                            message: _languageRecalcInfoTooltip,
+                            preferBelow: false,
+                            waitDuration: const Duration(milliseconds: 350),
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Icon(
+                                Icons.info_outline,
+                                size: 18,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    _coreLexiconStatusPanel(theme),
                     const SizedBox(height: 12),
-                  ],
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FilledButton.tonalIcon(
-                          onPressed: recalcLoading
-                              ? null
-                              : _recalculateLanguages,
-                          style: FilledButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          icon: const Icon(Icons.translate_outlined, size: 18),
-                          label: const Text('Επανέλεγχος Γλωσσών'),
+                    TextField(
+                      controller: _sourcePathCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Διαδρομή πηγής TXT (ορθογραφία)',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.folder_open),
+                          onPressed: _compileBusy ? null : _pickSaveSourcePath,
                         ),
-                        const SizedBox(width: 2),
+                      ),
+                      onSubmitted: (_) {
+                        if (_sourcePathDirty) _saveSourcePath();
+                      },
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _compileBusy || !_sourcePathDirty
+                            ? null
+                            : _saveSourcePath,
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Αποθήκευση πηγής'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _exportPathCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Διαδρομή εξαγωγής Compile (TXT)',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.save_alt),
+                          onPressed: _pickSaveExportPath,
+                        ),
+                      ),
+                      onSubmitted: (_) => _saveExportPath(),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _exportPathDirty ? _saveExportPath : null,
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Αποθήκευση εξαγωγής'),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _lexiconCategoriesCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        labelText: 'Κατηγορίες λεξικού (dropdown)',
+                        hintText: 'Διαχωρίστε με κόμμα, π.χ. Γενική, Τεχνικός Όρος, Όνομα',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: !_lexiconCategoriesDirty
+                            ? null
+                            : _saveLexiconCategories,
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Αποθήκευση κατηγοριών'),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: () async {
+                            await widget.onImportTxt();
+                          },
+                          child: const Text('Εισαγωγή από αρχείο'),
+                        ),
                         Tooltip(
-                          message: _languageRecalcInfoTooltip,
+                          message: _importTxtInfoTooltip,
                           preferBelow: false,
                           waitDuration: const Duration(milliseconds: 350),
                           child: Padding(
@@ -451,129 +640,35 @@ class _DictionarySettingsDialogState
                             ),
                           ),
                         ),
+                        FilledButton(
+                          onPressed: _compileBusy ? null : _runCompile,
+                          child: _compileBusy
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Εξαγωγή / Δημιουργία'),
+                        ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  _coreLexiconStatusPanel(theme),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _sourcePathCtrl,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      labelText: 'Διαδρομή πηγής TXT (ορθογραφία)',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.folder_open),
-                        onPressed: _compileBusy ? null : _pickSaveSourcePath,
-                      ),
-                    ),
-                    onSubmitted: (_) {
-                      if (_sourcePathDirty) _saveSourcePath();
-                    },
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _compileBusy || !_sourcePathDirty
-                          ? null
-                          : _saveSourcePath,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Αποθήκευση πηγής'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _exportPathCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'Διαδρομή εξαγωγής Compile (TXT)',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.save_alt),
-                        onPressed: _pickSaveExportPath,
-                      ),
-                    ),
-                    onSubmitted: (_) => _saveExportPath(),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _saveExportPath,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Αποθήκευση εξαγωγής'),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _lexiconCategoriesCtrl,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Κατηγορίες λεξικού (dropdown)',
-                      hintText: 'Διαχωρίστε με κόμμα, π.χ. Γενική, Τεχνικός Όρος, Όνομα',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: !_lexiconCategoriesDirty
-                          ? null
-                          : _saveLexiconCategories,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Αποθήκευση κατηγοριών'),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      FilledButton.tonal(
-                        onPressed: () async {
-                          await widget.onImportTxt();
-                        },
-                        child: const Text('Εισαγωγή από αρχείο'),
-                      ),
-                      Tooltip(
-                        message: _importTxtInfoTooltip,
-                        preferBelow: false,
-                        waitDuration: const Duration(milliseconds: 350),
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Icon(
-                            Icons.info_outline,
-                            size: 18,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      FilledButton(
-                        onPressed: _compileBusy ? null : _runCompile,
-                        child: _compileBusy
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('Εξαγωγή / Δημιουργία'),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: _closeAskingAboutUnsaved,
+                child: const Text('Κλείσιμο'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Κλείσιμο'),
-            ),
-          ],
         ),
       ),
     );
   }
 }
+
+enum _UnsavedChoice { save, discard, back }

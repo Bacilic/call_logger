@@ -36,6 +36,7 @@ void main() {
                       headerLabel: 'Μεταφορά δοκιμής',
                       availableDepartments: departments,
                       involvesEquipment: false,
+                      travellingPhones: const [],
                     );
                     completed = true;
                   },

@@ -134,6 +134,26 @@ void main() {
     expect(result.needsReading, isFalse);
   });
 
+  test('ελλιπές αντίγραφο: το μήνυμα της οθόνης λέει τι δεν μπήκε και ζητά '
+      'να διαβαστεί', () {
+    final result = manualBackupSucceeded(
+      const DatabaseBackupResult(
+        success: true,
+        outputPath: r'D:\αντίγραφα\τεστ.zip',
+        isFullBackup: true,
+        contentWarning: 'Το πλήρες αντίγραφο ολοκληρώθηκε. Δεν μπήκε: βάση Λάμπας (κλειδωμένη).',
+      ),
+    );
+
+    expect(result.message, contains('Αντίγραφο: '));
+    expect(
+      result.message,
+      contains('Δεν μπήκε: βάση Λάμπας'),
+      reason: 'Ως τώρα η οθόνη έδειχνε μόνο τη διαδρομή.',
+    );
+    expect(result.needsReading, isTrue);
+  });
+
   test('διπλό πάτημα: μένει αρχείο στον δίσκο, και σημειώνεται μία φορά '
       'ότι πάρθηκε αντίγραφο', () async {
     var marks = 0;

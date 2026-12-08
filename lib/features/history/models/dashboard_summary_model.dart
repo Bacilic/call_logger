@@ -258,7 +258,7 @@ String formatCategoryChartDurationSeconds(num seconds) =>
 String formatKpiMonthCallsTooltip(String monthKey, num count) {
   final parsed = DateTime.tryParse('$monthKey-01');
   final label = parsed != null
-      ? DateFormat('MMMM yyyy', 'el').format(parsed)
+      ? DateFormat('LLLL yyyy', 'el').format(parsed)
       : monthKey;
   return '$label: ${formatKpiCallCountLabel(count)}';
 }

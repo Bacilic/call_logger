@@ -116,14 +116,27 @@ Future<ManualBackupResult> runManualBackup({
     fullAt: result.isFullBackup ? now : null,
   );
 
+  return manualBackupSucceeded(result);
+}
+
+/// Το μήνυμα της οθόνης για ένα αντίγραφο που πάρθηκε.
+///
+/// Συνήθως σκέτη η διαδρομή. Όταν όμως κάτι δεν μπήκε, ή υπάρχει κάτι για τα
+/// παλιά αντίγραφα, το μήνυμα το λέει και μένει ανοιχτό μέχρι να διαβαστεί:
+/// ως τώρα η οθόνη έδειχνε μόνο τη διαδρομή, και ένα αντίγραφο χωρίς τη βάση
+/// της Λάμπας φαινόταν ίδιο με ένα πλήρες.
+ManualBackupResult manualBackupSucceeded(DatabaseBackupResult result) {
+  final warning = result.contentWarning;
+  final needsReading = warning != null || result.retentionNotes.isNotEmpty;
   return ManualBackupResult(
     ManualBackupOutcome.success,
     message: result.outputPath != null
         ? [
             'Αντίγραφο: ${result.outputPath}.',
+            ?warning,
             ...result.retentionNotes,
           ].join(' ')
         : (result.message ?? 'Επιτυχία'),
-    needsReading: result.retentionNotes.isNotEmpty,
+    needsReading: needsReading,
   );
 }

@@ -80,7 +80,6 @@ void main() {
       final items = evaluateItemsField<OwnerTransferField>(
         fieldKey: OwnerTransferField.phones,
         currentItems: const ['2101111111', '2102222222'],
-        lampItems: const ['2101111111', '2102222222'],
         destinationItems: const ['2101111111'],
       );
 
@@ -95,7 +94,6 @@ void main() {
       final items = evaluateItemsField<OwnerTransferField>(
         fieldKey: OwnerTransferField.equipmentCodes,
         currentItems: const ['PC-01'],
-        lampItems: const ['PC-01'],
         destinationItems: const ['PC-01', 'PC-02'],
       );
 
@@ -112,7 +110,6 @@ void main() {
       final items = evaluateItemsField<OwnerTransferField>(
         fieldKey: OwnerTransferField.phones,
         currentItems: const [' 2103333333 '],
-        lampItems: const ['2103333333'],
         destinationItems: const ['2103333333'],
       );
 
@@ -125,7 +122,6 @@ void main() {
       evaluateItemsField<OwnerTransferField>(
         fieldKey: OwnerTransferField.phones,
         currentItems: const ['2104444444'],
-        lampItems: const ['2104444444'],
         destinationItems: const [],
         conflictCheck: (item, action) {
           warned.add('$item:${action.name}');

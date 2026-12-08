@@ -151,10 +151,22 @@ class LansweeperWorkflowResult {
   final Map<String, dynamic>? rawPayloads;
 }
 
+/// Τα πεδία μιας αποστολής όπως γράφονται στο διαγνωστικό ίχνος.
+///
+/// Το κλειδί του API ταξιδεύει στη διεύθυνση, όχι στα πεδία — αλλά ό,τι
+/// μοιάζει με κλειδί αφαιρείται κι εδώ ρητά: το ίχνος γράφεται στη βάση, και
+/// ένα μυστικό εκεί δεν σβήνεται ποτέ από όλα τα αντίγραφα ασφαλείας.
+Map<String, String> lansweeperSentFieldsForTrace(Map<String, String> fields) =>
+    {
+      for (final entry in fields.entries)
+        if (!entry.key.toLowerCase().contains('key')) entry.key: entry.value,
+    };
+
 class _PostActionResult {
   const _PostActionResult({
     required this.success,
     required this.message,
+    required this.sentFields,
     this.ticketId,
     this.rawPayload,
   });
@@ -162,7 +174,19 @@ class _PostActionResult {
   final bool success;
   final String message;
   final String? ticketId;
+
+  /// Η αποκωδικοποιημένη **απάντηση** του Lansweeper.
   final Map<String, dynamic>? rawPayload;
+
+  /// Τα πεδία που **στάλθηκαν**, ήδη χωρίς ό,τι μοιάζει με κλειδί.
+  final Map<String, String> sentFields;
+
+  /// Το ίχνος του βήματος: και οι δύο πλευρές, ώστε μια διαφορά «τι στείλαμε /
+  /// τι φαίνεται» να απαντιέται από τη βάση χωρίς νέα δοκιμαστική αποστολή.
+  Map<String, dynamic> get trace => {
+    'sent': sentFields,
+    'received': rawPayload,
+  };
 }
 
 class LansweeperSyncService {
@@ -318,7 +342,7 @@ class LansweeperSyncService {
         ...baseFields,
         ..._ticketIdentityFields(requester, agent),
       });
-      rawPayloads['AddTicket'] = addResult.rawPayload;
+      rawPayloads['AddTicket'] = addResult.trace;
 
       if (!addResult.success && requester != agent) {
         // Δεύτερο δίχτυ: ο προ-έλεγχος δεν εγγυάται ότι το `AddTicket` θα
@@ -345,7 +369,7 @@ class LansweeperSyncService {
           ...baseFields,
           ..._ticketIdentityFields(requester, agent),
         });
-        rawPayloads['AddTicket(retry)'] = addResult.rawPayload;
+        rawPayloads['AddTicket(retry)'] = addResult.trace;
       }
 
       if (!addResult.success) {
@@ -416,7 +440,7 @@ class LansweeperSyncService {
 
       onStep?.call(LansweeperSubmitStepKeys.details);
       final detailsResult = await _postAction('EditTicket', detailsFields);
-      rawPayloads['EditTicket(details)'] = detailsResult.rawPayload;
+      rawPayloads['EditTicket(details)'] = detailsResult.trace;
 
       if (detailsResult.success ||
           _isNothingUpdatedMessage(detailsResult.message)) {
@@ -463,7 +487,7 @@ class LansweeperSyncService {
 
       onStep?.call(LansweeperSubmitStepKeys.note);
       final noteResult = await _postAction('AddNote', noteFields);
-      rawPayloads['AddNote'] = noteResult.rawPayload;
+      rawPayloads['AddNote'] = noteResult.trace;
 
       if (noteResult.success) {
         completedSteps.add('AddNote');
@@ -498,7 +522,7 @@ class LansweeperSyncService {
           ),
         };
         final fallbackResult = await _postAction('EditTicket', fallbackFields);
-        rawPayloads['EditTicket(fallback)'] = fallbackResult.rawPayload;
+        rawPayloads['EditTicket(fallback)'] = fallbackResult.trace;
 
         if (fallbackResult.success) {
           completedSteps.add('EditTicket(fallback)');
@@ -543,7 +567,7 @@ class LansweeperSyncService {
 
       onStep?.call(LansweeperSubmitStepKeys.state);
       final stateResult = await _postAction('EditTicket', stateFields);
-      rawPayloads['EditTicket(state)'] = stateResult.rawPayload;
+      rawPayloads['EditTicket(state)'] = stateResult.trace;
 
       // Αίτημα ήδη στην κατάσταση που ζητήθηκε: το Lansweeper απαντά
       // Success=false, αλλά ο σκοπός του βήματος έχει επιτευχθεί.
@@ -602,7 +626,7 @@ class LansweeperSyncService {
       final payloadKey = rawPayloads.containsKey('AddAsset')
           ? 'AddAsset(${target.value})'
           : 'AddAsset';
-      rawPayloads[payloadKey] = result.rawPayload;
+      rawPayloads[payloadKey] = result.trace;
       if (result.success) {
         if (!completedSteps.contains('AddAsset')) {
           completedSteps.add('AddAsset');
@@ -714,6 +738,7 @@ class LansweeperSyncService {
         message: message,
         ticketId: ticketId,
         rawPayload: payload,
+        sentFields: lansweeperSentFieldsForTrace(fields),
       );
     } on LansweeperSyncException {
       rethrow;

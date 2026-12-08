@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/compact_tooltip.dart';
 import '../providers/tasks_provider.dart';
 import '../services/tasks_freshness_label.dart';
+import '../../../core/utils/background_task.dart';
 
 /// Χειροκίνητη ανανέωση των εκκρεμοτήτων, με την ηλικία των στοιχείων.
 ///
@@ -49,7 +50,7 @@ class _TasksRefreshButtonState extends ConsumerState<TasksRefreshButton> {
           'Σε κοινόχρηστη βάση οι αλλαγές των συναδέλφων έρχονται μόνες τους· '
           'πατήστε εδώ αν θέλετε να ρωτήσετε τώρα.',
       child: IconButton(
-        onPressed: _busy ? null : () => unawaited(_refresh()),
+        onPressed: _busy ? null : () => runBackgroundTask(_refresh()),
         icon: _busy
             ? const SizedBox(
                 width: 18,

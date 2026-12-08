@@ -53,11 +53,16 @@ class DatabaseBackupResult {
     this.portableFingerprint,
     this.brokenArtifactPath,
     this.retentionNotes = const [],
+    this.contentWarning,
   });
 
   /// Όσα πρέπει να μάθει ο χρήστης για τα **παλιά** αντίγραφα. Περιέχονται και
   /// στο [message]· χωριστά για όποια οθόνη δείχνει δικό της κείμενο.
   final List<String> retentionNotes;
+
+  /// Τι **δεν** μπήκε στο αντίγραφο από όσα ζητήθηκαν, έτοιμο για την οθόνη·
+  /// `null` όταν μπήκαν όλα. Περιέχεται και στο [message].
+  final String? contentWarning;
 
   /// Το αίτημα απορρίφθηκε επειδή τρέχει ήδη αντίγραφο.
   static const DatabaseBackupResult alreadyRunning = DatabaseBackupResult(
@@ -437,6 +442,7 @@ class DatabaseBackupService {
     final workFinalPath = work.pathFor(finalPath);
     var includedParts = const <String>[];
     final missingParts = <String>[];
+    var hadReadFailures = false;
 
     if (isFull) {
       try {
@@ -449,6 +455,7 @@ class DatabaseBackupService {
         );
         includedParts = bundle.includedParts;
         missingParts.addAll(bundle.missingParts);
+        hadReadFailures = bundle.hadReadFailures;
       } catch (e) {
         // Το ενδιάμεσο `.db` **δεν** χάνεται: είναι πλήρες αντίγραφο της
         // βάσης και ο χειριστής πρέπει να ξέρει ότι το έχει. Το μισό `.zip`
@@ -548,8 +555,19 @@ class DatabaseBackupService {
       outputPath: finalPath,
       message: message,
       isFullBackup: isFull,
-      portableFingerprint: isFull ? currentFingerprint : null,
+      portableFingerprint: fullBackupFingerprintToRemember(
+        isFull: isFull,
+        fingerprint: currentFingerprint,
+        hadReadFailures: hadReadFailures,
+      ),
       retentionNotes: retentionNotes,
+      contentWarning: backupContentWarning(
+        isFull: isFull,
+        wantsBundle: wantBundle,
+        includedParts: includedParts,
+        missingParts: missingParts,
+        hadReadFailures: hadReadFailures,
+      ),
     );
   }
 

@@ -253,6 +253,7 @@ void main() {
                   headerLabel: 'Μεταφορά δοκιμής',
                   availableDepartments: departments,
                   involvesEquipment: involvesEquipment,
+                  travellingPhones: const [],
                 ),
                 child: const Text('Άνοιγμα'),
               ),

@@ -5,12 +5,19 @@ import '../../../core/database/phone_repository.dart';
 import '../../../core/database/sqlite_types.dart';
 import '../../../core/database/user_repository.dart';
 
+/// Μηχάνημα που η καταχώρηση πήρε από τους κατόχους του σε άλλο τμήμα.
+typedef QuickAddMovedEquipment = ({
+  int equipmentId,
+  String equipmentCode,
+  List<int> previousOwnerIds,
+});
+
 /// Τι **γέννησε** μία γρήγορη καταχώρηση — το υλικό της αναίρεσης.
 ///
-/// Κρατά μόνο δημιουργίες, σκόπιμα. Όταν η καταχώρηση **μετακινεί** κάτι που
-/// ήδη υπήρχε (τηλέφωνο ή μηχάνημα άλλου τμήματος), ο χρήστης το έχει ήδη
-/// εγκρίνει στον διάλογο σύγκρουσης — εκεί η απόφαση πάρθηκε με ανοιχτά μάτια.
-/// Σιωπηλή είναι μόνο η δημιουργία, και μόνο αυτή χρειάζεται δεύτερη ευκαιρία.
+/// Κρατά τις δημιουργίες, και ένα μόνο είδος μετακίνησης: το μηχάνημα που
+/// ο νέος καλών πήρε από κάτοχο άλλου τμήματος ([movedEquipment]). Η αναίρεση
+/// σβήνει τον νέο καλούντα· χωρίς επιστροφή στους προηγούμενους κατόχους το
+/// μηχάνημα θα έμενε χωρίς κάτοχο — και συχνά χωρίς τμήμα.
 ///
 /// Η εκκρεμότητα που γεννά η ίδια ροή κρατά μόνο **σε ποιον δείχνει** — δεν
 /// ξεχωρίζει τι ήταν καινούριο, γι' αυτό δεν μπορεί να θεμελιώσει αναίρεση.
@@ -22,6 +29,7 @@ class QuickAddUndoRecord {
     this.createdUserName,
     this.createdPhone,
     this.createdEquipmentCode,
+    this.movedEquipment,
   });
 
   static const empty = QuickAddUndoRecord();
@@ -40,11 +48,15 @@ class QuickAddUndoRecord {
   /// Κωδικός εξοπλισμού που μπήκε πρώτη φορά στον κατάλογο.
   final String? createdEquipmentCode;
 
+  /// Μηχάνημα που επιστρέφει στους προηγούμενους κατόχους του με την αναίρεση.
+  final QuickAddMovedEquipment? movedEquipment;
+
   bool get isEmpty =>
       createdDepartmentId == null &&
       createdUserId == null &&
       createdPhone == null &&
-      createdEquipmentCode == null;
+      createdEquipmentCode == null &&
+      movedEquipment == null;
 
   bool get isNotEmpty => !isEmpty;
 
@@ -55,6 +67,7 @@ class QuickAddUndoRecord {
     String? createdUserName,
     String? createdPhone,
     String? createdEquipmentCode,
+    QuickAddMovedEquipment? movedEquipment,
   }) {
     return QuickAddUndoRecord(
       createdDepartmentId: createdDepartmentId ?? this.createdDepartmentId,
@@ -64,6 +77,7 @@ class QuickAddUndoRecord {
       createdUserName: createdUserName ?? this.createdUserName,
       createdPhone: createdPhone ?? this.createdPhone,
       createdEquipmentCode: createdEquipmentCode ?? this.createdEquipmentCode,
+      movedEquipment: movedEquipment ?? this.movedEquipment,
     );
   }
 }
@@ -83,17 +97,30 @@ String quickAddUndoSummary(QuickAddUndoRecord record) {
     if (record.createdDepartmentName?.trim().isNotEmpty == true)
       'το τμήμα «${record.createdDepartmentName!.trim()}»',
   ];
-  if (parts.isEmpty) return 'Δεν υπήρχε τίποτα να αναιρεθεί.';
-  if (parts.length == 1) return 'Αναιρέθηκε: διαγράφηκε ${parts.single}.';
+  final moved = record.movedEquipment;
+  final returned = moved == null
+      ? ''
+      : ' Ο εξοπλισμός ${moved.equipmentCode} επέστρεψε στον προηγούμενο '
+            'κάτοχό του.';
+  if (parts.isEmpty) {
+    return returned.isEmpty
+        ? 'Δεν υπήρχε τίποτα να αναιρεθεί.'
+        : 'Αναιρέθηκε:$returned';
+  }
+  if (parts.length == 1) {
+    return 'Αναιρέθηκε: διαγράφηκε ${parts.single}.$returned';
+  }
   final last = parts.removeLast();
-  return 'Αναιρέθηκε: διαγράφηκαν ${parts.join(', ')} και $last.';
+  return 'Αναιρέθηκε: διαγράφηκαν ${parts.join(', ')} και $last.$returned';
 }
 
 /// Εκτελεί την αναίρεση μιας γρήγορης καταχώρησης.
 ///
 /// **Η σειρά είναι κανόνας, όχι προτίμηση:** πρώτα φεύγουν όσα κατοικούν στο
 /// τμήμα (υπάλληλος, τηλέφωνο, εξοπλισμός) και τελευταίο το ίδιο το τμήμα —
-/// αλλιώς θα σβηνόταν ενώ ακόμη το κατοικεί κάποιος.
+/// αλλιώς θα σβηνόταν ενώ ακόμη το κατοικεί κάποιος. Το μηχάνημα που πήρε ο
+/// νέος καλών επιστρέφει στους προηγούμενους κατόχους του αμέσως μόλις
+/// εκείνος σβηστεί.
 ///
 /// **Όλα ή τίποτα:** ο καλών δίνει ως [executor] ανοιχτή συναλλαγή, και κάθε
 /// βήμα — μαζί με την εκκρεμότητα του κύκλου ([createdTaskId]) — γράφει μέσα
@@ -115,6 +142,17 @@ Future<void> applyQuickAddUndo(
   final createdUserId = record.createdUserId;
   if (createdUserId != null) {
     await users.deleteUsers([createdUserId], executor: executor);
+  }
+
+  final moved = record.movedEquipment;
+  if (moved != null) {
+    for (final ownerId in moved.previousOwnerIds) {
+      await equipment.linkUserToEquipment(
+        ownerId,
+        moved.equipmentId,
+        executor: executor,
+      );
+    }
   }
 
   final createdPhone = record.createdPhone?.trim();

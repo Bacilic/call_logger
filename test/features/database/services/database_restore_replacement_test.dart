@@ -115,4 +115,54 @@ void main() {
       expect(leftovers, isEmpty);
     },
   );
+
+  test('αποτυγχάνει και η επιστροφή: το μήνυμα δεν λέει ότι η βάση είναι στη '
+      'θέση της, και λέει πού βρίσκεται', () async {
+    final target = p.join(tempDir.path, 'call_logger.db');
+    await File(target).writeAsString('OLD_SAFE');
+
+    final result = await DatabaseFileReplacement.replaceWithBytes(
+      targetDatabasePath: target,
+      bytes: Uint8List.fromList('SHOULD_NOT_STICK'.codeUnits),
+      classify: (_) async => DatabaseFileKind.callLogger,
+      now: DateTime(2026, 7, 25, 14, 32),
+      commitTempFile: (from, to) async {
+        // Κάτι πιάνει τη θέση της βάσης: αποτυγχάνει η αντικατάσταση, και
+        // για τον ίδιο λόγο αποτυγχάνει και η επιστροφή της παλιάς.
+        await Directory(to).create();
+        throw const FileSystemException('simulated rename failure');
+      },
+    );
+
+    expect(result.success, isFalse);
+    expect(result.message, isNot(contains('παραμένει στη θέση της')));
+    expect(result.message, contains('call_logger_pre_restore_25-07-2026.db'));
+    expect(result.message, contains('call_logger.db'));
+    final preserved = File(
+      p.join(tempDir.path, 'call_logger_pre_restore_25-07-2026.db'),
+    );
+    expect(
+      await preserved.readAsString(),
+      'OLD_SAFE',
+      reason: 'η παλιά βάση είναι ακέραια εκεί που λέει το μήνυμα',
+    );
+  });
+
+  test('δεν υπήρχε προηγούμενη βάση: το μήνυμα δεν μιλά για βάση που '
+      '«παραμένει»', () async {
+    final target = p.join(tempDir.path, 'nea.db');
+
+    final result = await DatabaseFileReplacement.replaceWithBytes(
+      targetDatabasePath: target,
+      bytes: Uint8List.fromList('NEW'.codeUnits),
+      classify: (_) async => DatabaseFileKind.callLogger,
+      commitTempFile: (from, to) async {
+        throw const FileSystemException('simulated rename failure');
+      },
+    );
+
+    expect(result.success, isFalse);
+    expect(result.message, isNot(contains('παραμένει στη θέση της')));
+    expect(result.message, contains('Δεν υπήρχε προηγούμενη βάση'));
+  });
 }

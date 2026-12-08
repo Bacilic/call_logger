@@ -1,13 +1,13 @@
 /// Γράφει την εξαγωγή των Στατιστικών σε αρχείο Excel.
 ///
-/// Ένα φύλλο ανά πίνακα, και ένα πρώτο φύλλο «Σύνοψη» που κουβαλά και τα φίλτρα
-/// της στιγμής: το αρχείο ταξιδεύει μακριά από την οθόνη που το γέννησε, οπότε
+/// Ένα φύλλο ανά πίνακα. Το πρώτο φύλλο ξεκινά με τον τίτλο και τα φίλτρα της
+/// στιγμής: το αρχείο ταξιδεύει μακριά από την οθόνη που το γέννησε, οπότε
 /// πρέπει να λέει μόνο του τι δείχνει.
 library;
 
 import 'dart:typed_data';
 
-import 'package:justkawal_excel_updated/justkawal_excel_updated.dart';
+import '../../../core/utils/xlsx_writer.dart';
 
 import 'dashboard_export_document.dart';
 
@@ -25,12 +25,7 @@ String sanitizeExcelSheetName(String title) {
 
 /// Τα bytes ενός `.xlsx` με το περιεχόμενο του [document].
 Uint8List buildDashboardExcel(DashboardExportDocument document) {
-  final excel = Excel.createExcel();
-  final defaultSheetName = excel.getDefaultSheet();
-
-  final headerStyle = CellStyle(bold: true);
-  final titleStyle = CellStyle(bold: true, fontSize: 14);
-
+  final sheets = <XlsxSheet>[];
   final usedNames = <String>{};
   for (final table in document.tables) {
     var sheetName = sanitizeExcelSheetName(table.title);
@@ -47,80 +42,44 @@ Uint8List buildDashboardExcel(DashboardExportDocument document) {
       suffix++;
     }
 
-    final sheet = excel[sheetName];
+    final sheet = XlsxSheet(sheetName);
+    sheets.add(sheet);
 
-    if (table == document.tables.first) {
-      _writeDocumentHeader(sheet, document, titleStyle, headerStyle);
-    }
+    if (sheets.length == 1) _writeDocumentHeader(sheet, document);
 
-    sheet.appendRow([
-      for (final column in table.columns) TextCellValue(column),
+    sheet.addRow([
+      for (final column in table.columns)
+        XlsxCell(column, style: XlsxCellStyle.bold),
     ]);
-    final headerRowIndex = sheet.maxRows - 1;
-    for (var column = 0; column < table.columns.length; column++) {
-      sheet
-              .cell(
-                CellIndex.indexByColumnRow(
-                  columnIndex: column,
-                  rowIndex: headerRowIndex,
-                ),
-              )
-              .cellStyle =
-          headerStyle;
-    }
 
     if (table.isEmpty) {
-      sheet.appendRow([TextCellValue('Δεν υπάρχουν δεδομένα.')]);
+      sheet.addRow([const XlsxCell('Δεν υπάρχουν δεδομένα.')]);
       continue;
     }
 
     for (final row in table.rows) {
-      sheet.appendRow([for (final value in row) TextCellValue(value)]);
+      sheet.addRow([for (final value in row) XlsxCell(value)]);
     }
   }
 
-  // Το κενό φύλλο που δημιουργεί το πακέτο δεν έχει θέση σε παραδοτέο αρχείο.
-  if (defaultSheetName != null && !usedNames.contains(defaultSheetName)) {
-    excel.delete(defaultSheetName);
-  }
-
-  final bytes = excel.encode();
-  if (bytes == null) {
-    throw StateError('Η δημιουργία του αρχείου Excel δεν επέστρεψε δεδομένα.');
-  }
-  return Uint8List.fromList(bytes);
+  return encodeXlsx(sheets);
 }
 
-void _writeDocumentHeader(
-  Sheet sheet,
-  DashboardExportDocument document,
-  CellStyle titleStyle,
-  CellStyle headerStyle,
-) {
-  sheet.appendRow([TextCellValue(document.title)]);
+/// Ο τίτλος και τα φίλτρα της στιγμής, στην κορυφή του πρώτου φύλλου.
+void _writeDocumentHeader(XlsxSheet sheet, DashboardExportDocument document) {
   sheet
-          .cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0))
-          .cellStyle =
-      titleStyle;
-
-  sheet.appendRow([
-    TextCellValue('Διάστημα'),
-    TextCellValue(document.rangeLabel),
-  ]);
-  sheet.appendRow([
-    TextCellValue('Δημιουργήθηκε'),
-    TextCellValue(document.generatedAtLabel),
-  ]);
-  sheet.appendRow([
-    TextCellValue('Ενεργά φίλτρα'),
-    TextCellValue(document.activeFilterLabels.join(' · ')),
-  ]);
-  sheet.appendRow([]);
-
-  for (var row = 1; row <= 3; row++) {
-    sheet
-            .cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: row))
-            .cellStyle =
-        headerStyle;
-  }
+    ..addRow([XlsxCell(document.title, style: XlsxCellStyle.title)])
+    ..addRow([
+      const XlsxCell('Διάστημα', style: XlsxCellStyle.bold),
+      XlsxCell(document.rangeLabel),
+    ])
+    ..addRow([
+      const XlsxCell('Δημιουργήθηκε', style: XlsxCellStyle.bold),
+      XlsxCell(document.generatedAtLabel),
+    ])
+    ..addRow([
+      const XlsxCell('Ενεργά φίλτρα', style: XlsxCellStyle.bold),
+      XlsxCell(document.activeFilterLabels.join(' · ')),
+    ])
+    ..addRow(const []);
 }

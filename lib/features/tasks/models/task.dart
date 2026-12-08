@@ -502,6 +502,23 @@ class Task {
     return '$quickAddTag $text';
   }
 
+  /// Η περιγραφή που αποθηκεύεται από το κείμενο μιας φόρμας.
+  ///
+  /// Η φόρμα δείχνει το [cleanDescription] — χωρίς τον εσωτερικό δείκτη, με
+  /// συμπτυγμένα κενά και χωρίς αλλαγές γραμμής τύπου Windows. Αν ο χρήστης
+  /// δεν άγγιξε το κείμενο, επιστρέφει η αρχική περιγραφή **αυτούσια**: μια
+  /// «Αποθήκευση» χωρίς αλλαγή δεν γράφει τροποποίηση στο Ιστορικό. Αλλιώς ο
+  /// δείκτης γρήγορης καταχώρησης ξαναμπαίνει στη θέση του — η φόρμα τον
+  /// έκρυψε, δεν τον κατάργησε.
+  static String? descriptionFromForm(Task? original, String formText) {
+    final typed = formText.trim();
+    if (original != null) {
+      if (typed == original.cleanDescription) return original.description;
+      if (original.isQuickAdd) return withQuickAddTag(typed);
+    }
+    return typed.isEmpty ? null : typed;
+  }
+
   /// Οι γραμμές υποδείξεων κανόνων, χωρίς πρόθεμα — κενή λίστα όταν η
   /// καταχώρηση ήταν καθαρή.
   List<String> get validationHintLines {

@@ -33,7 +33,7 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Future<void> _open(WidgetTester tester, TaskSettingsConfig config) async {
-  tester.view.physicalSize = const Size(1400, 1800);
+  tester.view.physicalSize = const Size(1400, 2800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(() {
     tester.view.resetPhysicalSize();
@@ -142,5 +142,68 @@ void main() {
       findsOneWidget,
     );
     expect(_saveButton(tester).onPressed, isNull);
+  });
+
+  testWidgets('επικολλημένες αργίες γράφονται με «Αποθήκευση»', (tester) async {
+    await _open(tester, TaskSettingsConfig.defaultConfig());
+    final year = DateTime.now().year;
+
+    await tester.enterText(
+      find.byKey(const ValueKey('holidayPasteField')),
+      '* 25/3Ευαγγελισμός της Θεοτόκου\nάσχετη γραμμή',
+    );
+    await tester.pump();
+    expect(find.text('Δεν διαβάστηκαν: άσχετη γραμμή'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('holidayLocalField')),
+      '29/6 Πέτρου και Παύλου',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Αποθήκευση'));
+    await _settle(tester);
+
+    expect(find.byType(TaskSettingsDialog), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Άνοιγμα')),
+    );
+    final saved = container.read(taskSettingsConfigProvider).requireValue;
+    expect(
+      saved.holidays.pastedByYear[year]!.single.label,
+      '25/3 Ευαγγελισμός της Θεοτόκου',
+    );
+    expect(saved.holidays.isHoliday(DateTime(year + 1, 6, 29)), isTrue);
+  });
+
+  testWidgets(
+    'η ένδειξη αργιών Σαββατοκύριακου φαίνεται μόνο με κλειστό διακόπτη',
+    (tester) async {
+      await _open(tester, TaskSettingsConfig.defaultConfig());
+      final note = find.byKey(const ValueKey('weekendHolidaysNote'));
+      expect(note, findsNothing);
+
+      await tester.tap(find.text('Παράλειψη Σαββατοκύριακων'));
+      await tester.pump();
+      expect(note, findsOneWidget);
+    },
+  );
+
+  testWidgets('τα βελάκια αλλάζουν το έτος των αργιών, από το τρέχον', (
+    tester,
+  ) async {
+    await _open(tester, TaskSettingsConfig.defaultConfig());
+    final year = DateTime.now().year;
+    expect(find.text('Έτος $year'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Επόμενο έτος'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Επόμενο έτος'));
+    await tester.pump();
+    expect(find.text('Έτος ${year + 2}'), findsOneWidget);
+    expect(find.text('Επικόλληση αργιών του ${year + 2}'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Προηγούμενο έτος'));
+    await tester.pump();
+    expect(find.text('Έτος ${year + 1}'), findsOneWidget);
   });
 }

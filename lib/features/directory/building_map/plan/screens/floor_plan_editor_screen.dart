@@ -20,11 +20,8 @@
 // στη βάση πέρα από τις κλήσεις του ελεγκτή και του Καταλόγου, ή μια δεύτερη
 // ροή αρχείων πέρα από τη φόρτωση πατρόν.
 
-import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,10 +38,12 @@ import '../../../../../core/database/floor_plan_placements_repository.dart';
 import '../../../../../core/database/floor_plan_ports_repository.dart';
 import '../../../../../core/database/floor_plan_repository.dart';
 import '../../../../../core/models/building_map_floor.dart';
-import '../../../../../core/utils/file_picker_session.dart';
-import '../../../../../core/utils/picker_location_memory.dart';
 import '../../../models/department_model.dart';
-import '../../services/floor_plan_image_encoder.dart';
+import '../../../../lansweeper_inventory/providers/lansweeper_latest_inventory_provider.dart';
+import '../../../models/network_address_index.dart';
+import '../../../providers/catalog_validation_provider.dart';
+import '../../../providers/network_address_index_provider.dart';
+import '../../services/floor_plan_image_file.dart';
 import '../floor_plan_cabinet.dart';
 import '../floor_plan_editor_controller.dart';
 import '../floor_plan_geometry.dart';
@@ -574,24 +573,39 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     final ok = await confirmFloorPlanActivation(
       context,
       floorLabel: widget.floor.label,
-      missing: departmentsMissingFromFloorPlan(
+      gaps: floorPlanActivationGaps(
         floorId: widget.floor.id,
         departments: departments,
         elements: _controller.elements,
       ),
     );
     if (!ok) return;
+    // Πρώτα ο νέος χάρτης γίνεται ενεργός, μετά σβήνει ο παλιός: αν κάτι
+    // αποτύχει στη μέση, ο όροφος δεν μένει χωρίς κανέναν χάρτη.
     try {
-      // Πρώτα ο νέος χάρτης γίνεται ενεργός, μετά σβήνει ο παλιός: αν κάτι
-      // αποτύχει στη μέση, ο όροφος δεν μένει χωρίς κανέναν χάρτη.
       await widget.repository.setActive(widget.floor.id);
+    } catch (e) {
+      // Τίποτα δεν άλλαξε: ούτε ειδοποίηση του χάρτη ούτε μήνυμα επιτυχίας,
+      // που θα κάλυπτε το λάθος.
+      _showMessage('Η ενεργοποίηση δεν ολοκληρώθηκε: $e');
+      return;
+    }
+    // Από εδώ ο όροφος **είναι** στον νέο χάρτη, ό,τι κι αν γίνει με τον
+    // παλιό· ο κεντρικός χάρτης οφείλει να το μάθει σε κάθε περίπτωση.
+    Object? retireError;
+    try {
       await widget.catalog.retireOldMap(widget.floor.id);
     } catch (e) {
-      _showMessage('Η ενεργοποίηση δεν ολοκληρώθηκε: $e');
+      retireError = e;
     }
     await _controller.load();
     widget.onActivated?.call();
-    _showMessage('Ο όροφος «${widget.floor.label}» πέρασε στον νέο χάρτη.');
+    final passed = 'Ο όροφος «${widget.floor.label}» πέρασε στον νέο χάρτη';
+    _showMessage(
+      retireError == null
+          ? '$passed.'
+          : '$passed, αλλά ο παλιός χάρτης δεν καθαρίστηκε: $retireError',
+    );
   }
 
   void _showMessage(String message) {
@@ -1760,6 +1774,23 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
   }
 
   /// Το πλαίσιο στοιχείων του αντικειμένου, δίπλα του στην οθόνη.
+  /// Η προειδοποίηση «η ίδια IP είναι ήδη άλλου μηχανήματος» για το πλαίσιο
+  /// του αντικειμένου [objectId] — σε όλο τον χάρτη και τον Κατάλογο. Σωπαίνει
+  /// μαζί με τον κανόνα «διπλότυπος στόχος σύνδεσης» του Καταλόγου.
+  String? Function(String ip)? _ipClashOf(WidgetRef ref, int objectId) {
+    final rules = ref.watch(catalogValidationRulesProvider).value;
+    if (rules == null || !rules.duplicateRemoteTargetEnabled) return null;
+    final index = ref.watch(networkAddressIndexProvider).value;
+    if (index == null) return null;
+    return (ip) => index
+        .clashFor(
+          ip,
+          selfKind: NetworkAddressOwnerKind.mapDevice,
+          selfId: objectId,
+        )
+        ?.clashHint;
+  }
+
   Widget? _objectEditor(FloorPlanViewTransform view) {
     final id = _objectDraftId;
     final object = id == null ? null : _controller.objectById(id);
@@ -1811,43 +1842,49 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
         math.max(0, _canvasSize.width - kFloorPlanObjectEditorWidth),
       ),
       top: (at.dy - 40).clamp(0, math.max(0, _canvasSize.height - 330)),
-      child: FloorPlanObjectEditor(
-        key: _objectEditorKey,
-        title: kind?.name ?? 'Αντικείμενο',
-        network:
-            (kind?.hasNetwork ?? true) &&
-            (kind?.symbol?.canHaveNetwork ?? true),
-        initial: _detailsOf(object),
-        onCommit: _commitObject,
-        onCancel: _cancelObject,
-        portCount: kind?.symbol?.hasPortCount ?? false,
-        portGroups:
-            (kind?.symbol?.hasPortCount ?? false) &&
-            kind?.symbol != FloorPlanSymbol.patchPanel,
-        portSeparator: kind?.symbol == FloorPlanSymbol.patchPanel,
-        cabinetName: cabinet?.name,
-        cabinetUnits: cabinet == null ? null : floorPlanCabinetUnits(cabinet),
-        portTypes: kind?.symbol == FloorPlanSymbol.networkSwitch
-            ? kFloorPlanPortTypes
-            : const {},
-        // Ό,τι είναι σε καμπίνα δείχνει την πρόσοψή του στο πάνελ της.
-        footer: (kind?.symbol?.hasPortCount ?? false) && !object.inCabinet
-            ? FloorPlanPortFacade(
-                title: 'Πρόσοψη',
-                symbol: kind?.symbol,
-                ports: _controller.portsOf(object.id),
-                groups: object.portGroups,
-                occupied: _controller.occupiedPortIds,
-                autoName: (port) => _portName(object, port),
-                onEditWrittenName: (port) => _editWrittenName(object, port),
-                detailOf: _infoSources().portDetails(),
-                backOccupied: _controller.portCables.back,
-                frontOccupied: _controller.portCables.front,
-                fiberPortIds: _controller.portCables.fiber,
-                pendingPortId: _cableFrom?.id,
-                onPortTap: (port, at) => _onPortTap(object, port, at),
-              )
-            : null,
+      // Η αναφορά του Lansweeper διαβάζεται μόνο όσο είναι ανοιχτό το
+      // πλαίσιο, για τις υποδείξεις του.
+      child: Consumer(
+        builder: (context, ref, _) => FloorPlanObjectEditor(
+          key: _objectEditorKey,
+          lansweeper: ref.watch(lansweeperLatestInventoryProvider).value,
+          ipClashOf: _ipClashOf(ref, object.id),
+          title: kind?.name ?? 'Αντικείμενο',
+          network:
+              (kind?.hasNetwork ?? true) &&
+              (kind?.symbol?.canHaveNetwork ?? true),
+          initial: _detailsOf(object),
+          onCommit: _commitObject,
+          onCancel: _cancelObject,
+          portCount: kind?.symbol?.hasPortCount ?? false,
+          portGroups:
+              (kind?.symbol?.hasPortCount ?? false) &&
+              kind?.symbol != FloorPlanSymbol.patchPanel,
+          portSeparator: kind?.symbol == FloorPlanSymbol.patchPanel,
+          cabinetName: cabinet?.name,
+          cabinetUnits: cabinet == null ? null : floorPlanCabinetUnits(cabinet),
+          portTypes: kind?.symbol == FloorPlanSymbol.networkSwitch
+              ? kFloorPlanPortTypes
+              : const {},
+          // Ό,τι είναι σε καμπίνα δείχνει την πρόσοψή του στο πάνελ της.
+          footer: (kind?.symbol?.hasPortCount ?? false) && !object.inCabinet
+              ? FloorPlanPortFacade(
+                  title: 'Πρόσοψη',
+                  symbol: kind?.symbol,
+                  ports: _controller.portsOf(object.id),
+                  groups: object.portGroups,
+                  occupied: _controller.occupiedPortIds,
+                  autoName: (port) => _portName(object, port),
+                  onEditWrittenName: (port) => _editWrittenName(object, port),
+                  detailOf: _infoSources().portDetails(),
+                  backOccupied: _controller.portCables.back,
+                  frontOccupied: _controller.portCables.front,
+                  fiberPortIds: _controller.portCables.fiber,
+                  pendingPortId: _cableFrom?.id,
+                  onPortTap: (port, at) => _onPortTap(object, port, at),
+                )
+              : null,
+        ),
       ),
     );
   }
@@ -2559,33 +2596,15 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
   }
 
   Future<void> _loadFromFile() async {
-    final session = await FilePickerSession.run(() async {
-      const memory = PickerLocationMemory('building_map_image');
-      final picked = await FilePicker.pickFile(
-        type: FileType.image,
-        initialDirectory: await memory.initialDirectory(),
-      );
-      final path = picked?.path;
-      if (path == null) return null;
-      await memory.remember(path);
-      return path;
-    });
-    final path = session.value;
-    if (session.refocusedExisting || path == null || !mounted) return;
-    final FloorPlanEncodedImage encoded;
-    try {
-      final source = await File(path).readAsBytes();
-      encoded = await Isolate.run(() => encodeFloorPlanImage(source));
-    } on FloorPlanImageUnreadable catch (e) {
-      _showMessage(e.toString());
-      return;
-    } on FileSystemException catch (e) {
-      _showMessage(
-        'Η εικόνα δεν διαβάστηκε: ${e.osError?.message ?? e.message}',
-      );
+    final path = await pickFloorPlanImagePath();
+    if (path == null || !mounted) return;
+    final load = await loadFloorPlanImageFile(path);
+    if (!mounted) return;
+    if (load.error case final message?) {
+      _showMessage(message);
       return;
     }
-    if (!mounted) return;
+    final encoded = load.image!;
     await _controller.setPatternImage(encoded.bytes, center: _viewCenterWorld);
     _fitAll();
     if (encoded.shrinkNote case final note?) _showMessage(note);

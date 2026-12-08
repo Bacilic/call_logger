@@ -7,6 +7,8 @@ import 'dart:convert';
 
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/utils/search_text_normalizer.dart';
+import 'package:call_logger/core/models/floor_plan_object.dart';
+import 'package:call_logger/core/models/floor_plan_object_kind.dart';
 import 'package:call_logger/core/models/remote_tool.dart';
 import 'package:call_logger/core/models/remote_tool_role.dart';
 import 'package:call_logger/core/widgets/info_hint_icon.dart';
@@ -17,8 +19,16 @@ import 'package:call_logger/features/calls/models/equipment_model.dart';
 import 'package:call_logger/features/calls/provider/lookup_provider.dart';
 import 'package:call_logger/features/calls/provider/remote_paths_provider.dart';
 import 'package:call_logger/features/calls/utils/equipment_remote_param_key.dart';
+import 'package:call_logger/features/directory/providers/catalog_validation_provider.dart';
+import 'package:call_logger/features/directory/models/network_address_index.dart';
+import 'package:call_logger/features/directory/providers/network_address_index_provider.dart';
 import 'package:call_logger/features/directory/providers/equipment_directory_provider.dart';
 import 'package:call_logger/features/directory/screens/widgets/equipment_form_dialog.dart';
+import 'package:call_logger/features/directory/screens/widgets/lansweeper_asset_page_button.dart';
+import 'package:call_logger/features/lansweeper_inventory/models/lansweeper_inventory_asset.dart';
+import 'package:call_logger/features/lansweeper_inventory/providers/lansweeper_latest_inventory_provider.dart';
+import 'package:call_logger/features/lansweeper_inventory/services/lansweeper_inventory_hints.dart';
+import 'package:call_logger/features/lansweeper_inventory/widgets/lansweeper_field_hint_line.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +40,7 @@ import '../../../../test_setup.dart';
 const _kOpenEquipmentFormButton = 'OPEN_EQUIP_FORM';
 const _kNewEquipmentTitle = 'Νέος εξοπλισμός';
 const _kEditEquipmentTitle = 'Επεξεργασία εξοπλισμού';
-const _kUnsavedChangesPrompt = 'Θέλεται να γίνει:';
+const _kUnsavedChangesPrompt = 'Θέλετε να γίνει:';
 const _kNewEquipmentCode = 'EQ-CHAR-9001';
 const _kRemoteVncToolName = 'UltraVNC Test';
 const _kRemoteVncParamValue = '10.0.0.55';
@@ -120,14 +130,19 @@ Finder _codeField() => _fieldByLabel('Κωδικός *');
 
 Finder _notesField() => _fieldByLabel('Σημειώσεις');
 
+Finder _departmentField() => _fieldByLabel('Τμήμα');
+
 Finder _zoneAShowInCall() =>
     find.byWidgetPredicate((w) => w is DropdownButtonFormField<int?>);
 
 List<Override> _equipmentFormProviderOverrides({
   List<RemoteTool>? catalog,
   List<RemoteToolFormPair>? pairs,
+  LansweeperInventorySnapshot? lansweeperReport,
 }) {
-  final base = callLoggerTestProviderOverrides();
+  final base = callLoggerTestProviderOverrides(
+    lansweeperReport: lansweeperReport,
+  );
   final cat = catalog ?? [_kTestVncRemoteTool];
   final prs = pairs ?? [_kTestVncFormPair];
   return <Override>[
@@ -165,6 +180,27 @@ Future<bool> _equipmentCodeExists(String code) async {
   return rows.isNotEmpty;
 }
 
+/// Κάθε μηχάνημα ανήκει σε τμήμα· τα μηχανήματα των τεστ μπαίνουν στην
+/// αποθήκη, ώστε η φόρμα να δέχεται την αποθήκευσή τους.
+const String _kStoreDepartment = 'Αποθήκη Πληροφορικής';
+
+Future<int> _storeDepartmentId() async {
+  final db = await DatabaseHelper.instance.database;
+  final rows = await db.query(
+    'departments',
+    columns: ['id'],
+    where: 'name = ?',
+    whereArgs: [_kStoreDepartment],
+    limit: 1,
+  );
+  if (rows.isNotEmpty) return rows.first['id']! as int;
+  return db.insert('departments', {
+    'name': _kStoreDepartment,
+    'name_key': SearchTextNormalizer.normalizeForSearch(_kStoreDepartment),
+    'is_deleted': 0,
+  });
+}
+
 Future<void> _seedEquipmentWithRemoteParams({
   required String code,
   required Map<String, String> remoteParams,
@@ -175,6 +211,7 @@ Future<void> _seedEquipmentWithRemoteParams({
     'code_equipment': code,
     'remote_params': jsonEncode(remoteParams),
     'default_remote_tool': defaultRemoteTool,
+    'department_id': await _storeDepartmentId(),
     'is_deleted': 0,
   });
   LookupService.instance.resetForReload();
@@ -188,6 +225,7 @@ Future<void> _seedPlainEquipment(String code) async {
   final db = await DatabaseHelper.instance.database;
   await db.insert('equipment', {
     'code_equipment': code,
+    'department_id': await _storeDepartmentId(),
     'is_deleted': 0,
   });
   LookupService.instance.resetForReload();
@@ -1181,6 +1219,7 @@ void main() {
       });
 
       await tester.enterText(_codeField(), _kNewEquipmentCode);
+      await tester.enterText(_departmentField(), _kStoreDepartment);
       await pumpUntilSettled(tester);
 
       final addButton = find.widgetWithText(FilledButton, 'Προσθήκη');
@@ -1201,6 +1240,62 @@ void main() {
       );
       expect(exists, isTrue);
     });
+
+    testWidgets(
+      'δημιουργία χωρίς τμήμα και χωρίς κάτοχο: δεν αποθηκεύεται, λέει γιατί',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final container = ProviderContainer(
+          overrides: callLoggerTestProviderOverrides(),
+        );
+        addTearDown(container.dispose);
+
+        late EquipmentDirectoryNotifier notifier;
+        await tester.runAsync(() async {
+          await container.read(lookupServiceProvider.future);
+          notifier = container.read(equipmentDirectoryProvider.notifier);
+          await notifier.load();
+          await _openEquipmentFormInDialog(
+            tester,
+            container,
+            notifier: notifier,
+          );
+        });
+
+        await tester.enterText(_codeField(), 'EQ-ORPHAN-9003');
+        await pumpUntilSettled(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Προσθήκη'));
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await pumpUntilSettledLong(tester);
+
+        // Μέσα στη φόρμα, όχι θολό πίσω από το σκούρο φόντο του διαλόγου.
+        expect(
+          find.descendant(
+            of: find.byType(EquipmentFormDialog),
+            matching: find.text(kEquipmentWithoutDepartmentRejection),
+          ),
+          findsOneWidget,
+        );
+        final exists = await tester.runAsync(
+          () => _equipmentCodeExists('EQ-ORPHAN-9003'),
+        );
+        expect(
+          exists,
+          isFalse,
+          reason: greekExpectMsg(
+            'Μηχάνημα που δεν ανήκει πουθενά δεν γράφεται στη βάση',
+          ),
+        );
+      },
+    );
 
     testWidgets(
       'δημιουργία: το αναγνωριστικό Lansweeper που πληκτρολογήθηκε γράφεται στη βάση',
@@ -1230,6 +1325,7 @@ void main() {
         });
 
         await tester.enterText(_codeField(), 'EQ-LSID-9002');
+        await tester.enterText(_departmentField(), _kStoreDepartment);
         await tester.enterText(
           _fieldByLabel('Αναγνωριστικό Lansweeper'),
           'PRINTER-B2',
@@ -1257,77 +1353,74 @@ void main() {
       },
     );
 
-    testWidgets(
-      'επεξεργασία: το άδειασμα Σημειώσεων γράφεται στη βάση',
-      (tester) async {
-        tester.view.physicalSize = const Size(1600, 900);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
+    testWidgets('επεξεργασία: το άδειασμα Σημειώσεων γράφεται στη βάση', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-        final container = ProviderContainer(
-          overrides: callLoggerTestProviderOverrides(),
+      final container = ProviderContainer(
+        overrides: callLoggerTestProviderOverrides(),
+      );
+      addTearDown(container.dispose);
+
+      late EquipmentDirectoryNotifier notifier;
+      late EquipmentModel initial;
+      await tester.runAsync(() async {
+        await container.read(lookupServiceProvider.future);
+        notifier = container.read(equipmentDirectoryProvider.notifier);
+        await notifier.load();
+        // Ο εξοπλισμός αποκτά σημειώσεις, ώστε το άδειασμα να έχει κάτι να
+        // καθαρίσει.
+        final seeded = await _loadEquipmentByCode(kTestEquipmentCode);
+        final db = await DatabaseHelper.instance.database;
+        await db.update(
+          'equipment',
+          {'notes': 'Θέλει τόνερ'},
+          where: 'id = ?',
+          whereArgs: [seeded.id],
         );
-        addTearDown(container.dispose);
-
-        late EquipmentDirectoryNotifier notifier;
-        late EquipmentModel initial;
-        await tester.runAsync(() async {
-          await container.read(lookupServiceProvider.future);
-          notifier = container.read(equipmentDirectoryProvider.notifier);
-          await notifier.load();
-          // Ο εξοπλισμός αποκτά σημειώσεις, ώστε το άδειασμα να έχει κάτι να
-          // καθαρίσει.
-          final seeded = await _loadEquipmentByCode(kTestEquipmentCode);
-          final db = await DatabaseHelper.instance.database;
-          await db.update(
-            'equipment',
-            {'notes': 'Θέλει τόνερ'},
-            where: 'id = ?',
-            whereArgs: [seeded.id],
-          );
-          await notifier.load();
-          initial = await _loadEquipmentByCode(kTestEquipmentCode);
-          await _openEquipmentFormInDialog(
-            tester,
-            container,
-            initialEquipment: initial,
-            notifier: notifier,
-          );
-        });
-
-        await pumpUntilSettledLong(tester);
-        expect(find.text(_kEditEquipmentTitle), findsOneWidget);
-
-        await tester.enterText(_notesField(), '');
-        await tester.pump();
-
-        await tester.tap(find.widgetWithText(FilledButton, 'Αποθήκευση'));
-        await pumpUntilSettled(tester);
-        await _pumpUntilEquipmentSaveCompletes(tester);
-
-        final row = await tester.runAsync(() async {
-          final db = await DatabaseHelper.instance.database;
-          final rows = await db.query(
-            'equipment',
-            columns: ['notes'],
-            where: 'id = ?',
-            whereArgs: [initial.id],
-            limit: 1,
-          );
-          return rows.first;
-        });
-        expect(
-          (row!['notes'] as String?) ?? '',
-          isEmpty,
-          reason: greekExpectMsg(
-            'Το άδειασμα των Σημειώσεων γράφεται στη βάση',
-          ),
+        await notifier.load();
+        initial = await _loadEquipmentByCode(kTestEquipmentCode);
+        await _openEquipmentFormInDialog(
+          tester,
+          container,
+          initialEquipment: initial,
+          notifier: notifier,
         );
-      },
-    );
+      });
+
+      await pumpUntilSettledLong(tester);
+      expect(find.text(_kEditEquipmentTitle), findsOneWidget);
+
+      await tester.enterText(_notesField(), '');
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Αποθήκευση'));
+      await pumpUntilSettled(tester);
+      await _pumpUntilEquipmentSaveCompletes(tester);
+
+      final row = await tester.runAsync(() async {
+        final db = await DatabaseHelper.instance.database;
+        final rows = await db.query(
+          'equipment',
+          columns: ['notes'],
+          where: 'id = ?',
+          whereArgs: [initial.id],
+          limit: 1,
+        );
+        return rows.first;
+      });
+      expect(
+        (row!['notes'] as String?) ?? '',
+        isEmpty,
+        reason: greekExpectMsg('Το άδειασμα των Σημειώσεων γράφεται στη βάση'),
+      );
+    });
 
     testWidgets(
       'επεξεργασία: αλλαγή εμφανίζει διάλογο με τρεις επιλογές, χωρίς αλλαγές όχι',
@@ -1466,6 +1559,162 @@ void main() {
       },
     );
 
+    testWidgets('διεύθυνση που έχει ήδη συσκευή του χάρτη: φαίνεται ποια', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      const remoteCode = 'EQ-MAP-CLASH';
+      // Μοναδική IP: άλλα τεστ του αρχείου αφήνουν μηχανήματα με τη δική τους.
+      const mapIp = '10.99.0.77';
+      await tester.runAsync(() async {
+        await _seedEquipmentWithRemoteParams(
+          code: remoteCode,
+          remoteParams: const {'1': mapIp},
+        );
+      });
+
+      const printer = FloorPlanObjectKind(
+        id: 1,
+        name: 'Εκτυπωτής',
+        symbol: FloorPlanSymbol.printer,
+      );
+      final index = NetworkAddressIndex.build(
+        mapDevices: const [
+          FloorPlanObject(
+            id: 1,
+            floorId: 1,
+            kindId: 1,
+            center: Offset.zero,
+            name: 'Εκτυπωτής Γραμματείας',
+            ip: mapIp,
+          ),
+        ],
+        kinds: const {1: printer},
+        equipment: const [],
+        tools: [_kTestVncRemoteTool],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          ..._equipmentFormProviderOverrides(),
+          networkAddressIndexProvider.overrideWith((ref) async => index),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.runAsync(() async {
+        await container.read(lookupServiceProvider.future);
+        // Κανόνες και κατάλογος διευθύνσεων έτοιμοι πριν ανοίξει η φόρμα.
+        container.listen(networkAddressIndexProvider, (_, _) {});
+        await container.read(networkAddressIndexProvider.future);
+        await container.read(catalogValidationServiceProvider.future);
+        final notifier = container.read(equipmentDirectoryProvider.notifier);
+        await notifier.load();
+        final initial = await _loadEquipmentByCode(remoteCode);
+        await _openEquipmentFormInDialog(
+          tester,
+          container,
+          initialEquipment: initial,
+          notifier: notifier,
+        );
+      });
+      await tester.pump();
+
+      expect(
+        find.textContaining('συσκευή «Εκτυπωτής Γραμματείας» του χάρτη'),
+        findsOneWidget,
+        reason: greekExpectMsg(
+          'Η IP του μηχανήματος είναι ήδη μιας συσκευής του χάρτη',
+        ),
+      );
+    });
+
+    testWidgets(
+      'αναφορά Lansweeper: γραμμή κατάστασης, κουμπί σελίδας με κενό αριθμό, '
+      'και η «Συμπλήρωση» διορθώνει την IP της σύνδεσης',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.runAsync(() async {
+          await _seedEquipmentWithRemoteParams(
+            code: '3438',
+            remoteParams: const {'1': _kRemoteVncParamValue},
+          );
+        });
+
+        final container = ProviderContainer(
+          overrides: _equipmentFormProviderOverrides(
+            lansweeperReport: LansweeperInventorySnapshot(
+              report: LansweeperInventoryReport(
+                id: 1,
+                exportedAt: DateTime(2026, 12, 8),
+                importedAt: DateTime(2026, 12, 8),
+                importedBy: null,
+                fileName: 'report.csv',
+                assetCount: 1,
+              ),
+              assets: const [
+                LansweeperInventoryAsset(
+                  assetId: 290,
+                  name: 'PC3438',
+                  ip: '10.10.223.24',
+                  status: 'Active',
+                  lastScan: '07/12/2026 10:00:00',
+                ),
+              ],
+            ),
+          ),
+        );
+        addTearDown(container.dispose);
+
+        await tester.runAsync(() async {
+          await container.read(lookupServiceProvider.future);
+          await container.read(lansweeperLatestInventoryProvider.future);
+          final notifier = container.read(equipmentDirectoryProvider.notifier);
+          await notifier.load();
+          await _openEquipmentFormInDialog(
+            tester,
+            container,
+            initialEquipment: await _loadEquipmentByCode('3438'),
+            notifier: notifier,
+          );
+        });
+        await tester.pump();
+
+        expect(
+          find.textContaining('κατάσταση Active · τελευταία σάρωση 07/12/2026'),
+          findsOneWidget,
+        );
+        expect(find.byType(LansweeperAssetPageButton), findsOneWidget);
+
+        final ipHint = find.ancestor(
+          of: find.textContaining('όχι $_kRemoteVncParamValue'),
+          matching: find.byType(LansweeperFieldHintLine),
+        );
+        await tester.tap(
+          find.descendant(of: ipHint, matching: find.text('Συμπλήρωση')),
+        );
+        await tester.pump();
+        expect(find.textContaining('όχι $_kRemoteVncParamValue'), findsNothing);
+        expect(
+          find.widgetWithText(TextFormField, '10.10.223.24'),
+          findsOneWidget,
+        );
+        // Το κουμπί της σελίδας διαβάζει τη ρύθμισή του με χρονόμετρο.
+        await tester.pump(const Duration(milliseconds: 1));
+      },
+    );
+
     testWidgets(
       'αποκλειστικότητα ανά εξοπλισμό: «Μόνο ένα» αποθηκεύει __exclusive_tool__ και «Όλα» το καθαρίζει',
       (tester) async {
@@ -1498,6 +1747,7 @@ void main() {
         });
 
         await tester.enterText(_codeField(), code);
+        await tester.enterText(_departmentField(), _kStoreDepartment);
         await pumpUntilSettled(tester);
 
         await tester.enterText(

@@ -5,7 +5,7 @@ import '../../../core/database/sqlite_types.dart';
 import '../../../core/database/user_repository.dart';
 import '../../../core/services/lookup_service.dart';
 import '../models/catalog_validation_rules.dart';
-import '../screens/widgets/shared_asset_disconnect_dialog.dart';
+import 'asset_disconnect_models.dart';
 import 'user_deletion_undo_record.dart' show PhoneDeptAdd;
 
 /// Ό,τι **δεν ακολουθεί** έναν υπάλληλο που μεταφέρεται, μαζί με τη διαγραφή

@@ -265,9 +265,9 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
       // Παθολογικής» το βρίσκει από την ονομασία που δώσατε εσείς.
       CatalogSearchFact(
         label: 'Αναγνωριστικά Lansweeper',
-        text: decodeLansweeperAccounts(
-          d.lansweeperUsernames,
-        ).map((a) => '${a.username} ${a.label}'.trim()).join(' '),
+        text: decodeLansweeperAccounts(d.lansweeperUsernames)
+            .map((a) => '${a.username} ${a.label}'.trim())
+            .join(' '),
         isVisible: false,
       ),
     ];
@@ -686,6 +686,13 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
     /// μπαίνει στην ίδια συναλλαγή με τη μεταφορά ή τη διαγραφή, ώστε να μη
     /// μείνει μηχάνημα ξεκρέμαστο αν κάτι διακοπεί στη μέση.
     Map<String, Set<int>> equipmentOwnersToUnlink = const {},
+
+    /// Αριθμός → οι υπάλληλοι που πρέπει να τον αφήσουν.
+    ///
+    /// Το δίδυμο του [equipmentOwnersToUnlink] για τα εσωτερικά, όταν το τμήμα
+    /// φεύγει από το νοσοκομείο: ένα εσωτερικό που μεταφέρεται σε άλλο τμήμα
+    /// φεύγει από τους υπαλλήλους **αυτού** του τμήματος — όχι από όλους.
+    Map<String, Set<int>> phoneHoldersToUnlink = const {},
   }) async {
     _settlePendingBulkUndo();
     final lookup = LookupService.instance;
@@ -793,6 +800,13 @@ class DepartmentDirectoryNotifier extends Notifier<DepartmentDirectoryState> {
           executor: txn,
         );
         await phones.addDepartmentDirectPhone(target, phone, executor: txn);
+      }
+      for (final entry in phoneHoldersToUnlink.entries) {
+        final phone = entry.key.trim();
+        if (phone.isEmpty) continue;
+        for (final userId in entry.value) {
+          await phones.unlinkPhoneFromUser(userId, phone, executor: txn);
+        }
       }
       for (final entry in equipmentOwnersToUnlink.entries) {
         final code = entry.key.trim();

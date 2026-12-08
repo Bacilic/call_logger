@@ -4,6 +4,7 @@
 //
 //   flutter test test/features/directory/building_map/plan/floor_plan_editor_controller_test.dart
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -26,6 +27,7 @@ import 'package:call_logger/features/directory/building_map/plan/floor_plan_cabi
 import 'package:call_logger/features/directory/building_map/plan/floor_plan_editor_controller.dart';
 import 'package:call_logger/features/directory/building_map/plan/floor_plan_ports.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../../test_setup.dart';
@@ -2069,6 +2071,45 @@ void main() {
       expect(counting.patternReads, 0, reason: 'δεν υπάρχει τι να κατέβει');
       next.dispose();
     });
+
+    // Εδώ χρειάζεται αληθινή αποκωδικοποίηση, που τρέχει μόνο μέσα σε
+    // testWidgets με πραγματικό χρόνο (runAsync).
+    testWidgets(
+      'η κάτοψη που φτάνει αφού κλείσει ο επεξεργαστής δεν μένει στη μνήμη',
+      (tester) async {
+        await tester.runAsync(() async {
+          // Αληθινή εικόνα: το μικρό PNG των άλλων ελέγχων δεν
+          // αποκωδικοποιείται εδώ.
+          final decodable = Uint8List.fromList(
+            img.encodePng(img.Image(width: 4, height: 3)),
+          );
+          final plain = FloorPlanRepository(db);
+          await plain.setPattern(1, decodable, await plain.readState(1));
+          final gated = _GatedPatternRepository(db);
+          final editor = FloorPlanEditorController(
+            floorId: 1,
+            repository: gated,
+            onError: errors.add,
+            patternCache: FloorPlanPatternCache(),
+          );
+
+          final loading = editor.load();
+          await gated.readRequested.future;
+          // Ο χρήστης κλείνει τον επεξεργαστή όσο η κάτοψη κατεβαίνει.
+          editor.dispose();
+          gated.release.complete();
+          await loading;
+
+          expect(errors, isEmpty, reason: 'η εικόνα αποκωδικοποιήθηκε');
+          final image = editor.patternImage;
+          expect(
+            image == null || image.debugDisposed,
+            isTrue,
+            reason: 'η εικόνα που ήρθε μετά το κλείσιμο αποδεσμεύεται',
+          );
+        });
+      },
+    );
   });
 }
 
@@ -2080,6 +2121,20 @@ class _CountingPatternRepository extends FloorPlanRepository {
   @override
   Future<Uint8List?> readPatternImage(int floorId) {
     patternReads++;
+    return super.readPatternImage(floorId);
+  }
+}
+
+class _GatedPatternRepository extends FloorPlanRepository {
+  _GatedPatternRepository(super.db);
+
+  final readRequested = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<Uint8List?> readPatternImage(int floorId) async {
+    if (!readRequested.isCompleted) readRequested.complete();
+    await release.future;
     return super.readPatternImage(floorId);
   }
 }

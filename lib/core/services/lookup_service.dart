@@ -14,6 +14,7 @@ import '../../features/calls/models/equipment_model.dart';
 import '../../features/calls/models/user_model.dart';
 import '../../features/directory/models/department_kind.dart';
 import '../../features/directory/models/department_model.dart';
+import '../../features/directory/services/reversed_name_detector.dart';
 
 /// Αποτέλεσμα αναζήτησης: χρήστης και εξοπλισμός του.
 class LookupResult {
@@ -97,6 +98,14 @@ class LookupService {
   /// Λίστα χρηστών (μετά loadFromDatabase). Για dropdown κατόχου σε φόρμες.
   List<UserModel> get users => List.unmodifiable(_users);
 
+  ReversedNameDetector? _reversedNameDetector;
+
+  /// Τι ξέρει ο Κατάλογος για ονόματα και επώνυμα — για τον έλεγχο του
+  /// ανάποδου ονοματεπώνυμου στις φόρμες. Χτίζεται μία φορά ανά φόρτωση
+  /// υπαλλήλων, ώστε ο έλεγχος σε κάθε πλήκτρο να μη ξαναδιαβάζει όλους.
+  ReversedNameDetector get reversedNameDetector =>
+      _reversedNameDetector ??= ReversedNameDetector.fromUsers(_users);
+
   /// Επαναφορά κατάστασης (για reload μετά από invalidate του provider).
   void resetForReload() {
     _loaded = false;
@@ -123,6 +132,7 @@ class LookupService {
     final linkMaps = await equipmentRepo.getAllUserEquipmentLinks();
     // Καθαρισμός πριν επαναπλήρωση: αποφυγή διπλοτύπων / stale entries μετά από reload στα tests.
     _users.clear();
+    _reversedNameDetector = null;
     _equipment.clear();
     for (final map in userMaps) {
       _users.add(UserModel.fromMap(map));
@@ -853,6 +863,7 @@ class LookupService {
     _users
       ..clear()
       ..addAll(users);
+    _reversedNameDetector = null;
     _equipment
       ..clear()
       ..addAll(equipment);

@@ -13,6 +13,7 @@ import '../controllers/building_map_controller.dart';
 import '../models/building_map_jump_target.dart';
 import '../providers/building_map_providers.dart';
 import '../widgets/building_map_floors_body.dart';
+import '../../../../core/utils/background_task.dart';
 
 Future<void> showBuildingMapDialog(
   BuildContext context,
@@ -86,7 +87,7 @@ class BuildingMapDialog extends ConsumerWidget {
       // αυτή είναι η στιγμή να διαβαστεί φρέσκια. Και οι θέσεις και η αυτόματη
       // επιλογή χρώματος κρίνονται από αυτή τη λίστα.
       if (next && !(previous ?? false)) {
-        unawaited(
+        runBackgroundTask(
           ref.read(departmentDirectoryProvider.notifier).loadDepartments(),
         );
       }

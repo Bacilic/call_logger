@@ -2,6 +2,7 @@ import 'package:call_logger/core/widgets/dialog_scrollable_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/dialog_snackbar_scope.dart';
 import '../../../../core/widgets/draggable_dialog_shell.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/providers/spell_check_provider.dart';
@@ -22,6 +23,7 @@ import '../../providers/directory_provider.dart';
 import '../../models/catalog_validation_rules.dart';
 import '../../models/department_kind.dart';
 import '../../models/full_location_breadcrumb.dart';
+import '../../services/catalog_validation_service.dart';
 import '../../services/user_equipment_codes.dart';
 import '../../services/user_move_consequences.dart';
 import 'full_location_line.dart';
@@ -62,7 +64,7 @@ class UserFormDialog extends ConsumerStatefulWidget {
 /// Δημόσιο State: τα πεδία/στιγμιότυπα της φόρμας είναι ορατά στους
 /// συνεργάτες της (φρουρός κλεισίματος, πολιτική τηλεφώνων, αποθήκευση).
 class UserFormDialogState extends ConsumerState<UserFormDialog>
-    with FormSingleSave<UserFormDialog> {
+    with FormSingleSave<UserFormDialog>, DialogSnackbarHost {
   /// Κλείνει **αυτή** τη φόρμα — ποτέ ό,τι τυχαίνει να είναι από πάνω της.
   ///
   /// Το `Navigator.pop()` κλείνει την **κορυφαία** διαδρομή, όχι τη δική μας.
@@ -405,9 +407,9 @@ class UserFormDialogState extends ConsumerState<UserFormDialog>
     }
     final list = byKey.values.toList();
     list.sort(
-      (a, b) => SearchTextNormalizer.normalizeForSearch(
-        a,
-      ).compareTo(SearchTextNormalizer.normalizeForSearch(b)),
+      (a, b) =>
+          SearchTextNormalizer.normalizeForSearch(a)
+              .compareTo(SearchTextNormalizer.normalizeForSearch(b)),
     );
     return list;
   }
@@ -434,9 +436,9 @@ class UserFormDialogState extends ConsumerState<UserFormDialog>
     }
     final list = byKey.values.toList();
     list.sort(
-      (a, b) => SearchTextNormalizer.normalizeForSearch(
-        a,
-      ).compareTo(SearchTextNormalizer.normalizeForSearch(b)),
+      (a, b) =>
+          SearchTextNormalizer.normalizeForSearch(a)
+              .compareTo(SearchTextNormalizer.normalizeForSearch(b)),
     );
     return list;
   }
@@ -534,6 +536,34 @@ class UserFormDialogState extends ConsumerState<UserFormDialog>
     );
   }
 
+  /// «Όνομα και επώνυμο ανάποδα» — μόνο για ονοματεπώνυμο νέο ή αλλαγμένο.
+  ///
+  /// Σε καρτέλα που ανοίγει χωρίς αλλαγή στο όνομα η ερώτηση έχει ήδη
+  /// απαντηθεί: είτε διορθώθηκε, είτε κρίθηκε «Σωστό» στον Έλεγχο δεδομένων.
+  /// Χωρίς αυτόν τον φρουρό, η «Μαργαρίτα Ελένη» θα προειδοποιούσε σε κάθε
+  /// άνοιγμα της καρτέλας της.
+  String? _reversedNameHint(CatalogValidationService? validation) {
+    if (validation == null) return null;
+    final firstName = firstNameController.text;
+    final lastName = lastNameController.text;
+    final original = isEdit ? widget.initialUser : null;
+    String norm(String? value) =>
+        SearchTextNormalizer.normalizeForSearch(value ?? '');
+    if (original != null &&
+        norm(original.firstName) == norm(firstName) &&
+        norm(original.lastName) == norm(lastName)) {
+      return null;
+    }
+    return validation
+        .reversedNameVerdict(
+          firstName: firstName,
+          lastName: lastName,
+          catalog: LookupService.instance.reversedNameDetector,
+          selfId: original?.id,
+        )
+        ?.message;
+  }
+
   @override
   Widget build(BuildContext context) {
     ref
@@ -575,389 +605,396 @@ class UserFormDialogState extends ConsumerState<UserFormDialog>
         if (didPop || saveInProgress) return;
         await dismissGuard.requestClose();
       },
-      child: DraggableDialogShell(
-        title: Text(_title),
-        builder: (titleHandle) => AlertDialog(
-          title: titleHandle,
-          // Το οριζόντιο περιθώριο περνά μέσα στο scrollable, ώστε η μπάρα
-          // κύλησης να μένει στην άκρη του διαλόγου και όχι πάνω στα πεδία.
-          contentPadding: const EdgeInsets.fromLTRB(0, 20, 0, 24),
-          content: Form(
-            key: formKey,
-            child: DialogScrollableContent(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RawAutocomplete<String>(
-                    textEditingController: lastNameController,
-                    focusNode: _lastNameFocusNode,
-                    optionsBuilder: (textEditingValue) {
-                      final q = SearchTextNormalizer.normalizeForSearch(
-                        textEditingValue.text,
-                      );
-                      if (q.isEmpty) return lastNameOptions;
-                      return lastNameOptions.where(
-                        (name) => SearchTextNormalizer.matchesNormalizedQuery(
-                          name,
-                          q,
-                        ),
-                      );
-                    },
-                    displayStringForOption: (option) => option,
-                    onSelected: (selection) {
-                      lastNameController.text = selection;
-                      _onFieldChanged();
-                    },
-                    fieldViewBuilder: (context, controller, focusNode, _) {
-                      return UserFormSmartTextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        decoration: const InputDecoration(
-                          labelText: 'Επώνυμο',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: _requiredValidator,
-                        textCapitalization: TextCapitalization.words,
-                        onChanged: (_) => _onFieldChanged(),
-                      );
-                    },
-                    optionsViewBuilder: (context, onSelected, options) {
-                      return _nameAutocompleteOptionsView(
-                        context,
-                        onSelected,
-                        options,
-                      );
-                    },
-                  ),
-                  CatalogValidationHintText(
-                    hint: validation?.lastNameHint(
-                      lastName: lastNameController.text,
-                      firstName: firstNameController.text,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Όνομα και ψευδώνυμο στην ίδια γραμμή: ανήκουν στο ίδιο
-                  // πράγμα — πώς λέγεται και πώς τον φωνάζουν. Το τύλιγμα σε
-                  // Row είναι ΣΤΑΘΕΡΟ, ποτέ υπό όρους: ένα autocomplete που
-                  // αλλάζει γονιό ξαναστήνεται και χάνει την εστίασή του.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            RawAutocomplete<String>(
-                              textEditingController: firstNameController,
-                              focusNode: _firstNameFocusNode,
-                              optionsBuilder: (textEditingValue) {
-                                if (firstNameOptions.isEmpty) {
-                                  return const Iterable<String>.empty();
-                                }
-                                final q =
-                                    SearchTextNormalizer.normalizeForSearch(
-                                      textEditingValue.text,
-                                    );
-                                if (q.isEmpty) return firstNameOptions;
-                                return firstNameOptions.where(
-                                  (name) =>
-                                      SearchTextNormalizer.matchesNormalizedQuery(
-                                        name,
-                                        q,
-                                      ),
-                                );
-                              },
-                              displayStringForOption: (option) => option,
-                              onSelected: (selection) {
-                                firstNameController.text = selection;
-                                _onFieldChanged();
-                              },
-                              fieldViewBuilder:
-                                  (context, controller, focusNode, _) {
-                                    return UserFormSmartTextField(
-                                      controller: controller,
-                                      focusNode: focusNode,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Όνομα',
-                                        border: OutlineInputBorder(),
-                                      ),
-                                      validator: _requiredValidator,
-                                      textCapitalization:
-                                          TextCapitalization.words,
-                                      lexiconSpellAssist: true,
-                                      onChanged: (_) => _onFieldChanged(),
-                                    );
-                                  },
-                              optionsViewBuilder:
-                                  (context, onSelected, options) {
-                                    return _nameAutocompleteOptionsView(
-                                      context,
-                                      onSelected,
-                                      options,
-                                    );
-                                  },
-                            ),
-                            CatalogValidationHintText(
-                              hint: validation?.personNameHint(
-                                firstNameController.text,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 4,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextField(
-                              controller: nicknameController,
-                              focusNode: _nicknameFocusNode,
-                              decoration: const InputDecoration(
-                                labelText: 'Ψευδώνυμο',
-                                border: OutlineInputBorder(),
-                              ),
-                              textCapitalization: TextCapitalization.words,
-                              onChanged: (_) => _onFieldChanged(),
-                            ),
-                            CatalogValidationHintText(
-                              hint: validation?.nicknameHint(
-                                nickname: nicknameController.text,
-                                firstName: firstNameController.text,
-                                lastName: lastNameController.text,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  RawAutocomplete<String>(
-                    textEditingController: phoneController,
-                    focusNode: _phoneFocusNode,
-                    optionsBuilder: _phoneAutocompleteOptions,
-                    displayStringForOption:
-                        _phoneDisplayStringForAutocompleteOption,
-                    onSelected: (option) {
-                      final offset = phoneController.selection.isValid
-                          ? phoneController.selection.extentOffset
-                          : phoneController.text.length;
-                      final updated = PhoneListParser.replaceActiveSegment(
-                        text: phoneController.text,
-                        cursor: offset,
-                        replacement: option,
-                      );
-                      final cursorPos = updated.cursor;
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!mounted) return;
-                        phoneController.selection = TextSelection.collapsed(
-                          offset: cursorPos.clamp(
-                            0,
-                            phoneController.text.length,
+      child: DialogSnackbarScope(
+        messengerKey: dialogMessengerKey,
+        messageContextKey: dialogMessageContextKey,
+        child: DraggableDialogShell(
+          title: Text(_title),
+          builder: (titleHandle) => AlertDialog(
+            title: titleHandle,
+            // Το οριζόντιο περιθώριο περνά μέσα στο scrollable, ώστε η μπάρα
+            // κύλησης να μένει στην άκρη του διαλόγου και όχι πάνω στα πεδία.
+            contentPadding: const EdgeInsets.fromLTRB(0, 20, 0, 24),
+            content: Form(
+              key: formKey,
+              child: DialogScrollableContent(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RawAutocomplete<String>(
+                      textEditingController: lastNameController,
+                      focusNode: _lastNameFocusNode,
+                      optionsBuilder: (textEditingValue) {
+                        final q = SearchTextNormalizer.normalizeForSearch(
+                          textEditingValue.text,
+                        );
+                        if (q.isEmpty) return lastNameOptions;
+                        return lastNameOptions.where(
+                          (name) => SearchTextNormalizer.matchesNormalizedQuery(
+                            name,
+                            q,
                           ),
                         );
-                      });
-                      _onFieldChanged();
-                    },
-                    fieldViewBuilder: (context, controller, focusNode, _) {
-                      return UserFormSmartTextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        decoration: const InputDecoration(
-                          labelText: 'Τηλέφωνο',
-                          border: OutlineInputBorder(),
-                          hintText: 'Πολλαπλά τηλέφωνα χωρισμένα με κόμμα',
-                        ),
-                        keyboardType: TextInputType.phone,
-                        onChanged: (_) => _onFieldChanged(),
-                      );
-                    },
-                    optionsViewBuilder: (context, onSelected, options) {
-                      return Align(
-                        alignment: Alignment.topLeft,
-                        child: Material(
-                          elevation: 4,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              maxWidth: 420,
-                              maxHeight: 220,
-                            ),
-                            child: ListView.builder(
-                              padding: EdgeInsets.zero,
-                              shrinkWrap: true,
-                              itemCount: options.length,
-                              itemBuilder: (context, index) {
-                                final option = options.elementAt(index);
-                                return ListTile(
-                                  dense: true,
-                                  title: Text(
-                                    _phoneAutocompleteListLabel(option),
-                                  ),
-                                  onTap: () => onSelected(option),
-                                );
-                              },
-                            ),
+                      },
+                      displayStringForOption: (option) => option,
+                      onSelected: (selection) {
+                        lastNameController.text = selection;
+                        _onFieldChanged();
+                      },
+                      fieldViewBuilder: (context, controller, focusNode, _) {
+                        return UserFormSmartTextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          decoration: const InputDecoration(
+                            labelText: 'Επώνυμο',
+                            border: OutlineInputBorder(),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  CatalogValidationHintText(
-                    hint: validation?.phonesFieldHint(phoneController.text),
-                  ),
-                  const SizedBox(height: 12),
-                  RawAutocomplete<String>(
-                    textEditingController: departmentController,
-                    focusNode: _departmentFocusNode,
-                    optionsBuilder: (textEditingValue) {
-                      final q = SearchTextNormalizer.normalizeForSearch(
-                        textEditingValue.text,
-                      );
-                      if (q.isEmpty) return departmentNames;
-                      return departmentNames.where(
-                        (name) => SearchTextNormalizer.matchesNormalizedQuery(
-                          name,
-                          q,
-                        ),
-                      );
-                    },
-                    displayStringForOption: (option) => option,
-                    onSelected: (selection) {
-                      departmentController.text = selection;
-                      _onFieldChanged();
-                    },
-                    fieldViewBuilder: (context, controller, focusNode, _) {
-                      return UserFormSmartTextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        decoration: InputDecoration(
-                          labelText: 'Τμήμα',
-                          border: const OutlineInputBorder(),
-                          helperText: _departmentMoveNote,
-                          helperMaxLines: 3,
-                        ),
-                        textCapitalization: TextCapitalization.none,
-                        lexiconSpellAssist: true,
-                        onChanged: (_) => _onFieldChanged(),
-                      );
-                    },
-                    optionsViewBuilder: (context, onSelected, options) {
-                      return _nameAutocompleteOptionsView(
-                        context,
-                        onSelected,
-                        options,
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  LexiconSpellTextFormField(
-                    controller: locationController,
-                    focusNode: _locationFocusNode,
-                    decoration: const InputDecoration(
-                      labelText: 'Τοποθεσία',
-                      border: OutlineInputBorder(),
-                      suffixIcon: LocationFieldHelpIcon(),
-                    ),
-                    onChanged: (_) => _onFieldChanged(),
-                  ),
-                  FullLocationLine(text: _fullLocationText()),
-                  const SizedBox(height: 12),
-                  ResizableTextArea(
-                    controller: notesController,
-                    focusNode: _notesFocusNode,
-                    decoration: const InputDecoration(
-                      labelText: 'Σημειώσεις',
-                      border: OutlineInputBorder(),
-                      alignLabelWithHint: true,
-                    ),
-                    onChanged: (_) => _onFieldChanged(),
-                  ),
-                  const SizedBox(height: 12),
-                  Builder(
-                    builder: (context) {
-                      final department = LookupService.instance
-                          .findDepartmentByName(departmentController.text);
-                      // Εταιρεία ή εξωτερική μονάδα: η τιμή δεν διαβάζεται από
-                      // κανέναν, οπότε το πεδίο κρύβεται — αλλά ο controller
-                      // κρατά την τιμή και η αποθήκευση τη γράφει ανέγγιχτη.
-                      // Άγνωστο τμήμα διαβάζεται ως νοσοκομείο: όσο
-                      // πληκτρολογείτε, το πεδίο δεν αναβοσβήνει.
-                      if (!(department?.kind.participatesInLansweeper ??
-                          true)) {
-                        final note = lansweeperIdentityHiddenNote(
-                          lansweeperUsernameController.text,
+                          validator: _requiredValidator,
+                          textCapitalization: TextCapitalization.words,
+                          onChanged: (_) => _onFieldChanged(),
                         );
-                        if (note == null) return const SizedBox.shrink();
-                        return Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            note,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        );
-                      }
-                      // Προειδοποίηση, ποτέ απαγόρευση: ο κατάλογος έχει πάντα
-                      // την εξαίρεση που κανένας κανόνας δεν προέβλεψε. Ποιο
-                      // μήνυμα κερδίζει το κρίνει ΜΙΑ καθαρή συνάρτηση — εδώ
-                      // μένει μόνο το χρώμα.
-                      final hint = lansweeperIdentityFieldHint(
-                        identity: lansweeperUsernameController.text,
-                        referenceDomain: lansweeperReferenceDomain(
-                          agent: _lansweeperAgentIdentity,
-                          knownIdentities: [
-                            for (final u in LookupService.instance.users)
-                              u.lansweeperUsername ?? '',
-                          ],
-                        ),
-                      );
-                      final helperColor = switch (hint.tone) {
-                        LansweeperIdentityHintTone.error => Theme.of(
+                      },
+                      optionsViewBuilder: (context, onSelected, options) {
+                        return _nameAutocompleteOptionsView(
                           context,
-                        ).colorScheme.error,
-                        LansweeperIdentityHintTone.suspicion =>
-                          Colors.orange.shade800,
-                        LansweeperIdentityHintTone.neutral => null,
-                      };
-                      return TextFormField(
-                        controller: lansweeperUsernameController,
-                        focusNode: _lansweeperFocusNode,
-                        decoration: InputDecoration(
-                          labelText: 'Αναγνωριστικό Lansweeper',
-                          hintText: r'τομέας\όνομα.χρήστη ή email',
-                          helperText: hint.text,
-                          helperMaxLines: 3,
-                          helperStyle: helperColor == null
-                              ? null
-                              : TextStyle(color: helperColor),
-                          border: const OutlineInputBorder(),
-                        ),
-                        onChanged: (_) => _onFieldChanged(),
-                      );
-                    },
-                  ),
-                  if (equipmentLink.isVisible)
-                    UserFormEquipmentChips(
-                      entries: equipmentLink.entries,
-                      onTapEquipment: equipmentLink.openEquipment,
+                          onSelected,
+                          options,
+                        );
+                      },
                     ),
-                ],
+                    CatalogValidationHintText(
+                      hint: validation?.lastNameHint(
+                        lastName: lastNameController.text,
+                        firstName: firstNameController.text,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Όνομα και ψευδώνυμο στην ίδια γραμμή: ανήκουν στο ίδιο
+                    // πράγμα — πώς λέγεται και πώς τον φωνάζουν. Το τύλιγμα σε
+                    // Row είναι ΣΤΑΘΕΡΟ, ποτέ υπό όρους: ένα autocomplete που
+                    // αλλάζει γονιό ξαναστήνεται και χάνει την εστίασή του.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              RawAutocomplete<String>(
+                                textEditingController: firstNameController,
+                                focusNode: _firstNameFocusNode,
+                                optionsBuilder: (textEditingValue) {
+                                  if (firstNameOptions.isEmpty) {
+                                    return const Iterable<String>.empty();
+                                  }
+                                  final q =
+                                      SearchTextNormalizer.normalizeForSearch(
+                                        textEditingValue.text,
+                                      );
+                                  if (q.isEmpty) return firstNameOptions;
+                                  return firstNameOptions.where(
+                                    (name) =>
+                                        SearchTextNormalizer.matchesNormalizedQuery(
+                                          name,
+                                          q,
+                                        ),
+                                  );
+                                },
+                                displayStringForOption: (option) => option,
+                                onSelected: (selection) {
+                                  firstNameController.text = selection;
+                                  _onFieldChanged();
+                                },
+                                fieldViewBuilder:
+                                    (context, controller, focusNode, _) {
+                                      return UserFormSmartTextField(
+                                        controller: controller,
+                                        focusNode: focusNode,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Όνομα',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        validator: _requiredValidator,
+                                        textCapitalization:
+                                            TextCapitalization.words,
+                                        lexiconSpellAssist: true,
+                                        onChanged: (_) => _onFieldChanged(),
+                                      );
+                                    },
+                                optionsViewBuilder:
+                                    (context, onSelected, options) {
+                                      return _nameAutocompleteOptionsView(
+                                        context,
+                                        onSelected,
+                                        options,
+                                      );
+                                    },
+                              ),
+                              CatalogValidationHintText(
+                                hint: validation?.personNameHint(
+                                  firstNameController.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 4,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextField(
+                                controller: nicknameController,
+                                focusNode: _nicknameFocusNode,
+                                decoration: const InputDecoration(
+                                  labelText: 'Ψευδώνυμο',
+                                  border: OutlineInputBorder(),
+                                ),
+                                textCapitalization: TextCapitalization.words,
+                                onChanged: (_) => _onFieldChanged(),
+                              ),
+                              CatalogValidationHintText(
+                                hint: validation?.nicknameHint(
+                                  nickname: nicknameController.text,
+                                  firstName: firstNameController.text,
+                                  lastName: lastNameController.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    CatalogValidationHintText(
+                      hint: _reversedNameHint(validation),
+                    ),
+                    const SizedBox(height: 12),
+                    RawAutocomplete<String>(
+                      textEditingController: phoneController,
+                      focusNode: _phoneFocusNode,
+                      optionsBuilder: _phoneAutocompleteOptions,
+                      displayStringForOption:
+                          _phoneDisplayStringForAutocompleteOption,
+                      onSelected: (option) {
+                        final offset = phoneController.selection.isValid
+                            ? phoneController.selection.extentOffset
+                            : phoneController.text.length;
+                        final updated = PhoneListParser.replaceActiveSegment(
+                          text: phoneController.text,
+                          cursor: offset,
+                          replacement: option,
+                        );
+                        final cursorPos = updated.cursor;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!mounted) return;
+                          phoneController.selection = TextSelection.collapsed(
+                            offset: cursorPos.clamp(
+                              0,
+                              phoneController.text.length,
+                            ),
+                          );
+                        });
+                        _onFieldChanged();
+                      },
+                      fieldViewBuilder: (context, controller, focusNode, _) {
+                        return UserFormSmartTextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          decoration: const InputDecoration(
+                            labelText: 'Τηλέφωνο',
+                            border: OutlineInputBorder(),
+                            hintText: 'Πολλαπλά τηλέφωνα χωρισμένα με κόμμα',
+                          ),
+                          keyboardType: TextInputType.phone,
+                          onChanged: (_) => _onFieldChanged(),
+                        );
+                      },
+                      optionsViewBuilder: (context, onSelected, options) {
+                        return Align(
+                          alignment: Alignment.topLeft,
+                          child: Material(
+                            elevation: 4,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: 420,
+                                maxHeight: 220,
+                              ),
+                              child: ListView.builder(
+                                padding: EdgeInsets.zero,
+                                shrinkWrap: true,
+                                itemCount: options.length,
+                                itemBuilder: (context, index) {
+                                  final option = options.elementAt(index);
+                                  return ListTile(
+                                    dense: true,
+                                    title: Text(
+                                      _phoneAutocompleteListLabel(option),
+                                    ),
+                                    onTap: () => onSelected(option),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    CatalogValidationHintText(
+                      hint: validation?.phonesFieldHint(phoneController.text),
+                    ),
+                    const SizedBox(height: 12),
+                    RawAutocomplete<String>(
+                      textEditingController: departmentController,
+                      focusNode: _departmentFocusNode,
+                      optionsBuilder: (textEditingValue) {
+                        final q = SearchTextNormalizer.normalizeForSearch(
+                          textEditingValue.text,
+                        );
+                        if (q.isEmpty) return departmentNames;
+                        return departmentNames.where(
+                          (name) => SearchTextNormalizer.matchesNormalizedQuery(
+                            name,
+                            q,
+                          ),
+                        );
+                      },
+                      displayStringForOption: (option) => option,
+                      onSelected: (selection) {
+                        departmentController.text = selection;
+                        _onFieldChanged();
+                      },
+                      fieldViewBuilder: (context, controller, focusNode, _) {
+                        return UserFormSmartTextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          decoration: InputDecoration(
+                            labelText: 'Τμήμα',
+                            border: const OutlineInputBorder(),
+                            helperText: _departmentMoveNote,
+                            helperMaxLines: 3,
+                          ),
+                          textCapitalization: TextCapitalization.none,
+                          lexiconSpellAssist: true,
+                          onChanged: (_) => _onFieldChanged(),
+                        );
+                      },
+                      optionsViewBuilder: (context, onSelected, options) {
+                        return _nameAutocompleteOptionsView(
+                          context,
+                          onSelected,
+                          options,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    LexiconSpellTextFormField(
+                      controller: locationController,
+                      focusNode: _locationFocusNode,
+                      decoration: const InputDecoration(
+                        labelText: 'Τοποθεσία',
+                        border: OutlineInputBorder(),
+                        suffixIcon: LocationFieldHelpIcon(),
+                      ),
+                      onChanged: (_) => _onFieldChanged(),
+                    ),
+                    FullLocationLine(text: _fullLocationText()),
+                    const SizedBox(height: 12),
+                    ResizableTextArea(
+                      controller: notesController,
+                      focusNode: _notesFocusNode,
+                      decoration: const InputDecoration(
+                        labelText: 'Σημειώσεις',
+                        border: OutlineInputBorder(),
+                        alignLabelWithHint: true,
+                      ),
+                      onChanged: (_) => _onFieldChanged(),
+                    ),
+                    const SizedBox(height: 12),
+                    Builder(
+                      builder: (context) {
+                        final department = LookupService.instance
+                            .findDepartmentByName(departmentController.text);
+                        // Εταιρεία ή εξωτερική μονάδα: η τιμή δεν διαβάζεται από
+                        // κανέναν, οπότε το πεδίο κρύβεται — αλλά ο controller
+                        // κρατά την τιμή και η αποθήκευση τη γράφει ανέγγιχτη.
+                        // Άγνωστο τμήμα διαβάζεται ως νοσοκομείο: όσο
+                        // πληκτρολογείτε, το πεδίο δεν αναβοσβήνει.
+                        if (!(department?.kind.participatesInLansweeper ??
+                            true)) {
+                          final note = lansweeperIdentityHiddenNote(
+                            lansweeperUsernameController.text,
+                          );
+                          if (note == null) return const SizedBox.shrink();
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              note,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          );
+                        }
+                        // Προειδοποίηση, ποτέ απαγόρευση: ο κατάλογος έχει πάντα
+                        // την εξαίρεση που κανένας κανόνας δεν προέβλεψε. Ποιο
+                        // μήνυμα κερδίζει το κρίνει ΜΙΑ καθαρή συνάρτηση — εδώ
+                        // μένει μόνο το χρώμα.
+                        final hint = lansweeperIdentityFieldHint(
+                          identity: lansweeperUsernameController.text,
+                          referenceDomain: lansweeperReferenceDomain(
+                            agent: _lansweeperAgentIdentity,
+                            knownIdentities: [
+                              for (final u in LookupService.instance.users)
+                                u.lansweeperUsername ?? '',
+                            ],
+                          ),
+                        );
+                        final helperColor = switch (hint.tone) {
+                          LansweeperIdentityHintTone.error => Theme.of(
+                            context,
+                          ).colorScheme.error,
+                          LansweeperIdentityHintTone.suspicion =>
+                            Colors.orange.shade800,
+                          LansweeperIdentityHintTone.neutral => null,
+                        };
+                        return TextFormField(
+                          controller: lansweeperUsernameController,
+                          focusNode: _lansweeperFocusNode,
+                          decoration: InputDecoration(
+                            labelText: 'Αναγνωριστικό Lansweeper',
+                            hintText: r'τομέας\όνομα.χρήστη ή email',
+                            helperText: hint.text,
+                            helperMaxLines: 3,
+                            helperStyle: helperColor == null
+                                ? null
+                                : TextStyle(color: helperColor),
+                            border: const OutlineInputBorder(),
+                          ),
+                          onChanged: (_) => _onFieldChanged(),
+                        );
+                      },
+                    ),
+                    if (equipmentLink.isVisible)
+                      UserFormEquipmentChips(
+                        entries: equipmentLink.entries,
+                        onTapEquipment: equipmentLink.openEquipment,
+                      ),
+                  ],
+                ),
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: saveInProgress ? null : dismissGuard.cancelAndClose,
+                child: const Text('Ακύρωση'),
+              ),
+              FormSaveButton(
+                label: isEdit ? 'Αποθήκευση' : 'Προσθήκη',
+                saving: saveInProgress,
+                onPressed: dismissGuard.isDirty ? saveFlow.save : null,
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: saveInProgress ? null : dismissGuard.cancelAndClose,
-              child: const Text('Ακύρωση'),
-            ),
-            FormSaveButton(
-              label: isEdit ? 'Αποθήκευση' : 'Προσθήκη',
-              saving: saveInProgress,
-              onPressed: dismissGuard.isDirty ? saveFlow.save : null,
-            ),
-          ],
         ),
       ),
     );

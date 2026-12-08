@@ -118,7 +118,7 @@ class CatalogScanSection extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             for (final finding in results)
-              if (finding.isConflict)
+              if (finding.showsAsCard)
                 _ConflictCard(
                   finding: finding,
                   onOpenRecord: onOpenRecord,
@@ -262,6 +262,7 @@ class _ConflictCard extends StatelessWidget {
     CatalogFindingType.equipmentOwnerDepartment: Icons.computer_outlined,
     CatalogFindingType.equipmentInCompany: Icons.business_outlined,
     CatalogFindingType.duplicateRemoteTarget: Icons.cast_connected_outlined,
+    CatalogFindingType.reversedName: Icons.sync_alt_outlined,
   };
 
   static const _ruleTitles = {
@@ -274,6 +275,7 @@ class _ConflictCard extends StatelessWidget {
     CatalogFindingType.equipmentInCompany: 'Εξοπλισμός σε εταιρεία',
     CatalogFindingType.duplicateRemoteTarget:
         'Ίδιος στόχος απομακρυσμένης σε δύο μηχανήματα',
+    CatalogFindingType.reversedName: 'Όνομα και επώνυμο ανάποδα',
   };
 
   @override

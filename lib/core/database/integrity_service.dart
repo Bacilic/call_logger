@@ -427,8 +427,14 @@ class IntegrityService {
     required String details,
     Map<String, dynamic>? oldValues,
     Map<String, dynamic>? newValues,
+
+    /// Ό,τι πρέπει να γραφτεί μαζί με την ανάθεση, στην **ίδια** συναλλαγή —
+    /// π.χ. τα εσωτερικά που δεν ακολουθούν τον υπάλληλο σε εταιρεία. Αν
+    /// αποτύχει, δεν γίνεται ούτε η ανάθεση.
+    Future<void> Function(DatabaseExecutor txn)? alsoInTransaction,
   }) async {
     await db.transaction((txn) async {
+      await alsoInTransaction?.call(txn);
       await _users.updateUser(
         userId,
         {'department_id': departmentId},
@@ -575,8 +581,11 @@ class IntegrityService {
     });
   }
 
-  Future<void> disconnectEquipmentFromDepartmentForIntegrity({
+  /// Ορίζει το τμήμα ενός μηχανήματος από τον Έλεγχο ακεραιότητας — νέο
+  /// τμήμα, ή κενό για αποσύνδεση.
+  Future<void> setEquipmentDepartmentForIntegrity({
     required int equipmentId,
+    required int? departmentId,
     required String details,
     Map<String, dynamic>? oldValues,
     Map<String, dynamic>? newValues,
@@ -593,7 +602,7 @@ class IntegrityService {
       final code = (rows.first['code_equipment'] as String?)?.trim() ?? '';
       await txn.update(
         'equipment',
-        {'department_id': null},
+        {'department_id': departmentId},
         where: 'id = ?',
         whereArgs: [equipmentId],
       );

@@ -199,12 +199,13 @@ class _RemoteToolFormDialogState extends ConsumerState<RemoteToolFormDialog>
     RemoteToolFormSaver saver,
     RemoteTool softDeleted,
   ) async {
+    final restored = _ctrl.toRemoteTool(id: softDeleted.id);
+    final replaced = _ctrl.isEdit && widget.initialTool!.id != softDeleted.id
+        ? widget.initialTool!
+        : null;
     await saver.commitRestoreSoftDeleted(
-      toolFromForm: _ctrl.toRemoteTool(id: softDeleted.id),
-      editCurrentIdToDelete:
-          _ctrl.isEdit && widget.initialTool!.id != softDeleted.id
-          ? widget.initialTool!.id
-          : null,
+      toolFromForm: restored,
+      editCurrentIdToDelete: replaced?.id,
     );
     // Και εδώ οι τοπικές ρυθμίσεις ακολουθούν τη φόρμα — στο εργαλείο που
     // επιβιώνει. Ο χρήστης συμπλήρωσε μία φόρμα και πάτησε ένα κουμπί· ό,τι
@@ -212,7 +213,16 @@ class _RemoteToolFormDialogState extends ConsumerState<RemoteToolFormDialog>
     // δρόμο της επαναφοράς.
     await _ctrl.commitLocalOverrides(softDeleted.id);
     _invalidateRemote();
-    if (mounted) Navigator.of(context).pop(true);
+    if (!mounted) return;
+    // Η επαναφορά λέει τι έγινε, όπως η δημιουργία και η επεξεργασία — και
+    // ειδικά ότι το εργαλείο που επεξεργαζόταν ο χρήστης σημειώθηκε ως
+    // διαγραμμένο, γιατί αυτό δεν το ζήτησε ρητά.
+    final message = replaced == null
+        ? 'Επαναφέρθηκε το εργαλείο «${restored.name}»'
+        : 'Επαναφέρθηκε το εργαλείο «${restored.name}»· '
+              'το «${replaced.name}» σημειώθηκε ως διαγραμμένο.';
+    Navigator.of(context).pop(true);
+    _showHostSnackBar(message);
   }
 
   Future<void> _save() async {

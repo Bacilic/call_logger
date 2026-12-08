@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/database/database_helper.dart';
 import '../../../core/database/database_path_pick_flow.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
@@ -130,6 +131,7 @@ class _PendingResetDatabaseScreenState
       );
       return;
     }
+    if (!mounted) return;
 
     setState(() => _busy = true);
     try {

@@ -706,8 +706,8 @@ void main() {
       expect(requestedNewDepartmentNames(plans), {'Νέο Α', 'Νέο Β', 'Νέο Γ'});
     });
 
-    test('το μήνυμα παίρνει μοναδικούς προορισμούς με τη σειρά τους, και '
-        'ονομάζει «τμήμα» όποιο δεν έχει όνομα', () {
+    test('το μήνυμα παίρνει μοναδικούς προορισμούς με τη σειρά τους, από '
+        'κάθε απόφαση, και ονομάζει «τμήμα» όποιο δεν έχει όνομα', () {
       final summary = summarizeDepartmentDeletionTransfers(
         plans,
         departmentName: (id) => {5: ' Γραμματεία ', 7: '  '}[id],
@@ -716,10 +716,47 @@ void main() {
         (name: 'Νέο Α', isNew: true),
         (name: 'Γραμματεία', isNew: false),
         (name: 'τμήμα', isNew: false),
+        (name: 'Νέο Β', isNew: true),
+        (name: 'Νέο Γ', isNew: true),
         (name: 'τμήμα', isNew: false),
       ]);
       expect(summary.transferredPhones, isTrue);
       expect(summary.transferredEquipment, isTrue);
+    });
+
+    test('κάθε νέο τμήμα που κρατά η αναίρεση το ονομάζει και το μήνυμα', () {
+      final summary = summarizeDepartmentDeletionTransfers(
+        plans,
+        departmentName: (_) => null,
+      );
+      expect({
+        for (final t in summary.targets)
+          if (t.isNew) t.name,
+      }, requestedNewDepartmentNames(plans));
+    });
+
+    test('ό,τι μένει πίσω μετρά στις κατηγορίες του μηνύματος, ακόμη κι '
+        'όταν το τμήμα δεν έχει κοινά', () {
+      final summary = summarizeDepartmentDeletionTransfers(const [
+        DepartmentDeletionPlan(
+          departmentId: 3,
+          employeeBatch: DepartmentEmployeeReassignBatch(transfers: {}),
+          sharedBatch: SharedAssetDisconnectBatchResult(),
+          leftBehind: [
+            DepartmentEmployeeLeftBehind(
+              userId: 30,
+              phoneBatch: SharedAssetDisconnectBatchResult(
+                phoneTransfers: {
+                  '2534': SharedAssetTransferTarget.createNew('Ψ'),
+                },
+              ),
+            ),
+          ],
+        ),
+      ], departmentName: (_) => null);
+      expect(summary.targets, [(name: 'Ψ', isNew: true)]);
+      expect(summary.transferredPhones, isTrue);
+      expect(summary.transferredEquipment, isFalse);
     });
 
     test('χωρίς κοινά τηλέφωνα και εξοπλισμό, το μήνυμα δεν τα αναφέρει', () {

@@ -50,7 +50,6 @@ dependencies:
   shared_preferences: ^2.5.5
   url_launcher: ^6.3.2
   http: ^1.2.0
-  justkawal_excel_updated: ^5.0.0
   file_picker: ^13.3.0
   fl_chart: ^1.2.0
   archive: ^4.0.9
@@ -81,11 +80,8 @@ dev_dependencies:
   # απενεργοποίηση συγκεκριμένων κανόνων και ενεργοποίηση επιπλέον.
   flutter_lints: ^6.0.0
   leak_tracker_flutter_testing: ^3.0.10
-
-# Αναγκαστικό override: το image (τελευταίο) απαιτεί xml ^7, ενώ το
-# justkawal_excel_updated 5.0.0 δηλώνει xml <7. Στην πράξη το justkawal
-# λειτουργεί με xml 7, οπότε επιβάλλουμε xml 7 για να συνυπάρξουν.
-dependency_overrides:
+  # Τα τεστ του εργαλείου Excel ελέγχουν ότι τα κείμενα XML που γράφει είναι
+  # έγκυρα.
   xml: ^7.0.1
 
 # Για το γενικό τμήμα Dart αυτού του αρχείου, δείτε:

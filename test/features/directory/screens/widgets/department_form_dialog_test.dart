@@ -53,7 +53,7 @@ bool _sameEquipmentCodes(List<String> actual, List<String> expected) {
 const _kDepartmentFormTitle = 'Επεξεργασία τμήματος';
 const _kNewDepartmentFormTitle = 'Νέο τμήμα';
 const _kConflictDialogTitle = 'Εκκρεμή τηλέφωνα / εξοπλισμοί';
-const _kUnsavedChangesPrompt = 'Θέλεται να γίνει:';
+const _kUnsavedChangesPrompt = 'Θέλετε να γίνει:';
 const _kOpenDepartmentFormButton = 'OPEN_DEPT_FORM';
 
 Finder _fieldByLabel(String label) {

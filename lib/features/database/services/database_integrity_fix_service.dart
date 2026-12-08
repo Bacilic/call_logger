@@ -6,6 +6,7 @@ import '../../../core/database/database_helper.dart';
 import '../../../core/database/integrity_service.dart';
 import '../../../core/database/audit_service.dart';
 import '../../../features/tasks/services/task_service.dart';
+import '../../directory/services/department_left_behind_assets.dart';
 import '../models/database_integrity_finding.dart';
 import '../models/integrity_fix_models.dart';
 import 'integrity_audit_details_builder.dart';
@@ -70,8 +71,7 @@ class DatabaseIntegrityFixService {
         final db = await DatabaseHelper.instance.database;
         return IntegrityFixLockFailure(
           dbPath: db.path,
-          message:
-              'Η βάση δεδομένων είναι κλειδωμένη. Κλείστε άλλες εφαρμογές που τη χρησιμοποιούν και δοκιμάστε ξανά.',
+          message: 'Η βάση δεδομένων είναι κλειδωμένη. Κλείστε άλλες εφαρμογές που τη χρησιμοποιούν και δοκιμάστε ξανά.',
           findingKey: finding.findingKey,
         );
       }
@@ -126,7 +126,7 @@ class DatabaseIntegrityFixService {
       case IntegrityCheckType.orphanUserEquipment:
         await _fixOrphanUserEquipment(dir, finding);
       case IntegrityCheckType.equipmentInvalidDepartment:
-        await _fixEquipmentInvalidDepartment(dir, finding, decision);
+        await _fixEquipmentInvalidDepartment(dir, db, finding, decision);
       case IntegrityCheckType.callsDeletedLinkedEntities:
         await _fixCallDeletedFk(db, calls, dir, finding, decision);
       case IntegrityCheckType.tasksDeletedLinkedEntities:
@@ -218,8 +218,12 @@ class DatabaseIntegrityFixService {
     );
   }
 
+  /// Εξοπλισμός σε τμήμα που δεν υπάρχει: ανάθεση σε ενεργό τμήμα, ή
+  /// αποσύνδεση. Η ανάθεση είναι η προεπιλογή του διαλόγου: κάθε μηχάνημα
+  /// ανήκει σε τμήμα, και η αποσύνδεση το αφήνει ορφανό αν δεν έχει κάτοχο.
   Future<void> _fixEquipmentInvalidDepartment(
     IntegrityService dir,
+    Database db,
     DatabaseIntegrityFinding finding,
     IntegrityFixDecision decision,
   ) async {
@@ -227,19 +231,33 @@ class DatabaseIntegrityFixService {
     final oldDeptId = _ctxInt(finding, 'department_id');
     if (equipmentId == null) return;
 
-    if (decision is! IntegrityFixConfirm) {
-      throw ArgumentError('Μόνο αποσύνδεση (NULL) επιτρέπεται.');
+    final int? newDeptId;
+    final String action;
+    switch (decision) {
+      case IntegrityFixAssignDepartment(:final departmentId):
+        newDeptId = departmentId;
+        action =
+            'Ανάθεση εξοπλισμού σε '
+            '${await dir.integrityDepartmentLabel(db, departmentId)}';
+      case IntegrityFixConfirm():
+        newDeptId = null;
+        action = 'Αποσύνδεση εξοπλισμού από ανύπαρκτο τμήμα';
+      default:
+        throw ArgumentError(
+          'Απαιτείται ανάθεση σε τμήμα ή αποσύνδεση του εξοπλισμού.',
+        );
     }
 
     final pack = _audit.fkChange(
       entityLabel: 'Εξοπλισμός ID $equipmentId',
       fieldLabel: 'department_id',
       oldValue: oldDeptId,
-      newValue: null,
-      actionDescription: 'Αποσύνδεση εξοπλισμού από ανύπαρκτο τμήμα',
+      newValue: newDeptId,
+      actionDescription: action,
     );
-    await dir.disconnectEquipmentFromDepartmentForIntegrity(
+    await dir.setEquipmentDepartmentForIntegrity(
       equipmentId: equipmentId,
+      departmentId: newDeptId,
       details: pack.details,
       oldValues: pack.oldValues,
       newValues: pack.newValues,
@@ -366,7 +384,7 @@ class DatabaseIntegrityFixService {
           oldValues: pack.oldValues,
           newValues: pack.newValues,
         );
-      case IntegrityFixAssignDepartment(:final departmentId):
+      case IntegrityFixAssignDepartment(:final departmentId, :final leftBehind):
         final deptLabel = await dir.integrityDepartmentLabel(db, departmentId);
         final pack = _audit.userDepartmentChange(
           userLabel: userLabel,
@@ -381,6 +399,7 @@ class DatabaseIntegrityFixService {
           details: pack.details,
           oldValues: pack.oldValues,
           newValues: pack.newValues,
+          alsoInTransaction: _leftBehindWriter(db, leftBehind),
         );
       default:
         throw ArgumentError(
@@ -420,7 +439,18 @@ class DatabaseIntegrityFixService {
       details: pack.details,
       oldValues: pack.oldValues,
       newValues: pack.newValues,
+      alsoInTransaction: _leftBehindWriter(db, decision.leftBehind),
     );
+  }
+
+  /// Ό,τι δεν ακολουθεί τον υπάλληλο στο νέο του τμήμα — η ίδια εγγραφή με τη
+  /// διαγραφή τμήματος. `null` όταν δεν υπάρχει τίποτα.
+  Future<void> Function(DatabaseExecutor txn)? _leftBehindWriter(
+    Database db,
+    List<DepartmentEmployeeLeftBehind> leftBehind,
+  ) {
+    if (leftBehind.every((l) => l.isEmpty)) return null;
+    return (txn) => applyDepartmentLeftBehindInTxn(txn, db, leftBehind);
   }
 
   Future<void> _fixTaskInvalidCall(
@@ -643,8 +673,7 @@ class DatabaseIntegrityFixService {
         fieldLabel: field,
         oldValue: oldRow[field],
         newValue: newValue,
-        actionDescription:
-            'Εκκαθάριση ανύπαρκτης αναφοράς εκκρεμότητας (snapshot διατηρείται)',
+        actionDescription: 'Εκκαθάριση ανύπαρκτης αναφοράς εκκρεμότητας (snapshot διατηρείται)',
       );
       await AuditService.log(
         txn,

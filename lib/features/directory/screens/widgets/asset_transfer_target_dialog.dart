@@ -7,10 +7,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/search_text_normalizer.dart';
+import '../../models/catalog_validation_rules.dart';
 import '../../models/department_model.dart';
+import '../../providers/catalog_validation_provider.dart';
 import '../../services/asset_disconnect_models.dart';
 import '../../services/asset_disconnect_texts.dart';
 import '../../services/asset_transfer_target_guard.dart';
+import '../../services/phone_transfer_split.dart';
 
 /// Sentinel για την επιλογή «δημιουργία νέου τμήματος» στο autocomplete.
 ///
@@ -46,6 +49,8 @@ Future<SharedAssetTransferTarget?> showAssetTransferDialogForItem({
   List<String> blockedDepartmentNames = const [],
   SharedAssetDisconnectMode mode = SharedAssetDisconnectMode.sharedAsset,
 }) {
+  final travellingPhones = isPhone ? [value] : const <String>[];
+  final rules = catalogValidationRulesOf(context);
   return showDialog<SharedAssetTransferTarget>(
     context: context,
     barrierDismissible: false,
@@ -53,11 +58,15 @@ Future<SharedAssetTransferTarget?> showAssetTransferDialogForItem({
       title: transferDialogTitle(isPhone: isPhone, mode: mode),
       isPhone: isPhone,
       involvesEquipment: !isPhone,
+      travellingPhones: travellingPhones,
+      rules: rules,
       value: value,
       departments: _selectableDepartments(
         availableDepartments,
         sourceDepartmentId: sourceDepartmentId,
         involvesEquipment: !isPhone,
+        travellingPhones: travellingPhones,
+        rules: rules,
       ),
       knownDepartments: _knownDepartments(availableDepartments),
       blockedDepartmentNames: blockedDepartmentNames,
@@ -75,14 +84,22 @@ Future<SharedAssetTransferTarget?> showAssetTransferDialogForItem({
 /// να δηλώσει αν στη μεταφορά υπάρχει έστω ένα μηχάνημα, ώστε οι εταιρείες να
 /// φύγουν από τη λίστα προορισμών. Όσο η δήλωση ήταν προαιρετική, το φίλτρο
 /// ζούσε αντιγραμμένο στους καλούντες και όποιος το ξεχνούσε περνούσε.
+///
+/// Για τον ίδιο λόγο υποχρεωτικό και το [travellingPhones]: οι αριθμοί που
+/// μεταφέρονται **ως στοιχεία**. Αν ανάμεσά τους υπάρχει εσωτερικό του
+/// κέντρου μας, φεύγουν από τη λίστα όσα δεν είναι τμήματα του νοσοκομείου.
+/// Όποιος μεταφέρει ανθρώπους (όχι τηλέφωνα) δίνει κενή λίστα — η τύχη των
+/// τηλεφώνων τους κρίνεται χωριστά, στην ερώτηση «ακολουθούν ή μένουν;».
 Future<SharedAssetTransferTarget?> showAssetTransferTargetPicker({
   required BuildContext context,
   required String headerLabel,
   required List<DepartmentModel> availableDepartments,
   required bool involvesEquipment,
+  required List<String> travellingPhones,
   int? sourceDepartmentId,
   List<String> blockedDepartmentNames = const [],
 }) {
+  final rules = catalogValidationRulesOf(context);
   return showDialog<SharedAssetTransferTarget>(
     context: context,
     barrierDismissible: false,
@@ -92,11 +109,15 @@ Future<SharedAssetTransferTarget?> showAssetTransferTargetPicker({
       // που κρίνει τους προορισμούς είναι το [involvesEquipment].
       isPhone: true,
       involvesEquipment: involvesEquipment,
+      travellingPhones: travellingPhones,
+      rules: rules,
       value: '',
       departments: _selectableDepartments(
         availableDepartments,
         sourceDepartmentId: sourceDepartmentId,
         involvesEquipment: involvesEquipment,
+        travellingPhones: travellingPhones,
+        rules: rules,
       ),
       knownDepartments: _knownDepartments(availableDepartments),
       headerLabel: headerLabel,
@@ -108,12 +129,14 @@ Future<SharedAssetTransferTarget?> showAssetTransferTargetPicker({
 /// Τα τμήματα που μπορούν να επιλεγούν, αλφαβητικά — χωρίς διαγραμμένα,
 /// χωρίς ανώνυμα και χωρίς το τμήμα-πηγή όταν δίνεται.
 ///
-/// **Το μοναδικό σημείο** όπου το Είδος κόβει προορισμούς εξοπλισμού: όποιος
-/// ανοίγει επιλογέα μεταφοράς περνά από εδώ, οπότε καμία ροή δεν μπορεί να
-/// προσφέρει εταιρεία για μηχάνημα.
+/// **Το μοναδικό σημείο** όπου το Είδος κόβει προορισμούς: όποιος ανοίγει
+/// επιλογέα μεταφοράς περνά από εδώ, οπότε καμία ροή δεν μπορεί να προσφέρει
+/// εταιρεία για μηχάνημα, ούτε τμήμα εκτός νοσοκομείου για εσωτερικό μας.
 List<DepartmentModel> _selectableDepartments(
   List<DepartmentModel> availableDepartments, {
   required bool involvesEquipment,
+  required List<String> travellingPhones,
+  required CatalogValidationRules rules,
   int? sourceDepartmentId,
 }) {
   return availableDepartments
@@ -124,7 +147,12 @@ List<DepartmentModel> _selectableDepartments(
             !d.isDeleted &&
             d.name.trim().isNotEmpty &&
             // Το τηλέφωνο μιας εταιρείας είναι θεμιτό· ο εξοπλισμός της όχι.
-            (!involvesEquipment || d.kind.canOwnEquipment),
+            (!involvesEquipment || d.kind.canOwnEquipment) &&
+            departmentKindAcceptsPhones(
+              kind: d.kind,
+              phones: travellingPhones,
+              rules: rules,
+            ),
       )
       .toList()
     ..sort((a, b) => a.name.compareTo(b.name));
@@ -147,6 +175,8 @@ class _SharedAssetTransferDialog extends StatefulWidget {
     required this.title,
     required this.isPhone,
     required this.involvesEquipment,
+    required this.travellingPhones,
+    required this.rules,
     required this.value,
     required this.departments,
     required this.knownDepartments,
@@ -162,6 +192,11 @@ class _SharedAssetTransferDialog extends StatefulWidget {
   /// Κουβαλά η μεταφορά έστω ένα μηχάνημα; Κρίνει ποιοι προορισμοί
   /// επιτρέπονται — χωριστά από το [isPhone], που κρίνει μόνο τα κείμενα.
   final bool involvesEquipment;
+
+  /// Οι αριθμοί που μεταφέρονται — κρίνουν αν επιτρέπεται τμήμα εκτός
+  /// νοσοκομείου, με τους [rules] της ενεργής βάσης.
+  final List<String> travellingPhones;
+  final CatalogValidationRules rules;
   final String value;
 
   /// Όσα προσφέρονται στη λίστα.
@@ -235,6 +270,12 @@ class _SharedAssetTransferDialogState
       equipmentForbiddenTargetMessage(
         typedName: _departmentController.text,
         involvesEquipment: widget.involvesEquipment,
+        knownDepartments: widget.knownDepartments,
+      ) ??
+      phoneForbiddenTargetMessage(
+        typedName: _departmentController.text,
+        travellingPhones: widget.travellingPhones,
+        rules: widget.rules,
         knownDepartments: widget.knownDepartments,
       );
 
@@ -345,9 +386,8 @@ class _SharedAssetTransferDialogState
     if (_blockedMessage != null) return;
     final matched = _matchDepartment(text);
     if (matched?.id != null) {
-      Navigator.of(
-        context,
-      ).pop(SharedAssetTransferTarget.existing(matched!.id!));
+      Navigator.of(context)
+          .pop(SharedAssetTransferTarget.existing(matched!.id!));
       return;
     }
     await _submitNewDepartment(text);

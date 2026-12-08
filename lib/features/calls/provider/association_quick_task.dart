@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/lookup_service.dart';
 import '../../directory/providers/catalog_validation_provider.dart';
 import '../../tasks/models/task.dart';
 import '../../tasks/providers/task_service_provider.dart';
@@ -138,6 +139,7 @@ class AssociationQuickTask {
         phones: phones,
         departmentName: departmentName,
         equipmentCode: equipmentCode,
+        catalog: LookupService.instance.reversedNameDetector,
       );
     } catch (e, st) {
       developer.log(

@@ -55,8 +55,8 @@ class BuildingMapEditLayout extends ConsumerWidget {
   final List<BuildingMapFloor> floors;
   final bool hasActiveCanvas;
 
-  /// Ο όροφος έχει περάσει στον νέο χάρτη: η εξαγωγή του δουλεύει χωρίς
-  /// εικόνα κάτοψης.
+  /// Ο όροφος έχει περάσει στον νέο χάρτη: τα εργαλεία του παλιού χάρτη δεν
+  /// εμφανίζονται, γιατί ο νέος έχει τα δικά του πάνω στον καμβά.
   final bool isNewMapFloor;
   final List<DepartmentModel> activeDepartments;
   final int? currentSheetId;
@@ -85,43 +85,45 @@ class BuildingMapEditLayout extends ConsumerWidget {
             onFloorsChanged: onFloorsChanged,
           ),
         ),
-        AbsorbPointer(
-          absorbing: !hasActiveCanvas,
-          child: Opacity(
-            opacity: hasActiveCanvas ? 1.0 : 0.42,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text.rich(
-                    TextSpan(
-                      style: Theme.of(context).textTheme.bodyMedium,
-                      children: [
-                        const TextSpan(text: 'Τμήμα για σχεδίαση: '),
-                        TextSpan(
-                          text: deptToMap == null
-                              ? 'Κανένα'
-                              : (selected?.name ?? 'Τμήμα #$deptToMap'),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        if (warning != null)
+        // Η «σχεδίαση τμήματος» είναι του παλιού χάρτη· στον νέο δεν υπάρχει.
+        if (!isNewMapFloor)
+          AbsorbPointer(
+            absorbing: !hasActiveCanvas,
+            child: Opacity(
+              opacity: hasActiveCanvas ? 1.0 : 0.42,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text.rich(
+                      TextSpan(
+                        style: Theme.of(context).textTheme.bodyMedium,
+                        children: [
+                          const TextSpan(text: 'Τμήμα για σχεδίαση: '),
                           TextSpan(
-                            text: warning,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
+                            text: deptToMap == null
+                                ? 'Κανένα'
+                                : (selected?.name ?? 'Τμήμα #$deptToMap'),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                      ],
+                          if (warning != null)
+                            TextSpan(
+                              text: warning,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
       ],
     );
   }

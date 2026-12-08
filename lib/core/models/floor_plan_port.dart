@@ -137,17 +137,38 @@ String floorPlanPortAutoName({
     final panel = '$name$separator$number';
     return cabinet.isEmpty ? panel : '$cabinet.$panel';
   }
+  final port = floorPlanPortOwnName(
+    symbol: symbol,
+    number: number,
+    stackUnit: stackUnit,
+    groups: groups,
+    group: group,
+  );
+  if (symbol == FloorPlanSymbol.networkSwitch) {
+    return name.isEmpty ? port : '$name $port';
+  }
+  return name.isEmpty ? 'Θύρα $port' : '$name / $port';
+}
+
+/// Το όνομα της θύρας **χωρίς** τη συσκευή: «Te1/1/3» στο switch, «SFP2» σε
+/// ό,τι άλλο. Το κομμάτι του [floorPlanPortAutoName] που ξεχωρίζει τις θύρες
+/// μιας συσκευής, και τις ομάδες της μεταξύ τους.
+String floorPlanPortOwnName({
+  required FloorPlanSymbol? symbol,
+  required int number,
+  int? stackUnit,
+  List<FloorPlanPortGroup> groups = const [],
+  int group = 0,
+}) {
   final prefix = group < groups.length
       ? _blankToNull(groups[group].prefix)
       : null;
   if (symbol == FloorPlanSymbol.networkSwitch) {
     final type = prefix ?? kFloorPlanDefaultPortType;
     final module = floorPlanPortGroupModule(groups, group);
-    final cisco = '$type${stackUnit ?? 1}/$module/$number';
-    return name.isEmpty ? cisco : '$name $cisco';
+    return '$type${stackUnit ?? 1}/$module/$number';
   }
-  final port = '${prefix ?? ''}$number';
-  return name.isEmpty ? 'Θύρα $port' : '$name / $port';
+  return '${prefix ?? ''}$number';
 }
 
 /// Το πλείστο μήκος του διαχωριστικού θυρών.
@@ -211,6 +232,10 @@ class FloorPlanWrittenPortName {
     required this.objectLabel,
     this.cabinetName,
     this.floorLabel,
+    this.symbol,
+    this.stackUnit,
+    this.groups = const [],
+    this.groupIndex = 0,
   });
 
   final int portId;
@@ -222,9 +247,19 @@ class FloorPlanWrittenPortName {
   final String? cabinetName;
   final String? floorLabel;
 
-  /// «θύρα 5 · Patch panel A · καμπίνα MC.2.S · Ισόγειο».
+  /// Το είδος, η θέση στο stack και οι ομάδες θυρών της συσκευής — για να
+  /// ξεχωρίζει η θύρα όταν η συσκευή έχει δύο «θύρα 1».
+  final FloorPlanSymbol? symbol;
+  final int? stackUnit;
+  final List<FloorPlanPortGroup> groups;
+  final int groupIndex;
+
+  /// «θύρα 5 · Patch panel A · καμπίνα MC.2.S · Ισόγειο». Σε συσκευή με
+  /// πολλές ομάδες θυρών, η θύρα λέγεται όπως στον χάρτη: «θύρα Te1/1/1 · SWT».
   String get where => [
-    'θύρα $number',
+    groups.length > 1
+        ? 'θύρα ${floorPlanPortOwnName(symbol: symbol, number: number, stackUnit: stackUnit, groups: groups, group: groupIndex)}'
+        : 'θύρα $number',
     objectLabel,
     if ((cabinetName ?? '').trim().isNotEmpty) 'καμπίνα ${cabinetName!.trim()}',
     if ((floorLabel ?? '').trim().isNotEmpty) floorLabel!.trim(),

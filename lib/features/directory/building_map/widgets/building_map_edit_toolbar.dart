@@ -159,6 +159,23 @@ class BuildingMapEditToolbar extends ConsumerWidget {
       ],
     );
 
+    // Στον νέο χάρτη τα εργαλεία σχεδίασης βρίσκονται πάνω στον καμβά του·
+    // όσα ανήκουν στον παλιό χάρτη (σχεδίαση περιγράμματος, μέγεθος ονόματος,
+    // επιλογή τμήματος, απόκρυψη τμημάτων) εκεί δεν σημαίνουν τίποτα.
+    if (isNewMapFloor) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+        child: Row(
+          children: [
+            BuildingMapFloorsMenuButton(
+              floors: floors,
+              onFloorsChanged: onFloorsChanged,
+            ),
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
       child: Row(
@@ -209,18 +226,16 @@ class BuildingMapEditToolbar extends ConsumerWidget {
             floorTitle: currentFloorLabel,
           ),
           const Spacer(),
-          // Ο νέος χάρτης έχει το κουμπί πάνω στον καμβά του, για όλους.
-          if (!isNewMapFloor)
-            IconButton(
-              tooltip: 'Εξαγωγή χάρτη (PNG ή JPG)',
-              onPressed: sheetId == null || !hasActiveCanvas
-                  ? null
-                  : () => exportBuildingMapSheetToImageFile(
-                      context: context,
-                      defaultFloorBaseName: currentFloorLabel ?? 'Όροφος',
-                    ),
-              icon: const Icon(Icons.download_outlined),
-            ),
+          IconButton(
+            tooltip: 'Εξαγωγή χάρτη (PNG ή JPG)',
+            onPressed: sheetId == null || !hasActiveCanvas
+                ? null
+                : () => exportBuildingMapSheetToImageFile(
+                    context: context,
+                    defaultFloorBaseName: currentFloorLabel ?? 'Όροφος',
+                  ),
+            icon: const Icon(Icons.download_outlined),
+          ),
         ],
       ),
     );

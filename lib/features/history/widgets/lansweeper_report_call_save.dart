@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/database/calls_lansweeper_repository.dart';
+import '../../../core/services/crash_log_service.dart';
 import '../../../core/services/lansweeper_sync_service.dart';
 import '../providers/lansweeper_sync_provider.dart';
 import 'lansweeper/lansweeper_ai_presenter.dart';
 import 'lansweeper/lansweeper_report_item_mapper.dart';
 import 'lansweeper_report_dialog.dart';
+import '../../../core/utils/user_facing_error_messages.dart';
 
 /// «Αποθήκευση στην κλήση»: τα κείμενα της φόρμας γράφονται πάνω στην κλήση
 /// και **τίποτα άλλο δεν συμβαίνει**.
@@ -106,23 +108,38 @@ class LansweeperReportCallSave {
     final notes = host.notesController.text;
     final solution = host.solutionController.text;
 
-    await host.ref
-        .read(lansweeperSyncProvider.notifier)
-        .persistRefinedTexts(
-          callIds: callIds,
-          problem: notes,
-          solution: solution,
-          title: _titleFor(selected),
-          // Η προέλευση κρίνεται από τα ίδια κείμενα που κρίνει και η αποστολή
-          // προς το Lansweeper — ο τίτλος δεν αλλάζει το αν το κείμενο ήρθε από
-          // την ΤΝ ή από τα χέρια του χρήστη.
-          source: LansweeperAiPresenter.refinedSource(
-            aiProblem: host.aiSuggestedNotes,
-            aiSolution: host.aiSuggestedSolution,
+    try {
+      await host.ref
+          .read(lansweeperSyncProvider.notifier)
+          .persistRefinedTexts(
+            callIds: callIds,
             problem: notes,
             solution: solution,
+            title: _titleFor(selected),
+            // Η προέλευση κρίνεται από τα ίδια κείμενα που κρίνει και η
+            // αποστολή προς το Lansweeper — ο τίτλος δεν αλλάζει το αν το
+            // κείμενο ήρθε από την ΤΝ ή από τα χέρια του χρήστη.
+            source: LansweeperAiPresenter.refinedSource(
+              aiProblem: host.aiSuggestedNotes,
+              aiSolution: host.aiSuggestedSolution,
+              problem: notes,
+              solution: solution,
+            ),
+          );
+    } catch (e, st) {
+      // Ο χρήστης πάτησε το κουμπί και περιμένει απάντηση: η αποτυχία λέγεται
+      // στο παράθυρο, όχι μόνο στο ημερολόγιο.
+      CrashLogService.instanceOrNull?.logError(e, st, fatal: false);
+      if (!host.mounted) return;
+      host.showDialogSnackBar(
+        SnackBar(
+          content: Text(
+            'Η αποθήκευση στην κλήση απέτυχε: ${humanizeUserFacingError(e)}',
           ),
-        );
+        ),
+      );
+      return;
+    }
 
     if (!host.mounted) return;
     host.showDialogSnackBar(

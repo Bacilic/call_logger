@@ -9,6 +9,11 @@ import '../../../calls/provider/remote_paths_provider.dart';
 import '../../../calls/utils/equipment_remote_param_key.dart';
 import '../../../calls/utils/remote_param_validator.dart';
 import '../../../calls/utils/vnc_remote_target.dart';
+import '../../../lansweeper_inventory/models/lansweeper_inventory_asset.dart';
+import '../../../lansweeper_inventory/services/lansweeper_inventory_hints.dart';
+import '../../../lansweeper_inventory/widgets/lansweeper_field_hint_line.dart';
+import '../../models/network_address_index.dart';
+import '../../providers/network_address_index_provider.dart';
 import '../../services/catalog_validation_service.dart';
 import 'catalog_validation_hint_text.dart';
 import 'equipment_form_dialog.dart';
@@ -22,6 +27,11 @@ class EquipmentFormRemoteParams {
   EquipmentFormRemoteParams(this.host);
 
   final EquipmentFormDialogState host;
+
+  /// Η συσκευή της πιο πρόσφατης αναφοράς Lansweeper που αντιστοιχεί στον
+  /// εξοπλισμό — την ορίζει η φόρμα πριν χτίσει τα πεδία. `null` = καμία
+  /// υπόδειξη IP.
+  LansweeperInventoryAsset? lansweeperDevice;
 
   void initFromEquipment(EquipmentModel? e) {
     host.remoteParamValues.clear();
@@ -316,6 +326,24 @@ class EquipmentFormRemoteParams {
     );
   }
 
+  /// Ποιο άλλο μηχάνημα — του χάρτη ή του Καταλόγου — έχει ήδη τη διεύθυνση.
+  /// Ίδιος διακόπτης με τον έλεγχο του ίδιου εργαλείου.
+  String? _networkAddressClash(
+    String value,
+    CatalogValidationService? validation,
+  ) {
+    if (validation == null) return null;
+    if (!validation.rules.duplicateRemoteTargetEnabled) return null;
+    final index = host.ref.watch(networkAddressIndexProvider).value;
+    return index
+        ?.clashFor(
+          value,
+          selfKind: NetworkAddressOwnerKind.catalogEquipment,
+          selfId: host.widget.initialEquipment?.id,
+        )
+        ?.clashHint;
+  }
+
   Widget _buildRemoteParamField(
     String paramKey,
     List<RemoteToolFormPair> pairs,
@@ -421,16 +449,36 @@ class EquipmentFormRemoteParams {
     final sharedWith = historical
         ? null
         : _sharedRemoteTargetCode(paramKey, tool, c.text, validation);
-    if (sharedWith == null) return field;
+    // Η διεύθυνση ανήκει σε ένα μηχάνημα: ελέγχεται και απέναντι στις
+    // συσκευές του χάρτη και στα άλλα εργαλεία των μηχανημάτων.
+    final addressClash = sharedWith != null || historical || !isHostAddress
+        ? null
+        : _networkAddressClash(c.text, validation);
+    final lansweeperHint = isHostAddress && !historical && !disabled
+        ? lansweeperRemoteAddressHint(device: lansweeperDevice, value: c.text)
+        : null;
+    if (sharedWith == null && addressClash == null && lansweeperHint == null) {
+      return field;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         field,
-        CatalogValidationHintText(
-          hint:
-              'Η ίδια τιμή υπάρχει ήδη στο μηχάνημα «$sharedWith» — '
-              'ένα από τα δύο δείχνει σε λάθος υπολογιστή',
+        if (sharedWith != null)
+          CatalogValidationHintText(
+            hint:
+                'Η ίδια τιμή υπάρχει ήδη στο μηχάνημα «$sharedWith» — '
+                'ένα από τα δύο δείχνει σε λάθος υπολογιστή',
+          ),
+        if (addressClash != null) CatalogValidationHintText(hint: addressClash),
+        LansweeperFieldHintLine(
+          hint: lansweeperHint,
+          onFill: (value) {
+            c.text = value;
+            syncValueFromController(paramKey);
+            host.markFormChanged();
+          },
         ),
       ],
     );

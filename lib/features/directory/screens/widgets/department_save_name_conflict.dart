@@ -142,7 +142,7 @@ Future<void> _offerRestore(
     );
   } catch (err, st) {
     if (!host.mounted) return;
-    showDatabasePersistenceErrorSnackBar(host.context, err, st);
+    showDatabasePersistenceErrorSnackBar(host.messageContext, err, st);
   }
 }
 

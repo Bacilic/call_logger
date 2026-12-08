@@ -156,7 +156,98 @@ import 'database_schema_version.dart';
 /// `building_map_objects.lansweeper_asset_id` και `equipment.lansweeper_asset_id`
 /// — και το μοντέλο κάθε συσκευής του χάρτη (`building_map_objects.model`).
 /// Όλα κενά στα υπάρχοντα.
+/// v83: οι τριμηνιαίες αναφορές εξοπλισμού του Lansweeper —
+/// `lansweeper_inventory_reports` (μία γραμμή ανά εισαγωγή) και
+/// `lansweeper_inventory_assets` (οι συσκευές κάθε αναφοράς, αυτούσιες).
+/// Καθαρή προσθήκη πινάκων, χωρίς δεσμούς.
+/// v84: `lansweeper_inventory_kept_values` — οι διαφορές με το Lansweeper όπου
+/// ο χρήστης κράτησε τη δική του τιμή. Καθαρή προσθήκη πίνακα, χωρίς δεσμούς.
 const int databaseSchemaVersionV1 = kDatabaseSchemaVersion;
+
+/// Μία γραμμή για κάθε αναφορά εξοπλισμού του Lansweeper που εισήχθη.
+///
+/// Οι αναφορές **δεν σβήνονται ποτέ** (απόφαση Διευθυντή 08/12/2026): είναι το
+/// μέτρο σύγκρισης της επόμενης και η ιστορική αλήθεια του εξοπλισμού.
+///
+/// - `exported_at`: πότε κατέβηκε το αρχείο (η ώρα του αρχείου στον δίσκο) —
+///   το CSV δεν γράφει μόνο του πότε εξήχθη.
+/// - `content_hash`: το αποτύπωμα των bytes του αρχείου. Το ίδιο αρχείο δεν
+///   εισάγεται δεύτερη φορά. Το ίδιο το αρχείο **δεν** κρατιέται: όλες οι
+///   στήλες του γράφονται αυτούσιες στο `lansweeper_inventory_assets`.
+///
+/// **Χωρίς δεσμούς ξένου κλειδιού**: παλαιότερη έκδοση της εφαρμογής που
+/// ανοίγει τη βάση αγνοεί τους δύο πίνακες χωρίς να εμποδίζεται σε τίποτα.
+const String kCreateLansweeperInventoryReportsTable = '''
+      CREATE TABLE IF NOT EXISTS lansweeper_inventory_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        exported_at TEXT NOT NULL,
+        imported_at TEXT NOT NULL,
+        imported_by TEXT,
+        file_name TEXT NOT NULL,
+        asset_count INTEGER NOT NULL,
+        content_hash TEXT NOT NULL UNIQUE
+      )
+    ''';
+
+/// Οι συσκευές κάθε αναφοράς — **όλες οι στήλες ως κείμενο, όπως ήταν στο
+/// αρχείο**, χωρίς διόρθωση ή μετατροπή. Μόνο ο αριθμός `AssetID` είναι
+/// ακέραιος, γιατί είναι το κλειδί της συσκευής στο Lansweeper.
+const String kCreateLansweeperInventoryAssetsTable = '''
+      CREATE TABLE IF NOT EXISTS lansweeper_inventory_assets (
+        report_id INTEGER NOT NULL,
+        asset_id INTEGER NOT NULL,
+        link TEXT,
+        name TEXT,
+        type TEXT,
+        ip TEXT,
+        mac TEXT,
+        manufacturer TEXT,
+        model TEXT,
+        serial TEXT,
+        os TEXT,
+        domain TEXT,
+        ip_location TEXT,
+        status TEXT,
+        description TEXT,
+        first_seen TEXT,
+        last_scan TEXT,
+        PRIMARY KEY (report_id, asset_id)
+      )
+    ''';
+
+/// Οι διαφορές με το Lansweeper όπου ο χρήστης είπε «κράτα τη δική μου τιμή».
+///
+/// Η απόφαση αφορά **το συγκεκριμένο ζευγάρι τιμών**: τη δική μας
+/// (`kept_value`) και του Lansweeper (`lansweeper_value`) όπως ήταν τη στιγμή
+/// της απόφασης. Αν αλλάξει οποιαδήποτε από τις δύο (π.χ. νέα IP σε επόμενη
+/// αναφορά), η διαφορά ξαναζητά απόφαση. Η διαφορά **δεν κρύβεται**: φαίνεται
+/// στη δική της λίστα (απόφαση Διευθυντή 08/12/2026).
+///
+/// - `subject_kind`: `equipment` ή `mapObject`· `field`: `assetId`, `ip`,
+///   `model` — τα ονόματα των απαριθμήσεων της διασταύρωσης.
+const String kCreateLansweeperInventoryKeptValuesTable = '''
+      CREATE TABLE IF NOT EXISTS lansweeper_inventory_kept_values (
+        subject_kind TEXT NOT NULL,
+        subject_id INTEGER NOT NULL,
+        field TEXT NOT NULL,
+        kept_value TEXT NOT NULL,
+        lansweeper_value TEXT NOT NULL,
+        kept_at TEXT NOT NULL,
+        kept_by TEXT,
+        PRIMARY KEY (subject_kind, subject_id, field)
+      )
+    ''';
+
+/// Οι πίνακες των αναφορών Lansweeper (v83).
+const List<String> kLansweeperInventorySchema = [
+  kCreateLansweeperInventoryReportsTable,
+  kCreateLansweeperInventoryAssetsTable,
+];
+
+/// Οι αποφάσεις «κράτα τη δική μου τιμή» (v84).
+const List<String> kLansweeperKeptValuesSchema = [
+  kCreateLansweeperInventoryKeptValuesTable,
+];
 
 /// Η εικόνα κάθε κάτοψης ορόφου — **μία και κοινή για όλους τους σταθμούς**.
 ///
@@ -717,6 +808,13 @@ Future<void> applyDatabaseV1Schema(Database db) async {
   await db.execute(kCreateOperatorsWindowsAccountIndex);
   await db.execute(kCreateOperatorSettingsTable);
   await db.execute(kCreateOperatorPresenceTable);
+
+  for (final statement in [
+    ...kLansweeperInventorySchema,
+    ...kLansweeperKeptValuesSchema,
+  ]) {
+    await db.execute(statement);
+  }
 
   await db.execute('''
       CREATE TABLE IF NOT EXISTS remote_tools (

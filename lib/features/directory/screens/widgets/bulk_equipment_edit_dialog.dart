@@ -94,6 +94,7 @@ class _BulkEquipmentEditDialogState
           : 'Μεταφορά ${_rows.length} εξοπλισμών σε τμήμα',
       availableDepartments: _activeDepartments(),
       involvesEquipment: true,
+      travellingPhones: const [],
     );
     if (target == null || !mounted) return;
 
@@ -352,6 +353,7 @@ class _BulkEquipmentEditDialogState
           headerLabel: 'Μεταφορά εξοπλισμών σε τμήμα',
           availableDepartments: _activeDepartments(),
           involvesEquipment: true,
+          travellingPhones: const [],
         );
         if (target == null || !mounted) return;
         transferTarget = target;

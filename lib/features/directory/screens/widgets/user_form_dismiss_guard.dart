@@ -92,7 +92,7 @@ class UserFormDismissGuard {
                 const SizedBox(height: 8),
                 for (final label in changes) Text('• $label'),
                 const SizedBox(height: 12),
-                const Text('Θέλεται να γίνει:'),
+                const Text('Θέλετε να γίνει:'),
               ],
             ),
           ),
@@ -209,9 +209,9 @@ class UserFormDismissGuard {
                 'Κλείνει αυτό το μήνυμα και σας γυρίζει στη φόρμα του '
                 'υπαλλήλου. Τίποτα δεν χάνεται και δεν ανοίγει τίποτα.',
             child: TextButton(
-              onPressed: () => Navigator.of(
-                ctx,
-              ).pop(_UserFormSideTripChoice.continueEditing),
+              onPressed: () =>
+                  Navigator.of(ctx)
+                      .pop(_UserFormSideTripChoice.continueEditing),
               child: const Text('Επιστροφή στη φόρμα'),
             ),
           ),

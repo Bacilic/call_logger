@@ -1,4 +1,5 @@
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/settings_service.dart';
@@ -16,6 +17,22 @@ final catalogValidationRulesProvider = FutureProvider<CatalogValidationRules>((
   final raw = await SettingsService().catalogs.getCatalogValidationRulesRaw();
   return CatalogValidationRules.fromRawJson(raw);
 });
+
+/// Οι κανόνες για διάλογο που ανοίγει με σκέτο [BuildContext], χωρίς `ref`.
+///
+/// Πριν φορτωθούν ισχύουν οι προεπιλογές — η ίδια πτώση με τις υπόλοιπες
+/// ροές. Το ίδιο και σε δέντρο χωρίς `ProviderScope`, όπως στα απομονωμένα
+/// τεστ διαλόγων: η εφαρμογή έχει πάντα ένα στη ρίζα της.
+CatalogValidationRules catalogValidationRulesOf(BuildContext context) {
+  final ProviderContainer container;
+  try {
+    container = ProviderScope.containerOf(context, listen: false);
+  } on StateError {
+    return const CatalogValidationRules();
+  }
+  return container.read(catalogValidationRulesProvider).value ??
+      const CatalogValidationRules();
+}
 
 /// Έτοιμη υπηρεσία ελέγχου πάνω στους φορτωμένους κανόνες.
 ///

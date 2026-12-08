@@ -13,9 +13,11 @@ import 'dart:io';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/operator_settings_repository.dart';
 import 'package:call_logger/core/database/settings_repository.dart';
+import 'package:call_logger/core/database/settings_secret_sealing.dart';
 import 'package:call_logger/core/models/app_permission.dart';
 import 'package:call_logger/core/models/operator.dart';
 import 'package:call_logger/core/services/current_operator.dart';
+import 'package:call_logger/core/services/overridable_settings.dart';
 import 'package:call_logger/core/services/permission_service.dart';
 import 'package:call_logger/features/database/models/database_backup_settings.dart';
 import 'package:call_logger/features/database/providers/database_backup_settings_provider.dart';
@@ -29,6 +31,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import '../../test_setup.dart';
+
+final String _geminiKey = OverridableSettingKeys.geminiApiKey.key;
 
 Operator _operator(int id, {bool isAdmin = false}) => Operator(
   id: id,
@@ -514,6 +518,61 @@ void main() {
       expect(result.isSaved, isFalse);
       expect(result.error, contains('συνδεδεμένος χρήστης'));
     });
+
+    test('χωρίς ρητή επιλογή, το προσωπικό κλειδί ΤΝ μένει έξω από το '
+        'αρχείο', () async {
+      final db = await DatabaseHelper.instance.database;
+      CurrentOperator.activate(_operator(943));
+      final repository = OperatorSettingsRepository(db);
+      await repository.setValue(943, 'kleidi', 'timi');
+      await repository.setValue(943, _geminiKey, 'AIza-dokimi');
+
+      final dir = Directory.systemTemp.createTempSync('profile_export_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final target = p.join(dir.path, 'profil.json');
+
+      await exportActiveOperatorSettings(pickSavePath: (_) async => target);
+
+      final payload =
+          jsonDecode(File(target).readAsStringSync()) as Map<String, dynamic>;
+      expect(payload['settings'], {'kleidi': 'timi'});
+    });
+
+    test(
+      'με ρητή επιλογή, το κλειδί μπαίνει σφραγισμένο — όχι ανοιχτό',
+      () async {
+        final db = await DatabaseHelper.instance.database;
+        CurrentOperator.activate(_operator(944));
+        await OperatorSettingsRepository(db)
+            .setValue(944, _geminiKey, 'AIza-dokimi');
+
+        final dir = Directory.systemTemp.createTempSync('profile_export_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final target = p.join(dir.path, 'profil.json');
+
+        await exportActiveOperatorSettings(
+          pickSavePath: (_) async => target,
+          includeSecrets: true,
+        );
+
+        final text = File(target).readAsStringSync();
+        final settings =
+            (jsonDecode(text) as Map<String, dynamic>)['settings']
+                as Map<String, dynamic>;
+        expect(settings[_geminiKey], startsWith(kSettingSealPrefix));
+        expect(text, isNot(contains('AIza-dokimi')));
+      },
+    );
+
+    test('ξέρει αν ο χρήστης έχει προσωπικά μυστικά για να ρωτήσει', () async {
+      final db = await DatabaseHelper.instance.database;
+      CurrentOperator.activate(_operator(945));
+      expect(await activeOperatorSecretLabels(), isEmpty);
+
+      await OperatorSettingsRepository(db)
+          .setValue(945, _geminiKey, 'AIza-dokimi');
+      expect(await activeOperatorSecretLabels(), ['Προσωπικό κλειδί ΤΝ']);
+    });
   });
 
   group('«Επαναφορά ρυθμίσεων» — εισαγωγή προφίλ', () {
@@ -633,6 +692,87 @@ void main() {
 
       expect(result.isRestored, isFalse);
       expect(result.error, isNotNull);
+    });
+
+    Future<String> exportWithSecretOf(int ownerId, Directory dir) async {
+      final db = await DatabaseHelper.instance.database;
+      CurrentOperator.activate(_operator(ownerId));
+      final repository = OperatorSettingsRepository(db);
+      await repository.setValue(ownerId, 'show_lamp_nav', 'false');
+      await repository.setValue(ownerId, _geminiKey, 'AIza-dokimi');
+      final target = p.join(dir.path, 'me_kleidi.json');
+      await exportActiveOperatorSettings(
+        pickSavePath: (_) async => target,
+        includeSecrets: true,
+      );
+      return target;
+    }
+
+    test('κλειδί στο αρχείο και έγκριση: επανέρχεται και δουλεύει', () async {
+      final db = await DatabaseHelper.instance.database;
+      final dir = Directory.systemTemp.createTempSync('profile_import_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = await exportWithSecretOf(961, dir);
+
+      CurrentOperator.activate(_operator(962));
+      ProfileSecretsOffer? asked;
+      final result = await importActiveOperatorSettings(
+        pickOpenPath: () async => file,
+        confirmSecrets: (offer) async {
+          asked = offer;
+          return true;
+        },
+      );
+
+      expect(asked?.ownerName, 'Χρήστης 961');
+      expect(asked?.labels, ['Προσωπικό κλειδί ΤΝ']);
+      expect(result.secrets, ProfileSecretsOutcome.restored);
+      expect(result.restoredCount, 2);
+      expect(
+        await OperatorSettingsRepository(db).getValue(962, _geminiKey),
+        'AIza-dokimi',
+        reason: 'Όχι διπλοσφραγισμένο: η ΤΝ πρέπει να το διαβάζει.',
+      );
+    });
+
+    test('κλειδί στο αρχείο και άρνηση: μένει έξω, οι υπόλοιπες '
+        'επανέρχονται', () async {
+      final db = await DatabaseHelper.instance.database;
+      final dir = Directory.systemTemp.createTempSync('profile_import_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = await exportWithSecretOf(963, dir);
+
+      CurrentOperator.activate(_operator(964));
+      final result = await importActiveOperatorSettings(
+        pickOpenPath: () async => file,
+        confirmSecrets: (_) async => false,
+      );
+
+      expect(result.secrets, ProfileSecretsOutcome.declined);
+      expect(result.restoredCount, 1);
+      expect(
+        await OperatorSettingsRepository(db).getValue(964, _geminiKey),
+        isNull,
+      );
+    });
+
+    test('αρχείο χωρίς κλειδί: καμία ερώτηση, και το λέει', () async {
+      final dir = Directory.systemTemp.createTempSync('profile_import_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = await writeExport(dir, {'show_lamp_nav': 'false'});
+
+      CurrentOperator.activate(_operator(965));
+      final result = await importActiveOperatorSettings(
+        pickOpenPath: () async => file,
+        confirmSecrets: (_) async => fail('Δεν έπρεπε να ρωτήσει.'),
+      );
+
+      expect(result.secrets, ProfileSecretsOutcome.notInFile);
+      expect(
+        restoredSecretsSentence(result),
+        contains('δεν περιείχε προσωπικά κλειδιά'),
+        reason: 'Ως τώρα το κλειδί χανόταν χωρίς καμία ένδειξη.',
+      );
     });
 
     test('ακύρωση: τίποτα δεν αλλάζει', () async {

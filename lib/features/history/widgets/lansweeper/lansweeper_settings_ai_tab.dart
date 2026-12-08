@@ -8,6 +8,7 @@ import '../../../../core/utils/secret_bearing_url.dart';
 import '../../providers/gemini_settings_provider.dart';
 import 'gemini_model_field.dart';
 import 'lansweeper_settings_card.dart';
+import '../../../../core/utils/background_task.dart';
 
 /// Καρτέλα «Τεχνητή Νοημοσύνη»: κλειδί/endpoint, συμπεριφορά και μοντέλα Gemini.
 class LansweeperSettingsAiTab extends ConsumerStatefulWidget {
@@ -43,7 +44,7 @@ class _LansweeperSettingsAiTabState
   @override
   void initState() {
     super.initState();
-    unawaited(_refreshPersonalKeyState());
+    runBackgroundTask(_refreshPersonalKeyState());
   }
 
   Future<void> _refreshPersonalKeyState() async {
@@ -112,9 +113,8 @@ class _LansweeperSettingsAiTabState
       children: [
         Text(
           'Απαιτείται για την αυτόματη πρόταση τίτλου/περιγραφής ticket.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         Align(
           alignment: Alignment.centerLeft,
@@ -174,9 +174,8 @@ class _LansweeperSettingsAiTabState
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               insecureEndpointWarning,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.error,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
             ),
           ),
       ],
@@ -199,7 +198,7 @@ class _LansweeperSettingsAiTabState
           ),
           value: geminiFallbackEnabled,
           onChanged: (v) {
-            unawaited(
+            runBackgroundTask(
               ref.read(geminiFallbackEnabledProvider.notifier).setEnabled(v),
             );
           },
@@ -213,7 +212,7 @@ class _LansweeperSettingsAiTabState
           ),
           value: ref.watch(geminiAutoResubmitEnabledProvider),
           onChanged: (v) {
-            unawaited(
+            runBackgroundTask(
               ref
                   .read(geminiAutoResubmitEnabledProvider.notifier)
                   .setEnabled(v),

@@ -11,6 +11,7 @@ import '../services/task_service.dart';
 import 'task_analytics_date_provider.dart';
 import 'task_analytics_provider.dart';
 import 'task_service_provider.dart';
+import '../../../core/utils/background_task.dart';
 
 class TaskFilterNotifier extends Notifier<TaskFilter> {
   @override
@@ -124,7 +125,9 @@ void refreshAfterTasksChanged(Ref ref) {
   ref.invalidate(totalTasksCountProvider);
   ref.invalidate(orphanCallsProvider);
   ref.invalidate(taskAnalyticsProvider);
-  unawaited(ref.read(taskAnalyticsDateProvider.notifier).refreshCreationSpan());
+  runBackgroundTask(
+    ref.read(taskAnalyticsDateProvider.notifier).refreshCreationSpan(),
+  );
 }
 
 /// Η ίδια [refreshAfterTasksChanged] για οθόνες, που κρατούν `WidgetRef` και

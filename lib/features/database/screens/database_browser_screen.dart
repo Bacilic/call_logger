@@ -24,6 +24,7 @@ import '../services/database_stats_service.dart';
 import '../widgets/database_label_dialog.dart';
 import '../widgets/database_stats_card.dart';
 import '../widgets/table_preview_grid.dart';
+import '../../../core/utils/background_task.dart';
 
 /// Πόσο ύψος κρατούν πάντα οι λίστες πινάκων, όσο κι αν ψηλώσει η κεφαλίδα.
 ///
@@ -430,7 +431,7 @@ class _DatabaseBrowserScreenState extends ConsumerState<DatabaseBrowserScreen> {
     // η εναλλαγή βάσης τη βρίσκει ζωντανή: το δέντρο δεν ξηλώνεται και οι
     // φορτωμένες γραμμές θα έμεναν εκεί, δείχνοντας βάση που δεν διαβάζουμε πια.
     ref.listen<int>(activeDatabaseGenerationProvider, (_, _) {
-      unawaited(_reloadAfterDatabaseSwitch());
+      runBackgroundTask(_reloadAfterDatabaseSwitch());
     });
     final zoomByTable = ref.watch(databaseBrowserZoomByTableProvider);
     final statsAsync = ref.watch(databaseBrowserStatsProvider);
@@ -674,7 +675,7 @@ class _DatabaseBrowserScreenState extends ConsumerState<DatabaseBrowserScreen> {
                               statsAsync: statsAsync,
                               expanded: _statsCardExpanded,
                               onToggleExpanded: () {
-                                unawaited(_toggleStatsCardExpanded());
+                                runBackgroundTask(_toggleStatsCardExpanded());
                               },
                               onEditLabel: (current) {
                                 unawaited(_editDatabaseLabel(current));

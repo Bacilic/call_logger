@@ -133,24 +133,7 @@ class _SmartEntityEquipmentFieldState extends State<SmartEntityEquipmentField> {
     });
   }
 
-  String _equipmentKey(EquipmentModel equipment) {
-    final code = equipment.code?.trim() ?? '';
-    if (code.isNotEmpty) {
-      return code;
-    }
-    return equipment.displayLabel.trim();
-  }
-
-  List<EquipmentModel> _dedupeEquipments(Iterable<EquipmentModel> list) {
-    final seen = <String>{};
-    final result = <EquipmentModel>[];
-    for (final equipment in list) {
-      if (seen.add(_equipmentKey(equipment))) {
-        result.add(equipment);
-      }
-    }
-    return result;
-  }
+  static const double _formLinkIconSize = 18;
 
   List<SmartEntityEquipmentSuggestion> _initialSuggestions(
     SmartEntitySelectorState header,
@@ -168,7 +151,7 @@ class _SmartEntityEquipmentFieldState extends State<SmartEntityEquipmentField> {
     if (normalized.isEmpty || lookupService == null) {
       return const [];
     }
-    return _dedupeEquipments(lookupService.searchEquipments(query));
+    return dedupeEquipments(lookupService.searchEquipments(query));
   }
 
   List<EquipmentModel> _equipmentKeyboardOptions(
@@ -365,6 +348,17 @@ class _SmartEntityEquipmentFieldState extends State<SmartEntityEquipmentField> {
                     optionsViewBuilder: (context, onSelected, options) {
                       final optionsList = options.toList();
                       final listTheme = Theme.of(context);
+                      // Ακουστικό στα μηχανήματα του κατόχου του τηλεφώνου ή
+                      // του καλούντα, όπως οι κάτοχοι στη λίστα του Καλούντα.
+                      final linkedKeys = equipmentLinkedToFormKeys(
+                        widget.header,
+                        widget.lookupService,
+                      );
+                      final isLinked = [
+                        for (final option in optionsList)
+                          linkedKeys.contains(equipmentDedupeKey(option)),
+                      ];
+                      final anyLinked = isLinked.contains(true);
                       return Align(
                         alignment: Alignment.topLeft,
                         child: Material(
@@ -409,6 +403,27 @@ class _SmartEntityEquipmentFieldState extends State<SmartEntityEquipmentField> {
                                       .colorScheme
                                       .primary
                                       .withValues(alpha: 0.12),
+                                  minLeadingWidth: _formLinkIconSize,
+                                  horizontalTitleGap: 8,
+                                  // Οι κωδικοί μένουν στοιχισμένοι: όταν
+                                  // σημαδεύεται έστω ένα, τα υπόλοιπα κρατούν
+                                  // κενή θέση στο ίδιο πλάτος.
+                                  leading: !anyLinked
+                                      ? null
+                                      : isLinked[index]
+                                      ? Icon(
+                                          Icons.call,
+                                          key: const ValueKey(
+                                            'equipment-row-form-link',
+                                          ),
+                                          size: _formLinkIconSize,
+                                          color: listTheme.colorScheme.primary,
+                                          semanticLabel:
+                                              'Του τηλεφώνου ή του καλούντα',
+                                        )
+                                      : const SizedBox(
+                                          width: _formLinkIconSize,
+                                        ),
                                   title: Text(label),
                                   onTap: () => onSelected(optionsList[index]),
                                 );

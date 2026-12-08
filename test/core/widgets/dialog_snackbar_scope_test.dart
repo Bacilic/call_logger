@@ -5,6 +5,7 @@
 
 import 'package:call_logger/core/widgets/dialog_snackbar_scope.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test_reporter.dart';
@@ -203,6 +204,64 @@ void main() {
     expect(find.text(_kMessage), findsOneWidget);
   });
 
+  // Εύρημα 05/12/2026 (φόρμα κατηγορίας): το φύλλο μηνυμάτων απλωνόταν σε όλη
+  // την οθόνη, έτρωγε το κλικ έξω και κρατούσε το Esc για τον εαυτό του. Οι
+  // φόρμες διάλεγαν ή μηνύματα μέσα στο παράθυρο ή κλείσιμο — ποτέ και τα δύο.
+  //   flutter test test/core/widgets/dialog_snackbar_scope_test.dart --plain-name "κλείσιμο του παραθύρου"
+  group('το κλείσιμο του παραθύρου περνά από το φύλλο μηνυμάτων', () {
+    testWidgets('κλείνει με κλικ έξω: το κλικ φτάνει στον φρουρό', (
+      tester,
+    ) async {
+      final guard = await _openGuardedDialog(tester, barrierDismissible: true);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(
+        guard.asked,
+        1,
+        reason: greekExpectMsg('Το κλικ έξω πρέπει να ρωτήσει τον φρουρό'),
+      );
+    });
+
+    testWidgets('κλείνει με κλικ έξω: το Esc φτάνει στον φρουρό', (
+      tester,
+    ) async {
+      final guard = await _openGuardedDialog(tester, barrierDismissible: true);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(
+        guard.asked,
+        1,
+        reason: greekExpectMsg('Το Esc πρέπει να ρωτήσει τον φρουρό'),
+      );
+    });
+
+    testWidgets('δεν κλείνει με κλικ έξω: ούτε κλικ ούτε Esc το αγγίζουν', (
+      tester,
+    ) async {
+      final guard = await _openGuardedDialog(tester, barrierDismissible: false);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(guard.asked, 0);
+      expect(find.text(_kShowButton), findsOneWidget);
+    });
+
+    testWidgets('το κλικ μέσα στο παράθυρο δεν το κλείνει', (tester) async {
+      final guard = await _openGuardedDialog(tester, barrierDismissible: true);
+
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      expect(guard.asked, 0);
+    });
+  });
+
   // Σε εφαρμογή γραφείου η ουρά παλιών μηνυμάτων είναι πάντα λάθος: ο
   // χρήστης θέλει να διαβάσει ό,τι αφορά την ΤΕΛΕΥΤΑΙΑ του ενέργεια. Όσο το
   // νέο μήνυμα έμπαινε στη σειρά πίσω από το προηγούμενο, ο διάλογος
@@ -262,6 +321,80 @@ void main() {
 }
 
 const Color _kStyledBackground = Color(0xFF7B1FA2);
+
+/// Μετρά πόσες φορές ζητήθηκε κλείσιμο από τη φόρμα.
+class _GuardCounter {
+  int asked = 0;
+}
+
+/// Ανοίγει φόρμα με φρουρό εξόδου και φύλλο μηνυμάτων, όπως οι φόρμες του
+/// Καταλόγου: πεδίο με εστίαση, ώστε το Esc να ξεκινά από μέσα της.
+Future<_GuardCounter> _openGuardedDialog(
+  WidgetTester tester, {
+  required bool barrierDismissible,
+}) async {
+  final guard = _GuardCounter();
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: FilledButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                barrierDismissible: barrierDismissible,
+                builder: (_) => _GuardedScopedDialog(guard),
+              ),
+              child: const Text(_kOpenButton),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text(_kOpenButton));
+  await tester.pumpAndSettle();
+  return guard;
+}
+
+class _GuardedScopedDialog extends StatefulWidget {
+  const _GuardedScopedDialog(this.guard);
+
+  final _GuardCounter guard;
+
+  @override
+  State<_GuardedScopedDialog> createState() => _GuardedScopedDialogState();
+}
+
+class _GuardedScopedDialogState extends State<_GuardedScopedDialog>
+    with DialogSnackbarHost {
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.guard.asked++;
+      },
+      child: DialogSnackbarScope(
+        messengerKey: dialogMessengerKey,
+        child: AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(width: 200, child: TextField(autofocus: true)),
+              FilledButton(
+                onPressed: () => showDialogSnackBar(
+                  const SnackBar(content: Text(_kMessage)),
+                ),
+                child: const Text(_kShowButton),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Διάλογος που στέλνει δύο διαφορετικά μηνύματα, το ένα μετά το άλλο.
 class _ScopedDialogWithTwoMessages extends StatefulWidget {

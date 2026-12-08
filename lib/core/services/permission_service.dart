@@ -65,4 +65,16 @@ class PermissionService {
     if (who == null) return true;
     return who.isAdmin;
   }
+
+  /// Ποιος εισάγει αναφορά εξοπλισμού του Lansweeper και αλλάζει τη διεύθυνσή
+  /// της — **μόνο ο διαχειριστής** (απόφαση Διευθυντή 08/12/2026). Τη
+  /// διασταύρωση και τις συγκρίσεις τις βλέπουν όλοι.
+  ///
+  /// Όπως και το [canManageOperators], **χωρίς ταυτότητα απαντά ναι**: ζώνη
+  /// ασφαλείας από λάθη, όχι κλειδαριά.
+  bool canImportLansweeperInventory({Operator? operator}) {
+    final who = operator ?? CurrentOperator.active;
+    if (who == null) return true;
+    return who.isAdmin;
+  }
 }

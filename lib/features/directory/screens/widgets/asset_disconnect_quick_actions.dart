@@ -34,8 +34,11 @@ class AssetDisconnectQuickActionsSection extends StatelessWidget {
     required this.session,
     required this.canKeepInDepartment,
     required this.onIntent,
+    this.mode = SharedAssetDisconnectMode.sharedAsset,
   });
 
+  /// Κρίνει τι υπόσχεται το «Παραμονή — όλα»: «ως κοινόχρηστα» ή «όπως είναι».
+  final SharedAssetDisconnectMode mode;
   final AssetDisconnectSession session;
   final bool canKeepInDepartment;
   final ValueChanged<AssetDisconnectQuickActionIntent> onIntent;
@@ -111,6 +114,7 @@ class AssetDisconnectQuickActionsSection extends StatelessWidget {
               tooltip: keepEverythingTooltip(
                 count: remaining,
                 departmentName: commonDept,
+                mode: mode,
               ),
               onTap: () =>
                   onIntent(AssetDisconnectQuickActionIntent.keepEverything),
@@ -182,6 +186,12 @@ Future<AssetDisconnectStandingDecision?> resolveAssetDisconnectQuickAction({
       // Μία απάντηση για όλα: αρκεί ΕΝΑ μηχάνημα στη λίστα για να φύγουν οι
       // εταιρείες από τους προορισμούς — αλλιώς θα το χρέωναν κι αυτό.
       involvesEquipment: affected.any((i) => !i.isPhone),
+      // Και αρκεί ΕΝΑ εσωτερικό του κέντρου μας για να μείνουν μόνο τμήματα
+      // του νοσοκομείου.
+      travellingPhones: [
+        for (final i in affected)
+          if (i.isPhone) i.value,
+      ],
       // Στη μαζική μεταφορά ΔΕΝ αποκλείεται κανένα τμήμα-πηγή: όταν τα στοιχεία
       // ανήκουν σε πολλά τμήματα, «μεταφορά εκεί που ήδη ανήκει» είναι ο
       // μόνος τρόπος να μείνει κάτι στη θέση του. Τα τμήματα που ΔΙΑΓΡΑΦΟΝΤΑΙ

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../../core/utils/file_path_identity.dart';
+
 import 'backup_location_hints.dart';
 
 /// Προειδοποιήσεις τοποθεσίας προορισμού backup σε σχέση με τη βάση.
@@ -14,17 +16,18 @@ class BackupDestinationLocationWarnings {
     required String databaseFilePath,
     required String destinationDirectory,
   }) {
-    final dbRaw = databaseFilePath.trim();
-    final destRaw = destinationDirectory.trim();
-    if (dbRaw.isEmpty || destRaw.isEmpty) return false;
+    // Η κοινή κανονική μορφή διαδρομής: πιάνει πεζά/κεφαλαία, και τις δύο
+    // καθέτους, και δικτυακές διαδρομές γραμμένες `//SRV/Share`.
+    final dbKey = filePathKey(databaseFilePath);
+    final destKey = filePathKey(destinationDirectory);
+    if (dbKey.isEmpty || destKey.isEmpty) return false;
 
-    final dbNorm = p.normalize(dbRaw);
-    final destNorm = p.normalize(destRaw);
-
-    final dbFolder = p.dirname(dbNorm);
-    if (p.equals(dbFolder, destNorm)) return true;
-    if (p.isWithin(dbFolder, destNorm)) return true;
-    return false;
+    final folderKey = p.dirname(dbKey);
+    if (destKey == folderKey) return true;
+    final prefix = folderKey.endsWith(p.separator)
+        ? folderKey
+        : '$folderKey${p.separator}';
+    return destKey.startsWith(prefix);
   }
 
   /// True αν και οι δύο διαδρομές έχουν γράμμα τόμου Windows και είναι ίδιο.

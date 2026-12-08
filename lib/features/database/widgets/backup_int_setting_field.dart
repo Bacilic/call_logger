@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/widgets/compact_tooltip.dart';
+import '../../../core/utils/background_task.dart';
 
 /// Το μήνυμα ορίων για μια τιμή — `null` όταν η τιμή είναι δεκτή.
 ///
@@ -102,7 +103,7 @@ class _BackupIntSettingFieldState extends State<BackupIntSettingField> {
     if (widget.focusNode.hasFocus) return;
     // Η αποθήκευση ψαλιδίζει και γράφει πίσω την τιμή που ίσχυσε· το σφάλμα
     // δεν έχει πια τι να δείξει.
-    unawaited(widget.onPersist());
+    runBackgroundTask(widget.onPersist());
     if (mounted && _error != null) setState(() => _error = null);
   }
 
@@ -159,8 +160,8 @@ class _BackupIntSettingFieldState extends State<BackupIntSettingField> {
                   vertical: 8,
                 ),
               ),
-              onEditingComplete: () => unawaited(widget.onPersist()),
-              onSubmitted: (_) => unawaited(widget.onPersist()),
+              onEditingComplete: () => runBackgroundTask(widget.onPersist()),
+              onSubmitted: (_) => runBackgroundTask(widget.onPersist()),
             ),
           ),
           Text(widget.trailingText, style: theme.textTheme.bodyLarge),

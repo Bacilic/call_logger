@@ -6,7 +6,9 @@ import 'package:file_picker/file_picker.dart';
 
 import '../../../core/database/database_helper.dart';
 import '../../../core/database/operator_settings_repository.dart';
+import '../../../core/database/settings_secret_sealing.dart';
 import '../../../core/services/current_operator.dart';
+import '../../../core/services/overridable_settings.dart';
 import '../../../core/services/profile_settings.dart';
 import '../../../core/utils/json_document.dart';
 import '../../../core/utils/file_picker_session.dart';
@@ -41,16 +43,49 @@ class ProfileSettingsExportResult {
   bool get isSaved => path != null;
 }
 
+/// Πώς λέγεται κάθε προσωπικό μυστικό στον χρήστη.
+///
+/// Ποια ρύθμιση **είναι** μυστικό δεν αποφασίζεται εδώ: το λέει ο κατάλογος
+/// [kSealedOperatorSettingKeys], ο ίδιος που κρατά το σφράγισμα στη βάση. Ένα
+/// νέο μυστικό που δηλώνεται εκεί καλύπτεται αυτόματα από τον διακόπτη του
+/// αντιγράφου και την ερώτηση της επαναφοράς· εδώ απλώς αποκτά όνομα.
+final Map<String, String> _secretLabels = {
+  OverridableSettingKeys.geminiApiKey.key: 'Προσωπικό κλειδί ΤΝ',
+};
+
+String _secretLabelOf(String key) => _secretLabels[key] ?? 'Μυστικό «$key»';
+
+List<String> _secretLabelsIn(Iterable<String> keys) => [
+  for (final key in keys)
+    if (kSealedOperatorSettingKeys.contains(key)) _secretLabelOf(key),
+];
+
+/// Τα προσωπικά μυστικά που έχει δηλώσει ο συνδεδεμένος χρήστης, με τα
+/// ονόματά τους — κενή λίστα όταν δεν έχει κανένα (και τότε δεν υπάρχει τι να
+/// ρωτηθεί πριν από το αντίγραφο).
+Future<List<String>> activeOperatorSecretLabels() async {
+  final operatorId = CurrentOperator.active?.id;
+  if (operatorId == null) return const [];
+  final db = await DatabaseHelper.instance.database;
+  final settings = await OperatorSettingsRepository(db)
+      .getAllForOperator(operatorId);
+  return _secretLabelsIn(settings.keys);
+}
+
 /// «Αντίγραφο μόνο του προφίλ μου» — το αντίγραφο του απλού χρήστη
 /// (κλειδωμένη απόφαση Φάσης 0: το πλήρες αντίγραφο βάσης είναι μόνο του
 /// διαχειριστή).
 ///
-/// Γράφει σε αρχείο JSON όλες τις προσωπικές ρυθμίσεις του συνδεδεμένου
-/// χρήστη, όπως ζουν στη βάση — ό,τι έχει αποκτήσει ως τώρα. Επιστρέφει τη
-/// διαδρομή, ή «ακύρωση»/σφάλμα σε απλά ελληνικά.
+/// Γράφει σε αρχείο JSON τις προσωπικές ρυθμίσεις του συνδεδεμένου χρήστη,
+/// όπως ζουν στη βάση. Τα προσωπικά μυστικά (κλειδιά, κωδικοί) μπαίνουν
+/// **μόνο** με [includeSecrets], και τότε στη σφραγισμένη τους μορφή: το
+/// αρχείο ταξιδεύει (στικάκι, email, συνάδελφος) και το μυστικό δεν φεύγει
+/// από τη βάση χωρίς ρητή επιλογή. Επιστρέφει τη διαδρομή, ή «ακύρωση»/σφάλμα
+/// σε απλά ελληνικά.
 Future<ProfileSettingsExportResult> exportActiveOperatorSettings({
   ProfileExportSavePathPicker pickSavePath = _pickSavePathWithSystemDialog,
   DateTime? now,
+  bool includeSecrets = false,
 }) async {
   final operator = CurrentOperator.active;
   if (operator?.id == null) {
@@ -64,6 +99,20 @@ Future<ProfileSettingsExportResult> exportActiveOperatorSettings({
     final db = await DatabaseHelper.instance.database;
     final settings = await OperatorSettingsRepository(db)
         .getAllForOperator(operator!.id!);
+    if (!includeSecrets) {
+      settings.removeWhere(
+        (key, _) => kSealedOperatorSettingKeys.contains(key),
+      );
+    } else {
+      // Παλιά εγγραφή, γραμμένη πριν μπει το σφράγισμα, μπορεί να είναι ακόμη
+      // ανοιχτή στη βάση· στο αρχείο βγαίνει πάντα σφραγισμένη.
+      for (final key in kSealedOperatorSettingKeys) {
+        final stored = settings[key];
+        if (stored != null && !isSealedSettingValue(stored)) {
+          settings[key] = sealSettingValue(stored);
+        }
+      }
+    }
 
     final safeName = operator.displayName.trim().replaceAll(
       RegExp(r'[<>:"/\\|?*]'),
@@ -102,19 +151,85 @@ Future<String?> _pickOpenPathWithSystemDialog() async {
   return file?.path;
 }
 
+/// Τι έγινε με τα προσωπικά μυστικά του αρχείου κατά την επαναφορά.
+enum ProfileSecretsOutcome {
+  /// Το αρχείο δεν είχε μυστικά — φτιάχτηκε χωρίς αυτά.
+  notInFile,
+
+  /// Ο χρήστης τα δέχτηκε και μπήκαν στο προφίλ του.
+  restored,
+
+  /// Ο χρήστης αρνήθηκε· οι υπόλοιπες ρυθμίσεις επανήλθαν κανονικά.
+  declined,
+
+  /// Ο χρήστης τα δέχτηκε, αλλά η τιμή στο αρχείο ήταν αλλοιωμένη.
+  unreadable,
+}
+
+/// Η ερώτηση πριν μπουν ξένα (ή δικά μας) μυστικά στο προφίλ.
+class ProfileSecretsOffer {
+  const ProfileSecretsOffer({required this.ownerName, required this.labels});
+
+  /// Ποιος έφτιαξε το αρχείο, όπως γράφεται μέσα του.
+  final String ownerName;
+
+  /// Τα ονόματα των μυστικών που περιέχει.
+  final List<String> labels;
+}
+
+/// Ρωτά τον χρήστη αν θα μπουν τα μυστικά του αρχείου στο προφίλ του.
+typedef ProfileSecretsConfirmer = Future<bool> Function(
+  ProfileSecretsOffer offer,
+);
+
 /// Αποτέλεσμα εισαγωγής: πόσες ρυθμίσεις επανήλθαν, ή γιατί δεν έγινε.
 class ProfileSettingsImportResult {
-  const ProfileSettingsImportResult._({this.restoredCount, this.error});
+  const ProfileSettingsImportResult._({
+    this.restoredCount,
+    this.error,
+    this.secrets = ProfileSecretsOutcome.notInFile,
+    this.secretLabels = const [],
+  });
 
-  const ProfileSettingsImportResult.restored(int count)
-    : this._(restoredCount: count);
+  const ProfileSettingsImportResult.restored(
+    int count, {
+    ProfileSecretsOutcome secrets = ProfileSecretsOutcome.notInFile,
+    List<String> secretLabels = const [],
+  }) : this._(
+         restoredCount: count,
+         secrets: secrets,
+         secretLabels: secretLabels,
+       );
   const ProfileSettingsImportResult.cancelled() : this._();
   const ProfileSettingsImportResult.failed(String error) : this._(error: error);
 
   final int? restoredCount;
   final String? error;
 
+  /// Τι έγινε με τα μυστικά του αρχείου.
+  final ProfileSecretsOutcome secrets;
+
+  /// Τα ονόματα των μυστικών του αρχείου (κενή όταν δεν είχε).
+  final List<String> secretLabels;
+
   bool get isRestored => restoredCount != null;
+}
+
+/// Η φράση του μηνύματος επαναφοράς για τα μυστικά — ώστε ο χρήστης να ξέρει
+/// πάντα αν το κλειδί του επανήλθε, αντί να το ανακαλύψει όταν η ΤΝ αρχίσει
+/// να χρησιμοποιεί σιωπηλά το κοινό κλειδί.
+String restoredSecretsSentence(ProfileSettingsImportResult result) {
+  final labels = result.secretLabels.join(', ');
+  return switch (result.secrets) {
+    ProfileSecretsOutcome.notInFile =>
+      'Το αντίγραφο δεν περιείχε προσωπικά κλειδιά. Αν είχατε δικό σας, '
+          'δηλώστε το ξανά.',
+    ProfileSecretsOutcome.restored => 'Επανήλθε και: $labels.',
+    ProfileSecretsOutcome.declined => 'Δεν μπήκε στο προφίλ σας: $labels.',
+    ProfileSecretsOutcome.unreadable =>
+      'Δεν επανήλθε, γιατί στο αρχείο ήταν αλλοιωμένο: $labels. Δηλώστε το '
+          'ξανά.',
+  };
 }
 
 /// Επαναφέρει τις προσωπικές ρυθμίσεις του συνδεδεμένου χρήστη από αρχείο που
@@ -126,8 +241,14 @@ class ProfileSettingsImportResult {
 ///
 /// Ρυθμίσεις που δεν αναγνωρίζονται (π.χ. από παλαιότερη έκδοση) αγνοούνται
 /// σιωπηλά: ένα άγνωστο κλειδί δεν είναι λόγος να χαθεί όλη η επαναφορά.
+///
+/// **Μυστικά:** αν το αρχείο περιέχει προσωπικά μυστικά, μπαίνουν μόνο αν το
+/// [confirmSecrets] απαντήσει «ναι» — αλλιώς ο συνάδελφος που παίρνει το
+/// αρχείο ως αφετηρία θα αποκτούσε σιωπηλά το κλειδί (και τη χρέωση) του
+/// άλλου. Χωρίς [confirmSecrets] η απάντηση είναι «όχι».
 Future<ProfileSettingsImportResult> importActiveOperatorSettings({
   ProfileImportOpenPathPicker pickOpenPath = _pickOpenPathWithSystemDialog,
+  ProfileSecretsConfirmer? confirmSecrets,
 }) async {
   final operator = CurrentOperator.active;
   if (operator?.id == null) {
@@ -161,22 +282,65 @@ Future<ProfileSettingsImportResult> importActiveOperatorSettings({
       );
     }
 
+    // Η ερώτηση γίνεται ΠΡΙΝ γραφτεί οτιδήποτε: η απάντηση αλλάζει μόνο τα
+    // μυστικά, αλλά μια επαναφορά που σταματά στη μέση για να ρωτήσει θα
+    // άφηνε το προφίλ μισογραμμένο.
+    final secretKeys = [
+      for (final key in settings.keys)
+        if (kSealedOperatorSettingKeys.contains(key)) key,
+    ];
+    final secretLabels = _secretLabelsIn(secretKeys);
+    var secretsOutcome = ProfileSecretsOutcome.notInFile;
+    if (secretKeys.isNotEmpty) {
+      final owner = decoded['user'];
+      final accepted =
+          await confirmSecrets?.call(
+            ProfileSecretsOffer(
+              ownerName: owner is String ? owner : '',
+              labels: secretLabels,
+            ),
+          ) ??
+          false;
+      secretsOutcome = accepted
+          ? ProfileSecretsOutcome.restored
+          : ProfileSecretsOutcome.declined;
+    }
+
     // Μόνο κλειδιά που η τρέχουσα έκδοση αναγνωρίζει ως προσωπικά.
     final known = {for (final k in ProfileSettingKeys.all) k.key};
     final db = await DatabaseHelper.instance.database;
     final repository = OperatorSettingsRepository(db);
     var restored = 0;
     for (final entry in settings.entries) {
-      if (!known.contains(entry.key)) continue;
+      final isSecret = kSealedOperatorSettingKeys.contains(entry.key);
+      if (isSecret) {
+        if (secretsOutcome != ProfileSecretsOutcome.restored) continue;
+      } else if (!known.contains(entry.key)) {
+        continue;
+      }
       final value = entry.value;
       if (value == null) {
         await repository.deleteValue(operator!.id!, entry.key);
+      } else if (isSecret) {
+        // Στο αρχείο το μυστικό είναι σφραγισμένο, και η εγγραφή σφραγίζει
+        // ξανά: χωρίς ξεσφράγισμα εδώ θα έμενε διπλοσφραγισμένο, δηλαδή
+        // άχρηστο, με την οθόνη να δείχνει ότι «υπάρχει κλειδί».
+        final plain = unsealSettingValue(value.toString());
+        if (plain == null) {
+          secretsOutcome = ProfileSecretsOutcome.unreadable;
+          continue;
+        }
+        await repository.setValue(operator!.id!, entry.key, plain);
       } else {
         await repository.setValue(operator!.id!, entry.key, value.toString());
       }
       restored++;
     }
-    return ProfileSettingsImportResult.restored(restored);
+    return ProfileSettingsImportResult.restored(
+      restored,
+      secrets: secretsOutcome,
+      secretLabels: secretLabels,
+    );
   } catch (e) {
     return ProfileSettingsImportResult.failed(
       'Η επαναφορά δεν ολοκληρώθηκε: $e',

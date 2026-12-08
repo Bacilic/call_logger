@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,6 +21,7 @@ import '../../features/tasks/providers/task_notifications_provider.dart';
 import '../providers/history_audit_immersive_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/current_operator.dart';
+import '../utils/background_task.dart';
 
 /// Εκκαθάριση των caches που κρατούν **προσωπικές ρυθμίσεις του προηγούμενου
 /// χρήστη**, μετά από «Αλλαγή χρήστη».
@@ -116,22 +115,22 @@ void invalidateOperatorScopedCaches(
     // τον πίνακα μπροστά στα μάτια του χρήστη (αναφορά 20/08/2026). Η βάση δεν
     // άλλαξε — μόνο οι προτιμήσεις προβολής — οπότε ξαναδιαβάζονται μόνο αυτές
     // και τα δεδομένα μένουν στη θέση τους.
-    unawaited(
+    runBackgroundTask(
       ref
           .read(directoryProvider.notifier)
           .reloadColumnLayoutForCurrentOperator(),
     );
-    unawaited(
+    runBackgroundTask(
       ref
           .read(equipmentDirectoryProvider.notifier)
           .reloadColumnLayoutForCurrentOperator(),
     );
-    unawaited(
+    runBackgroundTask(
       ref
           .read(departmentDirectoryProvider.notifier)
           .reloadColumnLayoutForCurrentOperator(),
     );
-    unawaited(
+    runBackgroundTask(
       ref
           .read(categoryDirectoryProvider.notifier)
           .reloadColumnLayoutForCurrentOperator(),

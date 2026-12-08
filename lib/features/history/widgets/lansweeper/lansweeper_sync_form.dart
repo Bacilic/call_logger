@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/services/lansweeper_identity_diagnosis.dart';
+import '../../../../core/services/lansweeper_requester_directory_search.dart';
 import '../../../../core/services/lansweeper_requester_resolution.dart';
 import '../../../../core/services/lansweeper_ticket_submit_config.dart';
 import '../../../../core/widgets/compact_tooltip.dart';
@@ -9,6 +10,7 @@ import '../../../../core/widgets/lexicon_spell_text_form_field.dart';
 import '../../../../core/widgets/resizable_text_area.dart';
 import '../../../../core/widgets/spell_check_controller.dart';
 import '../../../../core/widgets/app_asset_image.dart';
+import 'lansweeper_requester_search_field.dart';
 
 /// Διαβάθμιση εγκυρότητας αιτούντα: εντάξει / ύποπτος τομέας / λάθος μορφή.
 enum _RequesterSeverity { ok, suspect, invalid }
@@ -71,6 +73,7 @@ class LansweeperSyncForm extends ConsumerWidget {
     this.requesterCandidates = const [],
     this.selectedRequesterUsername,
     this.onRequesterChanged,
+    this.requesterSearch,
     this.referenceDomain,
     super.key,
   });
@@ -122,6 +125,10 @@ class LansweeperSyncForm extends ConsumerWidget {
   /// Ποιος είναι επιλεγμένος· κενό = «χωρίς αιτούντα».
   final String? selectedRequesterUsername;
   final ValueChanged<String>? onRequesterChanged;
+
+  /// Αναζήτηση «Χρέωση σε…» για ticket χωρίς αιτούντα· `null` = δεν
+  /// προσφέρεται σε αυτή την οθόνη.
+  final List<LansweeperDirectoryMatch> Function(String query)? requesterSearch;
 
   static Color cooldownRemainingColor(int seconds) {
     if (seconds > 30) return Colors.red;
@@ -388,6 +395,19 @@ class LansweeperSyncForm extends ConsumerWidget {
       ],
     );
 
+    final selectedRequester = (selectedRequesterUsername ?? '').trim();
+    // Αιτών από την αναζήτηση δεν ανήκει στη λίστα του τμήματος: η λίστα
+    // κρύβεται και τη θέση της παίρνει η ετικέτα «Χρέωση σε…» με το ✕.
+    final showRequesterPicker =
+        requesterCandidates.isNotEmpty &&
+        (selectedRequester.isEmpty ||
+            requesterCandidates.any(
+              (c) => c.account.username == selectedRequester,
+            ));
+    final search = requesterSearch;
+    final showRequesterSearch =
+        search != null && onRequesterChanged != null && autoParties != null;
+
     final formConfig = config;
     final fieldWidgets = <Widget>[];
     if (formConfig != null) {
@@ -431,15 +451,14 @@ class LansweeperSyncForm extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(
               'Φόρμα καταχώρησης Lansweeper',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w600),
             ),
             if (autoParties != null) ...[
               const SizedBox(height: 4),
               _buildAutoPartiesLine(context),
             ],
-            if (requesterCandidates.isNotEmpty) ...[
+            if (showRequesterPicker) ...[
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 key: const ValueKey('lansweeper_requester_picker'),
@@ -511,6 +530,13 @@ class LansweeperSyncForm extends ConsumerWidget {
                     : (value) => onRequesterChanged!(value ?? ''),
               ),
             ],
+            if (showRequesterSearch) ...[
+              LansweeperRequesterSearchField(
+                search: search,
+                selectedUsername: selectedRequester,
+                onSelected: onRequesterChanged!,
+              ),
+            ],
             const SizedBox(height: 8),
             LexiconSpellTextFormField(
               controller: titleController,
@@ -536,8 +562,7 @@ class LansweeperSyncForm extends ConsumerWidget {
               minLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Λύση',
-                hintText:
-                    'Προστίθεται ως σημείωση (Note) στο ticket — ΟΧΙ στην περιγραφή.',
+                hintText: 'Προστίθεται ως σημείωση (Note) στο ticket — ΟΧΙ στην περιγραφή.',
                 border: OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/utils/mixed_script_search_warning.dart';
 import '../../../core/utils/search_text_normalizer.dart';
 
 /// Επιλογή για το [AuditFilterAutocomplete]: αποθηκευμένη τιμή + ετικέτα UI.
@@ -324,6 +325,9 @@ class _AuditFilterAutocompleteState extends State<AuditFilterAutocomplete> {
         enabled: widget.enabled,
         decoration: InputDecoration(
           labelText: widget.labelText,
+          // Το πεδίο ξαναχτίζεται σε κάθε πλήκτρο (_onTextChanged).
+          errorText: mixedScriptSearchWarning(_controller.text),
+          errorMaxLines: 2,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           isDense: true,
           suffixIcon: _controller.text.trim().isEmpty

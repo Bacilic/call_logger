@@ -221,35 +221,62 @@ Future<DepartmentDeletionUndoRecord> buildDepartmentDeletionUndoRecord(
   );
 }
 
+/// Τι μετακινεί μια απόφαση μεταφοράς: υπάλληλο, τηλέφωνο ή εξοπλισμό.
+enum _TransferKind { employee, phone, equipment }
+
+/// **Κάθε** απόφαση μεταφοράς του σχεδίου, με τη σειρά που τις πήρε ο χρήστης.
+///
+/// Η μοναδική απαρίθμηση των αποφάσεων: τη διαβάζουν και η αναίρεση
+/// ([requestedNewDepartmentNames]) και το μήνυμα
+/// ([summarizeDepartmentDeletionTransfers]). Όσο η καθεμιά απαριθμούσε μόνη
+/// της, το μήνυμα ξεχνούσε όσα μένουν πίσω και τους διαγραφόμενους υπαλλήλους,
+/// και ένα νέο τμήμα δημιουργούνταν χωρίς να ονομαστεί. Νέο είδος απόφασης
+/// μπαίνει **εδώ**, και το βλέπουν και οι δύο.
+Iterable<(_TransferKind, SharedAssetTransferTarget)> _planTransfers(
+  DepartmentDeletionPlan plan,
+) sync* {
+  Iterable<(_TransferKind, SharedAssetTransferTarget)> batch(
+    SharedAssetDisconnectBatchResult result,
+  ) sync* {
+    for (final t in result.phoneTransfers.values) {
+      yield (_TransferKind.phone, t);
+    }
+    for (final t in result.equipmentTransfers.values) {
+      yield (_TransferKind.equipment, t);
+    }
+  }
+
+  for (final t in plan.employeeBatch.transfers.values) {
+    yield (_TransferKind.employee, t);
+  }
+  yield* batch(plan.sharedBatch);
+  for (final left in plan.leftBehind) {
+    yield* batch(left.phoneBatch);
+    yield* batch(left.equipmentBatch);
+  }
+  for (final deleted in plan.deletedEmployees) {
+    yield* batch(deleted.phoneBatch);
+    yield* batch(deleted.equipmentBatch);
+  }
+}
+
+/// Το όνομα νέου τμήματος που ζητά ο προορισμός, ή `null` (υπάρχον ή κενό).
+String? _requestedNewName(SharedAssetTransferTarget target) {
+  final newName = target.newDepartmentName?.trim();
+  return newName == null || newName.isEmpty ? null : newName;
+}
+
 /// Τα ονόματα των **νέων** τμημάτων που ζήτησε ο χρήστης ως προορισμούς
 /// μεταφοράς, σε όλες τις αποφάσεις του σχεδίου.
 ///
 /// Κάποιο μπορεί να υπάρχει ήδη στη βάση· το ποια δημιουργήθηκαν πραγματικά το
 /// κρίνει η [executeDepartmentDeletion], ώστε η αναίρεση να σβήσει μόνο αυτά.
 Set<String> requestedNewDepartmentNames(List<DepartmentDeletionPlan> plans) {
-  final names = <String>{};
-  void collect(SharedAssetTransferTarget target) {
-    final newName = target.newDepartmentName?.trim();
-    if (newName == null || newName.isEmpty) return;
-    names.add(newName);
-  }
-
-  for (final plan in plans) {
-    plan.employeeBatch.transfers.values.forEach(collect);
-    plan.sharedBatch.phoneTransfers.values.forEach(collect);
-    plan.sharedBatch.equipmentTransfers.values.forEach(collect);
-    for (final left in plan.leftBehind) {
-      left.phoneBatch.phoneTransfers.values.forEach(collect);
-      left.equipmentBatch.equipmentTransfers.values.forEach(collect);
-    }
-    for (final deleted in plan.deletedEmployees) {
-      deleted.phoneBatch.phoneTransfers.values.forEach(collect);
-      deleted.phoneBatch.equipmentTransfers.values.forEach(collect);
-      deleted.equipmentBatch.phoneTransfers.values.forEach(collect);
-      deleted.equipmentBatch.equipmentTransfers.values.forEach(collect);
-    }
-  }
-  return names;
+  return {
+    for (final plan in plans)
+      for (final (_, target) in _planTransfers(plan))
+        ?_requestedNewName(target),
+  };
 }
 
 /// Η ίδια η εγγραφή απέτυχε, οπότε καμία αλλαγή δεν έγινε (μία συναλλαγή).
@@ -323,28 +350,26 @@ summarizeDepartmentDeletionTransfers(
   final targets = <String, DepartmentTransferTarget>{};
   var transferredPhones = false;
   var transferredEquipment = false;
-  void collect(SharedAssetTransferTarget target) {
-    final newName = target.newDepartmentName?.trim();
-    if (newName != null && newName.isNotEmpty) {
-      targets['new:$newName'] = (name: newName, isNew: true);
-    } else if (target.departmentId != null) {
-      final name = departmentName(target.departmentId!)?.trim() ?? '';
-      targets['id:${target.departmentId}'] = (
-        name: name.isEmpty ? 'τμήμα' : name,
-        isNew: false,
-      );
-    }
-  }
-
   for (final plan in plans) {
-    plan.employeeBatch.transfers.values.forEach(collect);
-    if (plan.sharedBatch.phoneTransfers.isNotEmpty) {
-      transferredPhones = true;
-      plan.sharedBatch.phoneTransfers.values.forEach(collect);
-    }
-    if (plan.sharedBatch.equipmentTransfers.isNotEmpty) {
-      transferredEquipment = true;
-      plan.sharedBatch.equipmentTransfers.values.forEach(collect);
+    for (final (kind, target) in _planTransfers(plan)) {
+      switch (kind) {
+        case _TransferKind.phone:
+          transferredPhones = true;
+        case _TransferKind.equipment:
+          transferredEquipment = true;
+        case _TransferKind.employee:
+          break;
+      }
+      final newName = _requestedNewName(target);
+      if (newName != null) {
+        targets['new:$newName'] = (name: newName, isNew: true);
+      } else if (target.departmentId != null) {
+        final name = departmentName(target.departmentId!)?.trim() ?? '';
+        targets['id:${target.departmentId}'] = (
+          name: name.isEmpty ? 'τμήμα' : name,
+          isNew: false,
+        );
+      }
     }
   }
   return (

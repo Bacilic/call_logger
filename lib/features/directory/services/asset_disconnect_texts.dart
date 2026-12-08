@@ -19,6 +19,9 @@ String assetKindPhrase({
   required bool isPhone,
   required SharedAssetDisconnectMode mode,
 }) {
+  if (isPhone && mode == SharedAssetDisconnectMode.hospitalInternalPhone) {
+    return 'εσωτερικού τηλεφώνου';
+  }
   final isPersonal = isPhone
       ? mode == SharedAssetDisconnectMode.personalPhone
       : mode == SharedAssetDisconnectMode.personalEquipment;
@@ -61,6 +64,16 @@ String disconnectDialogContent({
   String? personalPhoneUserDisplayName,
   DepartmentKind sourceDepartmentKind = DepartmentKind.hospital,
 }) {
+  if (isPhone && mode == SharedAssetDisconnectMode.hospitalInternalPhone) {
+    final dept = sourceDepartmentName?.trim() ?? '';
+    final holders = personalPhoneUserDisplayName?.trim() ?? '';
+    final whose = holders.isEmpty
+        ? 'είναι κοινόχρηστο του τμήματος'
+        : 'το έχει: $holders';
+    return 'Το «$dept» δεν θα είναι πια τμήμα του νοσοκομείου, και εκεί δεν '
+        'χτυπά εσωτερικό του κέντρου μας. Το εσωτερικό $value $whose.'
+        '\n\nΕπιλέξτε ενέργεια:';
+  }
   if (isPhone && mode == SharedAssetDisconnectMode.personalPhone) {
     final userPart = _personalEmployeeQuotedLabel(
       personalPhoneUserDisplayName: personalPhoneUserDisplayName,
@@ -88,6 +101,9 @@ String keepInDepartmentLabel(
   SharedAssetDisconnectMode mode, {
   String? sourceDepartmentName,
 }) {
+  if (mode == SharedAssetDisconnectMode.hospitalInternalPhone) {
+    return 'Μένει όπως είναι';
+  }
   final dept = sourceDepartmentName?.trim() ?? '';
   if (dept.isNotEmpty) {
     return 'Παραμονή στο $dept';
@@ -109,6 +125,10 @@ String keepInDepartmentTooltip(
   SharedAssetDisconnectMode mode, {
   String? sourceDepartmentName,
 }) {
+  if (mode == SharedAssetDisconnectMode.hospitalInternalPhone) {
+    return 'Ο αριθμός μένει εκεί που είναι — π.χ. όταν η αλλαγή Είδους '
+        'διορθώνει λάθος χαρακτηρισμό. Καμία άλλη ερώτηση για αυτό.';
+  }
   final dept = sourceDepartmentName?.trim() ?? '';
   final where = dept.isEmpty ? 'στο τμήμα του' : 'στο «$dept»';
   return 'Το στοιχείο μένει $where ως κοινόχρηστο και δεν διαγράφεται. '
@@ -141,7 +161,12 @@ String deleteEverythingTooltip({required int count, required String scope}) {
 String keepEverythingTooltip({
   required int count,
   required String departmentName,
+  SharedAssetDisconnectMode mode = SharedAssetDisconnectMode.sharedAsset,
 }) {
+  if (mode == SharedAssetDisconnectMode.hospitalInternalPhone) {
+    return 'Και τα $count ${_itemWord(count)} μένουν όπως είναι. Δεν '
+        'διαγράφεται τίποτα και δεν θα ερωτηθείτε ξανά.';
+  }
   return 'Και τα $count ${_itemWord(count)} μένουν στο «$departmentName» ως '
       'κοινόχρηστα. Δεν διαγράφεται τίποτα και δεν θα ερωτηθείτε ξανά.';
 }

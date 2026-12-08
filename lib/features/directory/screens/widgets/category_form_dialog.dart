@@ -1,5 +1,6 @@
 import '../../../../core/widgets/dialog_snackbar_scope.dart';
 import '../../../../core/widgets/draggable_dialog_shell.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/database/database_helper.dart';
@@ -21,6 +22,27 @@ class CategoryFormDialog extends StatefulWidget {
 
   final CategoryModel? initialCategory;
   final CategoryDirectoryNotifier notifier;
+
+  /// Ο μοναδικός τρόπος ανοίγματος της φόρμας.
+  ///
+  /// Το Esc του Flutter κλείνει διάλογο μόνο όταν το κλικ έξω επιτρέπεται·
+  /// με κλειστό εμπόδιο το Esc δεν φτάνει ποτέ στον φρουρό της φόρμας. Γι' αυτό
+  /// το εμπόδιο μένει ανοιχτό και ο φρουρός (`PopScope`) αποφασίζει: με
+  /// γραμμένο κείμενο ρωτά, χωρίς κείμενο κλείνει.
+  static Future<void> show(
+    BuildContext context, {
+    CategoryModel? initialCategory,
+    required CategoryDirectoryNotifier notifier,
+  }) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => CategoryFormDialog(
+        initialCategory: initialCategory,
+        notifier: notifier,
+      ),
+    );
+  }
 
   @override
   State<CategoryFormDialog> createState() => _CategoryFormDialogState();
@@ -89,16 +111,16 @@ class _CategoryFormDialogState extends State<CategoryFormDialog>
                 const SizedBox(height: 8),
                 for (final label in changes) Text('• $label'),
                 const SizedBox(height: 12),
-                const Text('Θέλεται να γίνει:'),
+                const Text('Θέλετε να γίνει:'),
               ],
             ),
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(
-              ctx,
-            ).pop(_CategoryFormDismissChoice.continueEditing),
+            onPressed: () =>
+                Navigator.of(ctx)
+                    .pop(_CategoryFormDismissChoice.continueEditing),
             child: const Text('Επεξεργασία'),
           ),
           TextButton(
@@ -143,6 +165,19 @@ class _CategoryFormDialogState extends State<CategoryFormDialog>
     showDialogSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Κλείνει τον διάλογο μετά από προσθήκη. Αν η προσθήκη επανέφερε διαγραμμένη
+  /// κατηγορία, το μήνυμα πάει στην οθόνη από κάτω — μέσα στον διάλογο θα
+  /// χανόταν μαζί του.
+  void _closeAfterAdd({required bool restored}) {
+    if (restored) {
+      closeDialogWithSnackBar<void>(
+        SnackBar(content: Text(kCategoryRestoredFromDeletedUserMessage)),
+      );
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _onSave() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -164,12 +199,7 @@ class _CategoryFormDialogState extends State<CategoryFormDialog>
       try {
         final restored = await widget.notifier.addCategory(t);
         if (!mounted) return;
-        if (restored) {
-          showDialogSnackBar(
-            SnackBar(content: Text(kCategoryRestoredFromDeletedUserMessage)),
-          );
-        }
-        Navigator.of(context).pop();
+        _closeAfterAdd(restored: restored);
       } catch (e) {
         _showError('$e');
       }
@@ -212,17 +242,13 @@ class _CategoryFormDialogState extends State<CategoryFormDialog>
     try {
       if (choice == _EditSaveChoice.rename) {
         await widget.notifier.renameCategory(initId, t);
+        if (!mounted) return;
+        Navigator.of(context).pop();
       } else {
         final restored = await widget.notifier.addCategory(t);
         if (!mounted) return;
-        if (restored) {
-          showDialogSnackBar(
-            SnackBar(content: Text(kCategoryRestoredFromDeletedUserMessage)),
-          );
-        }
+        _closeAfterAdd(restored: restored);
       }
-      if (!mounted) return;
-      Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
       _showError('$e');
@@ -268,14 +294,16 @@ class _CategoryFormDialogState extends State<CategoryFormDialog>
 
   @override
   Widget build(BuildContext context) {
-    return DialogSnackbarScope(
-      messengerKey: dialogMessengerKey,
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) async {
-          if (didPop) return;
-          await _requestClose();
-        },
+    // Το φύλλο μηνυμάτων κρατά τα μηνύματα της φόρμας πάνω από το σκούρο
+    // φόντο, και δίνει πίσω στον φρουρό το κλικ έξω και το Esc.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        await _requestClose();
+      },
+      child: DialogSnackbarScope(
+        messengerKey: dialogMessengerKey,
         child: DraggableDialogShell(
           title: Text(_isEdit ? 'Επεξεργασία κατηγορίας' : 'Νέα κατηγορία'),
           builder: (titleHandle) => AlertDialog(

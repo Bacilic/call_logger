@@ -3,6 +3,9 @@
 //
 //   flutter test test/features/directory/building_map/plan/widgets/floor_plan_object_kinds_dialog_test.dart
 
+import 'dart:io';
+import 'dart:isolate';
+
 import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/floor_plan_objects_repository.dart';
 import 'package:call_logger/core/models/floor_plan_object_kind.dart';
@@ -37,17 +40,32 @@ void main() {
   ///
   /// Με [until], συνεχίζει ώσπου να εμφανιστεί ό,τι περιμένει το τεστ (ως 50
   /// γύρους): στην πλήρη σουίτα η βάση απαντά αργότερα από ό,τι μόνη της.
+  ///
+  /// Όσο γυρίζει ο δείκτης φόρτωσης, ο γύρος δίνει μόνο χρόνο στη βάση και
+  /// ζωγραφίζει ένα καρέ: ο δείκτης δεν «ησυχάζει» ποτέ, οπότε η αναμονή για
+  /// ησυχία θα έληγε με «pumpAndSettle timed out» σε φορτωμένο μηχάνημα.
   Future<void> settle(WidgetTester tester, {Finder? until}) async {
-    for (var i = 0; i < (until == null ? 3 : 50); i++) {
-      if (until != null && i >= 3 && until.evaluate().isNotEmpty) return;
+    final loading = find.byType(CircularProgressIndicator);
+    var settledRounds = 0;
+    for (var i = 0; i < 50; i++) {
+      final waitingFor = until != null && until.evaluate().isEmpty;
+      if (settledRounds >= 3 && !waitingFor) return;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 30)),
       );
+      if (loading.evaluate().isNotEmpty) {
+        await tester.pump();
+        continue;
+      }
       await tester.pumpAndSettle();
+      settledRounds++;
     }
   }
 
-  Future<void> pumpDialog(WidgetTester tester) async {
+  Future<void> pumpDialog(
+    WidgetTester tester, {
+    FloorPlanObjectsRepository? repository,
+  }) async {
     // Το χαμηλότερο παράθυρο που επιτρέπει η εφαρμογή: το προεπιλεγμένο των
     // τεστ (600 ύψος) είναι κάτω από αυτό.
     tester.view.physicalSize = const Size(1280, 640);
@@ -60,7 +78,7 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: FloorPlanObjectKindsDialog(
-              repository: repo,
+              repository: repository ?? repo,
               floorLabel: (id) => id == 1 ? 'Ισόγειο' : '1ος',
             ),
           ),
@@ -307,4 +325,24 @@ void main() {
     final kinds = await tester.runAsync(repo.listKinds);
     expect(kinds!.single.kind.showInfo, isFalse);
   });
+
+  testWidgets('αργή βάση στο άνοιγμα: το τεστ περιμένει τη λίστα, όχι το '
+      '«ησύχασε» ενός δείκτη που γυρίζει', (tester) async {
+    await pumpDialog(tester, repository: _SlowListRepository(db));
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.textContaining('Δεν υπάρχει ακόμη κανένα είδος'), findsOne);
+  });
+}
+
+/// Η βάση όπως στην πλήρη σουίτα: η λίστα ειδών φτάνει σε πραγματικό χρόνο
+/// πολύ αργότερα από τα 30 ms που αφήνει ένας γύρος αναμονής.
+class _SlowListRepository extends FloorPlanObjectsRepository {
+  _SlowListRepository(super.db);
+
+  @override
+  Future<List<FloorPlanObjectKindUsage>> listKinds() async {
+    await Isolate.run(() => sleep(const Duration(milliseconds: 200)));
+    return super.listKinds();
+  }
 }

@@ -23,6 +23,9 @@ enum CatalogFindingType {
 
   /// Ίδιος στόχος απομακρυσμένης σύνδεσης σε δύο ή περισσότερα μηχανήματα.
   duplicateRemoteTarget,
+
+  /// Όνομα και επώνυμο γραμμένα ανάποδα — «Όνομα: Ψαρρά, Επώνυμο: Ελένη».
+  reversedName,
 }
 
 /// Οι κάρτες που δέχονται «Σωστό»: η σύμπτωση μπορεί να είναι αληθινή, και
@@ -33,6 +36,10 @@ enum CatalogFindingType {
 const Set<CatalogFindingType> kAcceptableCatalogFindingTypes = {
   CatalogFindingType.phoneEquipmentCode,
   CatalogFindingType.nameConflict,
+  // Το «Σωστό» δένεται με τον υπάλληλο ΚΑΙ με τον συνδυασμό ονόματος και
+  // επωνύμου (το `subject`): η «Μαργαρίτα Ελένη» που κρίθηκε σωστή δεν
+  // σωπαίνει την «Ψαρρά Ελένη», ούτε τον εαυτό της αν αλλάξει το όνομα.
+  CatalogFindingType.reversedName,
 };
 
 /// Μία εμπλεκόμενη εγγραφή ενός ευρήματος.
@@ -137,6 +144,11 @@ class CatalogValidationFinding {
 
   /// Αληθές όταν το εύρημα είναι διένεξη μεταξύ εγγραφών.
   bool get isConflict => records.length > 1;
+
+  /// Εμφανίζεται ως κάρτα (με χρονοσφραγίδες και κουμπιά απόφασης) αντί για
+  /// απλή γραμμή: οι διενέξεις, και όσα δέχονται «Σωστό» ακόμη κι αν
+  /// αφορούν μία μόνο εγγραφή.
+  bool get showsAsCard => isConflict || acceptKey != null;
 
   /// Η κύρια εγγραφή — στους ανά-πεδίο κανόνες η μοναδική.
   CatalogFindingRecord get primary => records.first;

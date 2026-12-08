@@ -10,6 +10,7 @@
 //
 //   flutter test test/core/database/old_database/lamp_search_cache_invalidation_test.dart
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:call_logger/core/database/old_database/lamp_database_provider.dart';
@@ -25,6 +26,27 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../test_reporter.dart';
+
+/// Μετρά πόσες φορές διαβάζεται η βάση για τη μνήμη αναζήτησης· με [gate]
+/// κρατά την ανάγνωση σε αναμονή, ώστε να συμβεί κάτι όσο αυτή «τρέχει».
+class _CountingLampProvider implements LampDatabaseProvider {
+  int opens = 0;
+  Completer<void>? gate;
+
+  @override
+  Future<Database> open(
+    String path, {
+    LampDatabaseMode mode = LampDatabaseMode.read,
+  }) async {
+    opens++;
+    final pending = gate;
+    if (pending != null) await pending.future;
+    return LampDatabaseProvider.instance.open(path, mode: mode);
+  }
+
+  @override
+  Future<void> close() => LampDatabaseProvider.instance.close();
+}
 
 void main() {
   sqfliteFfiInit();
@@ -194,4 +216,47 @@ void main() {
       ),
     );
   });
+
+  test('αναζήτηση ενώ χτίζεται η μνήμη στο παρασκήνιο δεν την ξαναχτίζει', () async {
+    final provider = _CountingLampProvider();
+    final repository = OldEquipmentRepository(databaseProvider: provider);
+
+    // Η οθόνη ξεκινά το χτίσιμο και δεν το περιμένει· ο χρήστης ψάχνει αμέσως.
+    final preload = repository.preloadSearchCache(dbPath);
+    expect(await searchAssetHits(repository), 2);
+    await preload;
+
+    expect(
+      provider.opens,
+      1,
+      reason: greekExpectMsg(
+        'Η αναζήτηση περιμένει το χτίσιμο που ήδη τρέχει — η βάση δεν '
+        'διαβάζεται δεύτερη φορά',
+      ),
+    );
+  });
+
+  test(
+    'μνήμη που άρχισε πριν από αλλαγή στη βάση δεν χρησιμοποιείται μετά',
+    () async {
+      final provider = _CountingLampProvider()..gate = Completer<void>();
+      final repository = OldEquipmentRepository(databaseProvider: provider);
+
+      final preload = repository.preloadSearchCache(dbPath);
+      // Όσο χτίζεται, ένας οδηγός επίλυσης γράφει στη βάση και την ακυρώνει.
+      repository.invalidateSearchCache(dbPath);
+      provider.gate!.complete();
+      await preload;
+
+      await searchAssetHits(repository);
+      expect(
+        provider.opens,
+        2,
+        reason: greekExpectMsg(
+          'Το χτίσιμο είχε ξεκινήσει πριν από την αλλαγή· η αναζήτηση πρέπει '
+          'να ξαναδιαβάσει τη βάση, όχι να δείξει το παλιό στιγμιότυπο',
+        ),
+      );
+    },
+  );
 }

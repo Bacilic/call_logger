@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'directory_conflict_dialog.dart';
 
 import '../../../../core/database/audit_service.dart';
@@ -90,12 +91,11 @@ class DepartmentFormSave {
       );
     } on StateError catch (e) {
       if (!host.mounted) return;
-      ScaffoldMessenger.of(
-        host.context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(host.messageContext)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e, st) {
       if (!host.mounted) return;
-      showDatabasePersistenceErrorSnackBar(host.context, e, st);
+      showDatabasePersistenceErrorSnackBar(host.messageContext, e, st);
     }
   }
 
@@ -164,7 +164,7 @@ class DepartmentFormSave {
     );
     if (!host.mounted) return null;
     if (!saved) {
-      showDirectorySaveCancelledSnackBar(host.context);
+      showDirectorySaveCancelledSnackBar(host.messageContext);
       return null;
     }
     await sharedPlan?.write();
@@ -172,7 +172,7 @@ class DepartmentFormSave {
     return sharedPlan?.shared ?? input.shared;
   }
 
-  /// Οι τρεις ερωτήσεις των κοινόχρηστων της επεξεργασίας, με σειρά —
+  /// Οι τέσσερις ερωτήσεις των κοινόχρηστων της επεξεργασίας, με σειρά —
   /// **χωρίς** καμία εγγραφή: ούτε τα νέα τμήματα μεταφοράς, που
   /// δημιουργούνται μέσα στην [write], μαζί με την υπόλοιπη αποθήκευση.
   /// Επιστρέφει τι θα γραφτεί και την εγγραφή που το κάνει· `null` =
@@ -212,18 +212,45 @@ class DepartmentFormSave {
           );
     if (!canOwnEquipment && (personal == null || !host.mounted)) return null;
 
+    // 4. Τα εσωτερικά του κέντρου μας, όταν το τμήμα φεύγει από το νοσοκομείο:
+    // εκεί δεν χτυπά τετραψήφιο δικό μας.
+    final internals = await host.sharedLinks
+        .applyKindLeavesHospitalInternalPhones(
+          departmentId: departmentId,
+          departmentName: name,
+          departmentPhones: confirmed.sharedPhones,
+        );
+    if (internals == null || !host.mounted) return null;
+    // Ό,τι μεταφέρεται ή καταργείται φεύγει και από τα κοινόχρηστα της
+    // καρτέλας — αλλιώς η φόρμα θα το έδειχνε ακόμη εδώ.
+    final leavingInternals = {
+      ...internals.phoneTransfers.keys,
+      ...internals.phonesToDelete,
+    };
+    final sharedPhones = [
+      for (final p in confirmed.sharedPhones)
+        if (!leavingInternals.contains(p.trim())) p,
+    ];
+
     Future<void> write() => host.widget.notifier.updateDepartmentSharedAssets(
       departmentId,
-      sharedPhones: confirmed.sharedPhones,
+      sharedPhones: sharedPhones,
       sharedEquipmentCodes: confirmed.sharedEquipmentCodes,
       phonesToMoveFromUsers: resolved.phonesToMoveFromUsers,
       equipmentToMoveFromUsers: resolved.equipmentToMoveFromUsers,
-      phoneTransfers: confirmed.phoneTransfers,
+      phoneTransfers: {
+        ...confirmed.phoneTransfers,
+        ...internals.phoneTransfers,
+      },
       equipmentTransfers: {
         ...confirmed.equipmentTransfers,
         if (personal != null) ...personal.equipmentTransfers,
       },
-      phonesToSoftDelete: confirmed.phonesToDelete,
+      phonesToSoftDelete: [
+        ...confirmed.phonesToDelete,
+        ...internals.phonesToDelete,
+      ],
+      phoneHoldersToUnlink: internals.phoneHoldersToUnlink,
       equipmentToSoftDelete: [
         ...confirmed.equipmentToDelete,
         if (personal != null) ...personal.equipmentToDelete,
@@ -231,10 +258,7 @@ class DepartmentFormSave {
       equipmentOwnersToUnlink: personal?.equipmentOwnersToUnlink ?? const {},
     );
     return (
-      shared: (
-        phones: confirmed.sharedPhones,
-        equipment: confirmed.sharedEquipmentCodes,
-      ),
+      shared: (phones: sharedPhones, equipment: confirmed.sharedEquipmentCodes),
       write: write,
     );
   }
@@ -282,9 +306,8 @@ class DepartmentFormSave {
     // `model` έχει ήδη `id: null` και `isDeleted: false`.
     await host.widget.notifier.addDepartment(model);
     final db = await DatabaseHelper.instance.database;
-    final did = await DepartmentRepository(
-      db,
-    ).getOrCreateDepartmentIdByName(input.name);
+    final did = await DepartmentRepository(db)
+        .getOrCreateDepartmentIdByName(input.name);
     if (did == null) {
       return (
         phones: resolved.acceptedPhones,

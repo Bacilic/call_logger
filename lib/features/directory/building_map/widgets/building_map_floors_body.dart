@@ -23,6 +23,7 @@ import 'map_rotation_pod.dart';
 import 'department_selection_overlay.dart';
 import 'views/building_map_edit_layout.dart';
 import 'views/building_map_view_layout.dart';
+import '../../../../core/utils/background_task.dart';
 
 /// Φορτώνει την λίστα ορόφων και συνθέτει τα layouts προβολής / επεξεργασίας και τον καμβά.
 class BuildingMapFloorsBody extends ConsumerStatefulWidget {
@@ -141,10 +142,12 @@ class _BuildingMapFloorsBodyState extends ConsumerState<BuildingMapFloorsBody> {
           }
         } else if (!controller.appliedInitialFloorSync) {
           controller.appliedInitialFloorSync = true;
-          Future.microtask(() async {
-            await controller.syncSheetSelection(floors, initial: true);
-            if (mounted) setState(() {});
-          });
+          runBackgroundTask(
+            Future.microtask(() async {
+              await controller.syncSheetSelection(floors, initial: true);
+              if (mounted) setState(() {});
+            }),
+          );
         }
 
         BuildingMapFloor? current;

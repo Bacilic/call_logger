@@ -26,6 +26,7 @@ import '../utils/task_completion_summary.dart';
 import '../utils/task_deleted_links.dart';
 import '../../../core/utils/calendar_day.dart';
 import '../ui/task_due_picker.dart';
+import '../../../core/utils/background_task.dart';
 
 /// Ψευδο-κωδικός για το chip «Προεπιλογή ρυθμίσεων» — δεν αποθηκεύεται πουθενά,
 /// χρησιμεύει μόνο για να ξεχωρίζει το chip μέσα στη σειρά.
@@ -100,7 +101,10 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
 
   /// Λόγος της νέας αναβολής — ξεχωριστός από τις σημειώσεις των παλιών.
   late final SpellCheckController _snoozeReasonController;
-  late int _priority;
+
+  /// `null` = η εκκρεμότητα δεν είχε ποτέ προτεραιότητα· το πεδίο δείχνει
+  /// «Κανονική», αλλά η αποθήκευση δεν γράφει 0 αν ο χρήστης δεν διάλεξε.
+  late int? _priority;
 
   /// Ο υπεύθυνος της εκκρεμότητας· `null` = «Χωρίς ανάθεση» (μένει σε όποιον
   /// την άνοιξε).
@@ -114,7 +118,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
   /// Αποθηκευμένες τιμές για επαναφορά όταν η επιλογή γυρίσει σε
   /// «Παραμένει ολοκληρωμένη»: πεδίο που έπαψε να φαίνεται ή να επιτρέπεται
   /// δεν αποθηκεύει κρυφά ό,τι πρόλαβε να πειραχτεί.
-  late final int _originalPriority;
+  late final int? _originalPriority;
   late final DateTime _originalDue;
 
   static const List<int> _priorityValues = [0, 1, 2];
@@ -155,7 +159,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
         .map((e) => SpellCheckController()..text = e.note ?? '')
         .toList();
     _snoozeReasonController = SpellCheckController();
-    _priority = t?.priority ?? 0;
+    _priority = t == null ? 0 : t.priority;
     _assignedOperatorId = t?.assignedOperatorId;
     _userPickedDue = t != null;
     _dueDate =
@@ -171,17 +175,19 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.task != null || _userPickedDue) return;
-      ref.read(taskSettingsConfigProvider.future).then((c) {
-        if (!mounted || widget.task != null || _userPickedDue) return;
-        setState(() {
-          _dueDate = ref
-              .read(taskServiceProvider)
-              .calculateNextDueDate(
-                c,
-                option: TaskSettingsConfig.kOptionDefault,
-              );
-        });
-      });
+      runBackgroundTask(
+        ref.read(taskSettingsConfigProvider.future).then((c) {
+          if (!mounted || widget.task != null || _userPickedDue) return;
+          setState(() {
+            _dueDate = ref
+                .read(taskServiceProvider)
+                .calculateNextDueDate(
+                  c,
+                  option: TaskSettingsConfig.kOptionDefault,
+                );
+          });
+        }),
+      );
     });
   }
 
@@ -290,12 +296,10 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
       return t.isEmpty ? null : t;
     }
 
-    final typedDescription = _descriptionController.text.trim();
-    // Ο δείκτης γρήγορης καταχώρησης επιστρέφει στη θέση του: η φόρμα τον
-    // έκρυψε, δεν τον κατάργησε.
-    final descriptionToSave = (widget.task?.isQuickAdd ?? false)
-        ? Task.withQuickAddTag(typedDescription)
-        : (typedDescription.isEmpty ? null : typedDescription);
+    final descriptionToSave = Task.descriptionFromForm(
+      widget.task,
+      _descriptionController.text,
+    );
 
     final result =
         widget.task?.withFormValues(
@@ -514,7 +518,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
   Widget _buildPriorityField() {
     final field = DropdownButtonFormField<int>(
       key: ValueKey('task_priority_${_closedMode.name}'),
-      initialValue: _priority.clamp(0, 2),
+      initialValue: (_priority ?? 0).clamp(0, 2),
       decoration: const InputDecoration(
         labelText: 'Προτεραιότητα',
         border: OutlineInputBorder(),

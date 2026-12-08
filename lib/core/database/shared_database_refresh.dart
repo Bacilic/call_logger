@@ -209,11 +209,11 @@ final sharedDatabaseChangeWatcherProvider =
 
       // Μόλις κλείσει ο τελευταίος διάλογος, η κρατημένη ανανέωση εκτελείται
       // αμέσως — ο χρήστης βλέπει την αλήθεια χωρίς να περιμένει τον κύκλο.
-      final previous = tracker.onAllClosed;
-      tracker.onAllClosed = () => watcher.flushPending();
+      void flushPending() => watcher.flushPending();
+      tracker.addAllClosedListener(flushPending);
 
       ref.onDispose(() {
-        tracker.onAllClosed = previous;
+        tracker.removeAllClosedListener(flushPending);
         watcher.dispose();
       });
       return watcher;

@@ -36,11 +36,21 @@ class ModalRouteTracker extends NavigatorObserver {
     return null;
   }
 
-  /// Καλείται όταν κλείσει ο **τελευταίος** ανοιχτός διάλογος.
+  /// Όσοι περιμένουν να κλείσει ο **τελευταίος** ανοιχτός διάλογος.
   ///
-  /// Έτσι μια κρατημένη ανανέωση εκτελείται με το που ελευθερώνεται ο χρήστης,
-  /// αντί να περιμένει τον επόμενο κύκλο του φρουρού.
-  VoidCallback? onAllClosed;
+  /// Έτσι μια κρατημένη ανανέωση ή ειδοποίηση εκτελείται με το που
+  /// ελευθερώνεται ο χρήστης, αντί να περιμένει τον επόμενο κύκλο της.
+  ///
+  /// **Λίστα και όχι μία θέση:** ακούνε και η ανανέωση της κοινόχρηστης βάσης
+  /// και οι ειδοποιήσεις της κύριας οθόνης. Με μία θέση, ο δεύτερος που
+  /// γραφόταν έσβηνε σιωπηλά τον πρώτο.
+  final List<VoidCallback> _allClosedListeners = <VoidCallback>[];
+
+  void addAllClosedListener(VoidCallback listener) =>
+      _allClosedListeners.add(listener);
+
+  void removeAllClosedListener(VoidCallback listener) =>
+      _allClosedListeners.remove(listener);
 
   /// Ο ανοιχτός διάλογος αντέχει ανανέωση **όσο** αυτή η συνθήκη είναι αληθής.
   ///
@@ -70,7 +80,10 @@ class ModalRouteTracker extends NavigatorObserver {
 
   void _release(Route<dynamic> route) {
     if (!_open.remove(route)) return;
-    if (_open.isEmpty) onAllClosed?.call();
+    if (_open.isNotEmpty) return;
+    for (final listener in List.of(_allClosedListeners)) {
+      listener();
+    }
   }
 
   @override

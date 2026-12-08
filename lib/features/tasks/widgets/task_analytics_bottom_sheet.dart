@@ -28,6 +28,7 @@ import '../providers/task_analytics_date_provider.dart';
 import '../providers/task_analytics_provider.dart';
 import '../utils/task_analytics_texts.dart';
 import 'equal_height_card_grid.dart';
+import '../../../core/utils/greek_number_format.dart';
 
 class TaskAnalyticsBottomSheet extends ConsumerWidget {
   const TaskAnalyticsBottomSheet({super.key});
@@ -272,7 +273,7 @@ class _TaskAnalyticsBody extends StatelessWidget {
                     title: 'Ολοκληρωμένες',
                     value: '${summary.closedInRangeCount}',
                     subtitle:
-                        'Ποσοστό ολοκλήρωσης: ${summary.completionRateInRange.toStringAsFixed(1)}%',
+                        'Ποσοστό ολοκλήρωσης: ${formatDecimalEl(summary.completionRateInRange, 1)}%',
                     color: _palette.emerald,
                     icon: Icons.task_alt_outlined,
                     sparkline: summary.sparklineClosed,
@@ -281,23 +282,23 @@ class _TaskAnalyticsBody extends StatelessWidget {
                     title: 'Ακυρωμένες',
                     value: '${summary.cancelledInRangeCount}',
                     subtitle:
-                        'Ποσοστό ακύρωσης: ${summary.cancellationRateInRange.toStringAsFixed(1)}%',
+                        'Ποσοστό ακύρωσης: ${formatDecimalEl(summary.cancellationRateInRange, 1)}%',
                     color: _palette.criticalRed,
                     icon: Icons.cancel_outlined,
                     sparkline: summary.sparklineCancelled,
                   ),
                   _KpiCard(
                     title: 'Ποσοστό καθυστερήσεων',
-                    value: '${summary.overdueRateActive.toStringAsFixed(1)}%',
+                    value: '${formatDecimalEl(summary.overdueRateActive, 1)}%',
                     subtitle:
-                        'Ενεργές: ${summary.overdueRateActive.toStringAsFixed(1)}% | Εύρος: ${summary.overdueRateRange.toStringAsFixed(1)}%',
+                        'Ενεργές: ${formatDecimalEl(summary.overdueRateActive, 1)}% | Εύρος: ${formatDecimalEl(summary.overdueRateRange, 1)}%',
                     color: _palette.criticalRed,
                     icon: Icons.warning_amber_rounded,
                     sparkline: summary.sparklineOverdue,
                   ),
                   _KpiCard(
                     title: 'Δείκτης αναβολών',
-                    value: summary.avgSnoozesPerTask.toStringAsFixed(2),
+                    value: formatDecimalEl(summary.avgSnoozesPerTask, 2),
                     subtitle:
                         'Μ. χρόνος ολοκλήρωσης: ${formatTaskAnalyticsDuration(summary.avgCompletionSeconds)}',
                     color: _palette.softAmber,
@@ -679,7 +680,7 @@ class _OriginDonutChart extends StatelessWidget {
                           color:
                               colors[slice.origin] ?? const Color(0xFF94A3B8),
                           value: slice.count.toDouble(),
-                          title: '${slice.percent.toStringAsFixed(0)}%',
+                          title: '${formatDecimalEl(slice.percent, 0)}%',
                           // Σε στενή φέτα το ποσοστό δεν χωράει και πατά στις
                           // γειτονικές· διαβάζεται από το υπόμνημα.
                           showTitle: slice.percent >= _minPercentForSliceTitle,
@@ -715,7 +716,7 @@ class _OriginDonutChart extends StatelessWidget {
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         Text(
-                          '${dominant.percent.toStringAsFixed(1)}%',
+                          '${formatDecimalEl(dominant.percent, 1)}%',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: const Color(0xFF64748B)),
                         ),
@@ -754,7 +755,7 @@ class _OriginDonutChart extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '${slice.count} · ${slice.percent.toStringAsFixed(1)}%',
+                        '${slice.count} · ${formatDecimalEl(slice.percent, 1)}%',
                       ),
                     ],
                   ),
@@ -881,10 +882,8 @@ class _InsightsCard extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: const Color(0xFF1E293B),
-                height: 1.4,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: const Color(0xFF1E293B), height: 1.4),
             ),
           ),
         ],

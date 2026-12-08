@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:call_logger/core/database/calls_search_index.dart';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/audit_service.dart';
+import 'package:call_logger/core/database/phone_repository.dart';
+import 'package:call_logger/core/database/user_repository.dart';
+import 'package:call_logger/features/directory/services/asset_disconnect_models.dart';
+import 'package:call_logger/features/directory/services/department_left_behind_assets.dart';
 import 'package:call_logger/features/database/models/database_integrity_finding.dart';
 import 'package:call_logger/features/database/models/integrity_fix_models.dart';
 import 'package:call_logger/features/database/services/database_integrity_fix_service.dart';
@@ -437,6 +441,66 @@ void main() {
       expect(details, contains('Κουζίνα'));
     });
 
+    // Ό,τι δεν ακολουθεί τον υπάλληλο σε εταιρεία γράφεται μαζί με την
+    // ανάθεση (απόφαση 03/12/2026: μεταφορά ή κατάργηση).
+    test(
+      'ανάθεση σε εταιρεία: το εσωτερικό πάει στο τμήμα που διαλέχτηκε',
+      () async {
+        final db = await DatabaseHelper.instance.database;
+        final companyId = await db.insert('departments', {
+          'name': 'DataMed',
+          'name_key': 'datamed',
+          'kind': 'company',
+          'is_deleted': 0,
+        });
+        final hospitalId = await db.insert('departments', {
+          'name': 'Γραμματεία ΤΕΠ',
+          'name_key': 'γραμματεια τεπ',
+          'is_deleted': 0,
+        });
+        final userId = await db.insert('users', {
+          'first_name': 'Βαρβάρα',
+          'last_name': 'Τεχνικού',
+          'department_id': null,
+          'is_deleted': 0,
+        });
+        await UserRepository(db).replaceUserPhones(userId, ['2534']);
+
+        final findings = await checkService.runCheck(
+          IntegrityCheckType.usersWithoutDepartment,
+        );
+        final mine = findings.firstWhere((f) => f.affectedId == userId);
+
+        final result = await fixService.applyFix(
+          mine,
+          IntegrityFixAssignDepartment(
+            companyId,
+            leftBehind: [
+              DepartmentEmployeeLeftBehind(
+                userId: userId,
+                phoneBatch: SharedAssetDisconnectBatchResult(
+                  phoneTransfers: {
+                    '2534': SharedAssetTransferTarget.existing(hospitalId),
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+        expect(result.success, isTrue);
+
+        final phones = PhoneRepository(db);
+        expect(await phones.holderUserIds('2534'), isEmpty);
+        expect(await phones.sharedDepartmentIds('2534'), {hospitalId});
+        final user = await db.query(
+          'users',
+          where: 'id = ?',
+          whereArgs: [userId],
+        );
+        expect(user.single['department_id'], companyId);
+      },
+    );
+
     test('soft deletes user without department', () async {
       final db = await DatabaseHelper.instance.database;
       final userId = await db.insert('users', {
@@ -546,6 +610,60 @@ void main() {
       );
       expect(audits, isNotEmpty);
     });
+
+    test(
+      'assigns equipment with hard-missing department to an active one',
+      () async {
+        final db = await DatabaseHelper.instance.database;
+        final storeId = await db.insert('departments', {
+          'name': 'Αποθήκη Fix Equipment',
+          'name_key': 'αποθηκη fix equipment',
+          'is_deleted': 0,
+        });
+        final equipmentId = await db.insert('equipment', {
+          'code_equipment': 'EQ-FIX-ASSIGN-DEPT',
+          'department_id': 990302,
+          'is_deleted': 0,
+        });
+
+        final findings = await checkService.runCheck(
+          IntegrityCheckType.equipmentInvalidDepartment,
+        );
+        final mine = findings
+            .where((f) => f.affectedId == equipmentId)
+            .toList();
+        expect(mine, hasLength(1));
+
+        final result = await fixService.applyFix(
+          mine.first,
+          IntegrityFixAssignDepartment(storeId),
+        );
+        expect(result.success, isTrue);
+
+        final row = await db.query(
+          'equipment',
+          where: 'id = ?',
+          whereArgs: [equipmentId],
+        );
+        expect(
+          row.first['department_id'],
+          storeId,
+          reason: 'Το μηχάνημα μένει χρεωμένο σε τμήμα — δεν γίνεται ορφανό',
+        );
+
+        final after = await checkService.runCheck(
+          IntegrityCheckType.equipmentInvalidDepartment,
+        );
+        expect(after.where((f) => f.affectedId == equipmentId), isEmpty);
+
+        final audits = await db.query(
+          'audit_log',
+          where: 'action = ? AND entity_id = ?',
+          whereArgs: [DatabaseHelper.auditActionIntegrityFix, equipmentId],
+        );
+        expect(audits, isNotEmpty);
+      },
+    );
 
     test('clears department floor and map placement columns', () async {
       final db = await DatabaseHelper.instance.database;

@@ -132,13 +132,50 @@ void main() {
       );
     });
 
-    // Με δύο προορισμούς το μήνυμα θα γινόταν κατάλογος.
-    test('δύο προορισμοί δεν ονομάζονται', () {
+    // Με δύο προορισμούς το μήνυμα θα γινόταν κατάλογος· ονομάζονται μόνο
+    // όσα τμήματα δημιούργησε η διαγραφή, γιατί αυτά ο χρήστης δεν τα ήξερε.
+    test('με δύο προορισμούς ονομάζεται μόνο το νέο τμήμα', () {
       expect(
         departmentDeletionSummaryMessage(
           displayNames: 'Ακτινολογικό',
           deletedCount: 1,
           transferTargets: const [target, (name: 'Παθολογικό', isNew: true)],
+          transferredEmployees: true,
+          transferredEquipment: false,
+          transferredPhones: false,
+          fallbackMessage: 'δεν πρέπει να φανεί',
+        ),
+        'Το τμήμα Ακτινολογικό διαγράφηκε. Τα στοιχεία μεταφέρθηκαν σε άλλα '
+        'τμήματα. Δημιουργήθηκε το νέο τμήμα Παθολογικό.',
+      );
+    });
+
+    test('με πολλά νέα τμήματα ονομάζονται όλα, στον πληθυντικό', () {
+      expect(
+        departmentDeletionSummaryMessage(
+          displayNames: 'Ακτινολογικό',
+          deletedCount: 1,
+          transferTargets: const [
+            target,
+            (name: 'Παθολογικό', isNew: true),
+            (name: 'Αρχείο', isNew: true),
+          ],
+          transferredEmployees: false,
+          transferredEquipment: true,
+          transferredPhones: true,
+          fallbackMessage: 'δεν πρέπει να φανεί',
+        ),
+        'Το τμήμα Ακτινολογικό διαγράφηκε. Τα στοιχεία μεταφέρθηκαν σε άλλα '
+        'τμήματα. Δημιουργήθηκαν τα νέα τμήματα Παθολογικό και Αρχείο.',
+      );
+    });
+
+    test('με δύο υπάρχοντες προορισμούς δεν προστίθεται τίποτα', () {
+      expect(
+        departmentDeletionSummaryMessage(
+          displayNames: 'Ακτινολογικό',
+          deletedCount: 1,
+          transferTargets: const [target, (name: 'Παθολογικό', isNew: false)],
           transferredEmployees: true,
           transferredEquipment: false,
           transferredPhones: false,

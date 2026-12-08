@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/database/omnisearch_service.dart';
 import '../controllers/building_map_omnisearch_controller.dart';
 import '../providers/building_map_providers.dart';
+import '../../../../core/widgets/mixed_script_warning_builder.dart';
 
 class BuildingMapOmnisearchField extends ConsumerStatefulWidget {
   const BuildingMapOmnisearchField({
@@ -144,38 +145,43 @@ class _BuildingMapOmnisearchFieldState
         await widget.onResolveEntity(hit);
       },
       fieldViewBuilder: (context, controller, focusNode, onSubmit) {
-        return TextField(
+        return MixedScriptWarningBuilder(
           controller: controller,
-          focusNode: focusNode,
-          enabled: widget.enabled,
-          onSubmitted: (value) => _searchImmediate(value, onSubmit),
-          decoration: InputDecoration(
-            labelText:
-                'Έξυπνη αναζήτηση (Τμήμα/Χώρος/Υπάλληλος/Τηλέφωνο/Εξοπλισμός/'
-                'Αντικείμενο/IP/Θύρα)',
-            border: const OutlineInputBorder(),
-            prefixIcon: const Icon(Icons.travel_explore),
-            suffixIcon: ValueListenableBuilder<bool>(
-              valueListenable: _omnisearch.isSearching,
-              builder: (context, searching, _) {
-                if (searching) {
-                  return const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+          builder: (context, mixedWarning) => TextField(
+            controller: controller,
+            focusNode: focusNode,
+            enabled: widget.enabled,
+            onSubmitted: (value) => _searchImmediate(value, onSubmit),
+            decoration: InputDecoration(
+              errorText: mixedWarning,
+              errorMaxLines: 2,
+              labelText:
+                  'Έξυπνη αναζήτηση (Τμήμα/Χώρος/Υπάλληλος/Τηλέφωνο/Εξοπλισμός/'
+                  'Αντικείμενο/IP/Θύρα)',
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.travel_explore),
+              suffixIcon: ValueListenableBuilder<bool>(
+                valueListenable: _omnisearch.isSearching,
+                builder: (context, searching, _) {
+                  if (searching) {
+                    return const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    );
+                  }
+                  return IconButton(
+                    tooltip: 'Αναζήτηση',
+                    onPressed: widget.enabled
+                        ? () => _searchImmediate(controller.text, () {})
+                        : null,
+                    icon: const Icon(Icons.search),
                   );
-                }
-                return IconButton(
-                  tooltip: 'Αναζήτηση',
-                  onPressed: widget.enabled
-                      ? () => _searchImmediate(controller.text, () {})
-                      : null,
-                  icon: const Icon(Icons.search),
-                );
-              },
+                },
+              ),
             ),
           ),
         );

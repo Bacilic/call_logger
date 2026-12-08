@@ -37,10 +37,7 @@ UserModel _ownerUser() {
 }
 
 EquipmentModel _ownedEquipment() {
-  return EquipmentModel(
-    id: _kOwnedEquipmentId,
-    code: _kOwnedEquipmentCode,
-  );
+  return EquipmentModel(id: _kOwnedEquipmentId, code: _kOwnedEquipmentCode);
 }
 
 EquipmentModel _sharedDepartmentEquipment() {
@@ -86,42 +83,36 @@ void main() {
       lookup = _lookupWithDepartmentCatalog();
     });
 
-    test(
-      'εξοπλισμός χρήστη και κοινόχρηστος τμήματος δείχνουν σωστή πηγή (όχι «Όνομα»)',
-      () {
-        final header = SmartEntitySelectorState(
-          equipmentCandidates: [
-            _ownedEquipment(),
-            _sharedDepartmentEquipment(),
-          ],
-        );
+    test('εξοπλισμός χρήστη και κοινόχρηστος τμήματος δείχνουν σωστή πηγή (όχι «Όνομα»)', () {
+      final header = SmartEntitySelectorState(
+        equipmentCandidates: [_ownedEquipment(), _sharedDepartmentEquipment()],
+      );
 
-        final suggestions = buildInitialEquipmentSuggestions(header, lookup);
+      final suggestions = buildInitialEquipmentSuggestions(header, lookup);
 
-        expect(
-          suggestions,
-          hasLength(2),
-          reason: greekExpectMsg(
-            'Και οι δύο εγγραφές εξοπλισμού εμφανίζονται στις αρχικές προτάσεις',
-          ),
-        );
+      expect(
+        suggestions,
+        hasLength(2),
+        reason: greekExpectMsg(
+          'Και οι δύο εγγραφές εξοπλισμού εμφανίζονται στις αρχικές προτάσεις',
+        ),
+      );
 
-        expect(
-          _sourceLabelForCode(suggestions, _kOwnedEquipmentCode),
-          '$_kOwnerFirstName $_kOwnerLastName',
-          reason: greekExpectMsg(
-            'Ο εξοπλισμός με κάτοχο εμφανίζει το ονοματεπώνυμο του χρήστη',
-          ),
-        );
-        expect(
-          _sourceLabelForCode(suggestions, _kSharedEquipmentCode),
-          'Κοινόχρηστο',
-          reason: greekExpectMsg(
-            'Ο κοινόχρηστος εξοπλισμός τμήματος χωρίς κάτοχο εμφανίζει «Κοινόχρηστο»',
-          ),
-        );
-      },
-    );
+      expect(
+        _sourceLabelForCode(suggestions, _kOwnedEquipmentCode),
+        '$_kOwnerFirstName $_kOwnerLastName',
+        reason: greekExpectMsg(
+          'Ο εξοπλισμός με κάτοχο εμφανίζει το ονοματεπώνυμο του χρήστη',
+        ),
+      );
+      expect(
+        _sourceLabelForCode(suggestions, _kSharedEquipmentCode),
+        'Κοινόχρηστο',
+        reason: greekExpectMsg(
+          'Ο κοινόχρηστος εξοπλισμός τμήματος χωρίς κάτοχο εμφανίζει «Κοινόχρηστο»',
+        ),
+      );
+    });
 
     test(
       'εξοπλισμός με πολλαπλούς κατόχους ενώνει τα ονοματεπώνυμα με κόμμα',
@@ -162,39 +153,36 @@ void main() {
       },
     );
 
-    test(
-      'κοινόχρηστος εξοπλισμός με κάτοχο υπερισχύει το ονοματεπώνυμο του υπαλλήλου',
-      () {
-        final sharedWithOwner = EquipmentModel(
-          id: 300,
-          code: 'PC-MIXED',
-          departmentId: _kDepartmentId,
-        );
-        lookup.injectInMemoryCatalogForTests(
-          users: [_ownerUser()],
-          equipment: [sharedWithOwner],
-          departmentRows: [
-            DepartmentModel(id: _kDepartmentId, name: _kDepartmentName),
-          ],
-          userToEquipmentIds: {
-            _kOwnerUserId: [300],
-          },
-        );
+    test('κοινόχρηστος εξοπλισμός με κάτοχο υπερισχύει το ονοματεπώνυμο του υπαλλήλου', () {
+      final sharedWithOwner = EquipmentModel(
+        id: 300,
+        code: 'PC-MIXED',
+        departmentId: _kDepartmentId,
+      );
+      lookup.injectInMemoryCatalogForTests(
+        users: [_ownerUser()],
+        equipment: [sharedWithOwner],
+        departmentRows: [
+          DepartmentModel(id: _kDepartmentId, name: _kDepartmentName),
+        ],
+        userToEquipmentIds: {
+          _kOwnerUserId: [300],
+        },
+      );
 
-        final header = SmartEntitySelectorState(
-          equipmentCandidates: [sharedWithOwner],
-        );
-        final suggestions = buildInitialEquipmentSuggestions(header, lookup);
+      final header = SmartEntitySelectorState(
+        equipmentCandidates: [sharedWithOwner],
+      );
+      final suggestions = buildInitialEquipmentSuggestions(header, lookup);
 
-        expect(
-          _sourceLabelForCode(suggestions, 'PC-MIXED'),
-          '$_kOwnerFirstName $_kOwnerLastName',
-          reason: greekExpectMsg(
-            'Όταν υπάρχει κάτοχος, δεν εμφανίζεται «Κοινόχρηστο» ακόμη κι αν έχει department_id',
-          ),
-        );
-      },
-    );
+      expect(
+        _sourceLabelForCode(suggestions, 'PC-MIXED'),
+        '$_kOwnerFirstName $_kOwnerLastName',
+        reason: greekExpectMsg(
+          'Όταν υπάρχει κάτοχος, δεν εμφανίζεται «Κοινόχρηστο» ακόμη κι αν έχει department_id',
+        ),
+      );
+    });
 
     test('εξοπλισμός μόνο από τηλέφωνο διατηρεί ετικέτα «Τηλέφωνο»', () {
       final userWithPhone = UserModel(
@@ -204,10 +192,7 @@ void main() {
         phones: PhoneListParser.splitPhones('2101234567'),
         departmentId: _kDepartmentId,
       );
-      final phoneEquipment = EquipmentModel(
-        id: 400,
-        code: 'PC-PHONE',
-      );
+      final phoneEquipment = EquipmentModel(id: 400, code: 'PC-PHONE');
       lookup.injectInMemoryCatalogForTests(
         users: [userWithPhone],
         equipment: [phoneEquipment],
@@ -231,4 +216,67 @@ void main() {
       );
     });
   });
+
+  group(
+    'Λίστα πληκτρολόγησης εξοπλισμού — ακουστικό στα μηχανήματα της φόρμας',
+    () {
+      test('σημαδεύονται του κατόχου του τηλεφώνου και του καλούντα, όχι του συναδέλφου στο τμήμα', () {
+        final phoneOwner = UserModel(
+          id: 20,
+          firstName: 'Τηλ',
+          lastName: 'Φωνο',
+          phones: PhoneListParser.splitPhones('2101234567'),
+          departmentId: _kDepartmentId,
+        );
+        final caller = UserModel(
+          id: 21,
+          firstName: 'Καλών',
+          lastName: 'Καλούντος',
+          departmentId: _kDepartmentId,
+        );
+        final colleague = UserModel(
+          id: 22,
+          firstName: 'Συνάδελφος',
+          lastName: 'Τμήματος',
+          departmentId: _kDepartmentId,
+        );
+        final lookup = LookupService.forTest();
+        lookup.injectInMemoryCatalogForTests(
+          users: [phoneOwner, caller, colleague],
+          equipment: [
+            EquipmentModel(id: 500, code: 'PC-PHONE'),
+            EquipmentModel(id: 501, code: 'PC-CALLER'),
+            EquipmentModel(
+              id: 502,
+              code: 'PC-COLLEAGUE',
+              departmentId: _kDepartmentId,
+            ),
+          ],
+          departmentRows: [
+            DepartmentModel(id: _kDepartmentId, name: _kDepartmentName),
+          ],
+          userToEquipmentIds: {
+            20: [500],
+            21: [501],
+            22: [502],
+          },
+        );
+
+        final header = SmartEntitySelectorState(
+          selectedPhone: '2101234567',
+          selectedCaller: caller,
+          selectedDepartmentId: _kDepartmentId,
+        );
+
+        expect(
+          equipmentLinkedToFormKeys(header, lookup),
+          {'PC-PHONE', 'PC-CALLER'},
+          reason: greekExpectMsg(
+            'Ακουστικό παίρνουν μόνο τα μηχανήματα του κατόχου του τηλεφώνου '
+            'και του καλούντα — όχι ο εξοπλισμός του τμήματος',
+          ),
+        );
+      });
+    },
+  );
 }

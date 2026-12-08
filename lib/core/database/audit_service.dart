@@ -840,14 +840,18 @@ class AuditService {
   /// Το [limit] είναι υποχρεωτικό: είναι ο αριθμός που ενέκρινε ο χειριστής,
   /// ήδη μειωμένος από το πάτωμα γραμμών. Χωρίς αυτόν θα έσβηνε ό,τι είναι
   /// παλιό, και το πάτωμα δεν θα κρατούσε τίποτα.
+  ///
+  /// Με [executor] τρέχει μέσα στη συναλλαγή του καλούντα, ώστε η διαγραφή και
+  /// το ίχνος της να γράφονται μαζί ή καθόλου.
   Future<int> deleteOlderThanInClass(
     AuditRetentionClass retentionClass,
     DateTime cutoff, {
     required int limit,
+    DatabaseExecutor? executor,
   }) async {
     if (limit <= 0) return 0;
     final oldest = _oldestInClass(retentionClass, cutoff, limit);
-    return _db.rawDelete(
+    return (executor ?? _db).rawDelete(
       'DELETE FROM audit_log WHERE id IN (SELECT id ${oldest.sql})',
       oldest.args,
     );
@@ -906,8 +910,11 @@ class AuditService {
   ///
   /// Το τίμημα είναι μόνο ταχύτητα: η αναζήτηση δεν βρίσκει πια τις παλιές
   /// εγγραφές από το ευρετήριο κειμένου.
-  Future<int> compactSearchTextOlderThan(DateTime cutoff) async {
-    return _db.rawUpdate(
+  Future<int> compactSearchTextOlderThan(
+    DateTime cutoff, {
+    DatabaseExecutor? executor,
+  }) async {
+    return (executor ?? _db).rawUpdate(
       "UPDATE audit_log SET search_text = NULL "
       "WHERE timestamp < ? AND search_text IS NOT NULL",
       [cutoff.toIso8601String()],
@@ -932,27 +939,28 @@ class AuditService {
     return int.tryParse('$raw') ?? 0;
   }
 
-  /// Διαγραφή των παλαιότερων γραμμών ώστε να μείνουν το πολύ [keep].
+  /// Διαγραφή των [count] παλαιότερων **αναλώσιμων** γραμμών — το όριο
+  /// πλήθους.
   ///
-  /// **Οι μόνιμες εγγραφές δεν μετρούν και δεν σβήνονται.** Το όριο πλήθους
-  /// κόβει οριζόντια και αγνοεί το τι είναι η κάθε γραμμή· αν του επιτρεπόταν
-  /// να αγγίξει τις δημιουργίες Καταλόγου, θα παρέκαμπτε σιωπηλά ολόκληρη τη
+  /// Δέχεται **πόσες σβήνονται**, όχι πόσες μένουν: ο αριθμός είναι αυτός που
+  /// ενέκρινε ο χειριστής στο σχέδιο. Όταν δεχόταν «πόσες μένουν», ο καλών
+  /// έπρεπε να ξέρει αν ο στόχος μετρά τις μόνιμες, και τις μετρούσε δύο
+  /// φορές: σβήνονταν λιγότερες απ' όσες έδειχνε το σχέδιο.
+  ///
+  /// **Οι μόνιμες εγγραφές δεν σβήνονται ποτέ.** Το όριο πλήθους κόβει
+  /// οριζόντια και αγνοεί το τι είναι η κάθε γραμμή· αν του επιτρεπόταν να
+  /// αγγίξει τις δημιουργίες Καταλόγου, θα παρέκαμπτε σιωπηλά ολόκληρη τη
   /// διαβάθμιση — ένα «κράτα 1.000 γραμμές» θα έσβηνε το «ποιος έφτιαξε αυτό
   /// το τμήμα» επειδή έτυχε να είναι παλιό.
-  Future<int> trimToMaxRows(int keep) async {
-    if (keep <= 0) return 0;
+  Future<int> deleteOldestErasable(
+    int count, {
+    DatabaseExecutor? executor,
+  }) async {
+    if (count <= 0) return 0;
     final permanent = auditRetentionClassClause(AuditRetentionClass.permanent);
     final erasable = 'NOT (${permanent.sql})';
-
-    final c = await _db.rawQuery(
-      'SELECT COUNT(*) AS c FROM audit_log WHERE $erasable',
-      permanent.args,
-    );
-    final n = _firstCount(c);
-    if (n <= keep) return 0;
-
-    final toRemove = n - keep;
-    return _db.rawDelete(
+    final toRemove = count;
+    return (executor ?? _db).rawDelete(
       'DELETE FROM audit_log WHERE id IN ('
       '  SELECT id FROM audit_log WHERE $erasable '
       '  ORDER BY timestamp ASC, id ASC LIMIT ?'

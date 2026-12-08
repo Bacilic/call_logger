@@ -7,6 +7,7 @@ import '../services/settings_service.dart';
 import 'update_check_result.dart';
 import 'update_dialogs.dart';
 import 'update_providers.dart';
+import '../utils/background_task.dart';
 
 /// Μία εμφάνιση popup ενημέρωσης ανά συνεδρία εφαρμογής.
 bool _updateStartupPromptShownThisSession = false;
@@ -43,7 +44,7 @@ class _UpdateStartupPromptListenerState
       if (!mounted) return;
       final result = ref.read(updateCheckProvider).asData?.value;
       if (result != null) {
-        unawaited(_maybeShow(result));
+        runBackgroundTask(_maybeShow(result));
       }
     });
   }
@@ -72,7 +73,7 @@ class _UpdateStartupPromptListenerState
     ) {
       final result = next.asData?.value;
       if (result != null) {
-        unawaited(_maybeShow(result));
+        runBackgroundTask(_maybeShow(result));
       }
     });
     return const SizedBox.shrink();

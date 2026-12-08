@@ -100,7 +100,7 @@ bool _platformAsyncErrorHandler(Object error, StackTrace stack) {
     }
     return true;
   }
-  if (isNonFatalFontLoadError(error, stack)) {
+  if (isNonFatalFontLoadError(error)) {
     CrashLogService.instanceOrNull?.logError(error, stack, fatal: false);
     return true;
   }
@@ -123,7 +123,7 @@ bool _handledAsTransientDatabaseFailure(Object error, StackTrace stack) {
 }
 
 void _rootZoneErrorHandler(Object error, StackTrace stack) {
-  if (isNonFatalFontLoadError(error, stack)) {
+  if (isNonFatalFontLoadError(error)) {
     CrashLogService.instanceOrNull?.logError(error, stack, fatal: false);
     return;
   }
@@ -214,7 +214,7 @@ Future<void> main(List<String> arguments) async {
           _routeFatalErrorToUi(details.exception, st);
           return;
         }
-        if (isNonFatalFontLoadError(details.exception, st)) {
+        if (isNonFatalFontLoadError(details.exception)) {
           CrashLogService.instanceOrNull?.logError(
             details.exception,
             st,

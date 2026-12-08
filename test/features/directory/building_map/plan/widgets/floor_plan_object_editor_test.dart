@@ -6,6 +6,8 @@
 
 import 'package:call_logger/core/widgets/lexicon_spell_text_form_field.dart';
 import 'package:call_logger/features/directory/building_map/plan/widgets/floor_plan_object_editor.dart';
+import 'package:call_logger/features/lansweeper_inventory/models/lansweeper_inventory_asset.dart';
+import 'package:call_logger/features/lansweeper_inventory/services/lansweeper_inventory_hints.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +38,7 @@ void main() {
     bool portSeparator = false,
     bool portGroups = false,
     int? cabinetUnits,
+    String? Function(String ip)? ipClashOf,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -53,6 +56,7 @@ void main() {
               cabinetUnits: cabinetUnits,
               onCommit: saved.add,
               onCancel: () {},
+              ipClashOf: ipClashOf,
             ),
           ),
         ),
@@ -221,5 +225,85 @@ void main() {
     await tester.tap(find.byTooltip('Αποθήκευση (Enter)'));
     await tester.pump();
     expect(saved.single.portSeparator, '');
+  });
+
+  testWidgets('με αναφορά Lansweeper: η διαφορετική IP φαίνεται, και η '
+      '«Συμπλήρωση» τη γράφει στο πεδίο', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: spellCheckTestOverrides(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FloorPlanObjectEditor(
+                title: 'Switch',
+                initial: (
+                  name: 'SWT3529',
+                  model: '',
+                  ip: '10.10.32.99',
+                  lansweeperName: 'SWT3529',
+                  lansweeperAssetId: '603',
+                  notes: '',
+                  portGroups: const [],
+                  portSeparator: null,
+                  heightU: '',
+                ),
+                lansweeper: LansweeperInventorySnapshot(
+                  report: LansweeperInventoryReport(
+                    id: 1,
+                    exportedAt: DateTime(2026, 12, 8),
+                    importedAt: DateTime(2026, 12, 8),
+                    importedBy: null,
+                    fileName: 'report.csv',
+                    assetCount: 1,
+                  ),
+                  assets: const [
+                    LansweeperInventoryAsset(
+                      assetId: 603,
+                      name: 'SWT3529',
+                      ip: '10.10.32.11',
+                    ),
+                  ],
+                ),
+                onCommit: saved.add,
+                onCancel: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining('η IP είναι 10.10.32.11'), findsOneWidget);
+    await tester.tap(find.text('Συμπλήρωση'));
+    await tester.pump();
+    expect(find.textContaining('η IP είναι 10.10.32.11'), findsNothing);
+
+    await tester.tap(find.byTooltip('Αποθήκευση (Enter)'));
+    await tester.pump();
+    expect(saved.single.ip, '10.10.32.11');
+    // Το κουμπί της σελίδας Lansweeper διαβάζει τη ρύθμισή του με χρονόμετρο.
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('IP που έχει ήδη άλλο μηχάνημα: φαίνεται ποιο, και η '
+      'αποθήκευση γίνεται κανονικά', (tester) async {
+    await pumpEditor(
+      tester,
+      ipClashOf: (ip) => ip == '10.0.0.5' ? 'ΗΔΗ ΣΤΟ 3703' : null,
+    );
+
+    await tester.enterText(field('IP'), '10.0.0.4');
+    await tester.pump();
+    expect(find.text('ΗΔΗ ΣΤΟ 3703'), findsNothing);
+
+    await tester.enterText(field('IP'), '10.0.0.5');
+    await tester.pump();
+    expect(find.text('ΗΔΗ ΣΤΟ 3703'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Αποθήκευση (Enter)'));
+    await tester.pump();
+    expect(saved.single.ip, '10.0.0.5');
   });
 }

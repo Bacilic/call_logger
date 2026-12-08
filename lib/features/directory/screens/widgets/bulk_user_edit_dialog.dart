@@ -148,8 +148,10 @@ class _BulkUserEditDialogState extends ConsumerState<BulkUserEditDialog> {
           : 'Μεταφορά ${_users.length} υπαλλήλων σε τμήμα',
       availableDepartments: _activeDepartments(),
       // Μεταφέρονται άνθρωποι: ο υπάλληλος εξωτερικής εταιρείας είναι θεμιτός.
-      // Ο εξοπλισμός που κουβαλά κρίνεται χωριστά, λίγο πιο κάτω.
+      // Ο εξοπλισμός που κουβαλά κρίνεται χωριστά, λίγο πιο κάτω — και τα
+      // εσωτερικά του, στην ερώτηση «ακολουθούν ή μένουν;».
       involvesEquipment: false,
+      travellingPhones: const [],
     );
     if (target == null || !mounted) return;
 
@@ -370,6 +372,10 @@ class _BulkUserEditDialogState extends ConsumerState<BulkUserEditDialog> {
               : 'Μεταφορά εξοπλισμών σε τμήμα',
           availableDepartments: _activeDepartments(),
           involvesEquipment: field == BulkClearField.equipment,
+          // Εδώ μεταφέρονται τα ίδια τα τηλέφωνα, όχι οι άνθρωποι.
+          travellingPhones: field == BulkClearField.phones
+              ? [for (final u in _users) ...u.phones]
+              : const [],
         );
         if (target == null || !mounted) return;
         transferTarget = target;

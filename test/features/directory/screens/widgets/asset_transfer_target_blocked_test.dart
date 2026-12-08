@@ -4,6 +4,7 @@
 // Ολόκληρο αρχείο (από ρίζα έργου):
 //   flutter test test/features/directory/screens/widgets/asset_transfer_target_blocked_test.dart
 
+import 'package:call_logger/features/directory/models/department_kind.dart';
 import 'package:call_logger/features/directory/models/department_model.dart';
 import 'package:call_logger/features/directory/screens/widgets/asset_transfer_target_dialog.dart';
 import 'package:call_logger/features/directory/services/asset_disconnect_models.dart';
@@ -42,6 +43,7 @@ void main() {
                   headerLabel: 'Πού μεταφέρονται όλα;',
                   availableDepartments: available,
                   involvesEquipment: false,
+                  travellingPhones: const [],
                   blockedDepartmentNames: blocked,
                 );
                 closed = true;
@@ -259,6 +261,132 @@ void main() {
         find.textContaining('Θα δημιουργηθεί νέο τμήμα: Ολοκαίνουριο'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Εσωτερικό του κέντρου μας δεν πηγαίνει έξω από το νοσοκομείο', () {
+    // Σενάριο 03/12: αφαιρείτε το κοινόχρηστο 2534 από ένα τμήμα και
+    // διαλέγετε «Μεταφορά» — η λίστα πρόσφερε και την DataMed.
+    final departments = [
+      _dept(1, 'Γραμματεία ΤΕΠ'),
+      _dept(2, 'Καρδιολογική'),
+      DepartmentModel(id: 3, name: 'DataMed', kind: DepartmentKind.company),
+      DepartmentModel(
+        id: 4,
+        name: 'Κέντρο Υγείας Αγίου Νικολάου',
+        kind: DepartmentKind.externalUnit,
+      ),
+    ];
+
+    Future<void> openForPhone(WidgetTester tester, String phone) async {
+      captured = null;
+      closed = false;
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => TextButton(
+                onPressed: () async {
+                  captured = await showAssetTransferDialogForItem(
+                    context: ctx,
+                    isPhone: true,
+                    value: phone,
+                    sourceDepartmentId: 1,
+                    availableDepartments: departments,
+                  );
+                  closed = true;
+                },
+                child: const Text('άνοιγμα'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('άνοιγμα'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('η λίστα για το 2534 δείχνει μόνο τμήματα του νοσοκομείου', (
+      tester,
+    ) async {
+      await openForPhone(tester, '2534');
+
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Καρδιολογική'), findsOneWidget);
+      expect(find.text('DataMed'), findsNothing);
+      expect(find.text('Κέντρο Υγείας Αγίου Νικολάου'), findsNothing);
+    });
+
+    testWidgets('πληκτρολογημένη εταιρεία: μήνυμα και ανενεργό κουμπί', (
+      tester,
+    ) async {
+      await openForPhone(tester, '2534');
+
+      await tester.enterText(find.byType(TextField), 'datamed');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('εσωτερικό του νοσοκομείου'), findsOneWidget);
+      expect(find.textContaining('Δημιουργία νέου τμήματος'), findsNothing);
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Μεταφορά'),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('εξωτερικός αριθμός πηγαίνει και σε εταιρεία', (tester) async {
+      await openForPhone(tester, '2108056700');
+
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      expect(find.text('DataMed'), findsOneWidget);
+    });
+
+    testWidgets('μαζική μεταφορά με ένα εσωτερικό: καμία εταιρεία', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => TextButton(
+                onPressed: () => showAssetTransferTargetPicker(
+                  context: ctx,
+                  headerLabel: 'Μεταφορά 2 στοιχείων σε ένα τμήμα',
+                  availableDepartments: departments,
+                  involvesEquipment: false,
+                  travellingPhones: const ['2108056700', '2534'],
+                ),
+                child: const Text('άνοιγμα'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('άνοιγμα'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      expect(find.text('DataMed'), findsNothing);
+      expect(find.text('Καρδιολογική'), findsOneWidget);
     });
   });
 }

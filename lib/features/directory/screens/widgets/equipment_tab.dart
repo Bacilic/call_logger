@@ -31,6 +31,7 @@ import 'catalog_search_field_sync.dart';
 import 'bulk_equipment_action_call_guard.dart';
 import '../../services/mass_deletion_guard.dart';
 import '../../services/mass_deletion_settings.dart';
+import '../../../../core/widgets/mixed_script_warning_builder.dart';
 
 /// Καρτέλα εξοπλισμού: mirror του UsersTab – αναζήτηση, πίνακας, επιλογή, διαγραφή με undo, προσθήκη, μαζική επεξεργασία.
 class EquipmentTab extends ConsumerStatefulWidget {
@@ -115,25 +116,30 @@ class _EquipmentTabState extends ConsumerState<EquipmentTab>
                       ),
                     ],
                   ),
-                  child: TextField(
+                  child: MixedScriptWarningBuilder(
                     controller: _searchController,
-                    focusNode: _searchFocus,
-                    onChanged: notifier.setSearchQuery,
-                    decoration: InputDecoration(
-                      labelText: 'Αναζήτηση',
-                      hintText: 'Κωδικός, κάτοχος...',
-                      prefixIcon: const Icon(Icons.search),
-                      border: const OutlineInputBorder(),
-                      suffixIcon: state.searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.close),
-                              tooltip: 'Καθαρισμός',
-                              onPressed: () => clearCatalogSearchField(
-                                controller: _searchController,
-                                setSearchQuery: notifier.setSearchQuery,
-                              ),
-                            )
-                          : null,
+                    builder: (context, mixedWarning) => TextField(
+                      controller: _searchController,
+                      focusNode: _searchFocus,
+                      onChanged: notifier.setSearchQuery,
+                      decoration: InputDecoration(
+                        errorText: mixedWarning,
+                        errorMaxLines: 2,
+                        labelText: 'Αναζήτηση',
+                        hintText: 'Κωδικός, κάτοχος...',
+                        prefixIcon: const Icon(Icons.search),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: state.searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close),
+                                tooltip: 'Καθαρισμός',
+                                onPressed: () => clearCatalogSearchField(
+                                  controller: _searchController,
+                                  setSearchQuery: notifier.setSearchQuery,
+                                ),
+                              )
+                            : null,
+                      ),
                     ),
                   ),
                 ),

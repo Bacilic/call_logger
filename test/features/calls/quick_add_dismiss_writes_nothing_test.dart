@@ -623,4 +623,49 @@ void main() {
     });
     seeded.container.dispose();
   });
+
+  testWidgets(
+    'αναίρεση νέου καλούντα που πήρε μηχάνημα άλλου τμήματος: το μηχάνημα '
+    'γυρίζει στον προηγούμενο κάτοχό του',
+    (tester) async {
+      final seeded = (await tester.runAsync(_seed))!;
+      final notifier = seeded.container.read(callSmartEntityProvider.notifier);
+      notifier.updateDepartmentText('Τμήμα Αναίρεσης');
+      notifier.checkContent(departmentText: 'Τμήμα Αναίρεσης');
+      notifier.updateCallerDisplayText('Νίκος Δοκιμαστικός');
+      notifier.checkContent(callerText: 'Νίκος Δοκιμαστικός');
+      notifier.checkContent(equipmentText: '3248');
+
+      final message = await _associateAndAnswer(
+        tester,
+        seeded,
+        answer: (tester) =>
+            tester.tap(find.widgetWithText(FilledButton, 'Ναι, μεταφορά')),
+      );
+      expect(message, isNotNull, reason: 'η καταχώρηση έγινε');
+
+      await tester.runAsync(() async {
+        final db = await DatabaseHelper.instance.database;
+        Future<List<Object?>> ownersOf3248() async => (await db.rawQuery(
+          'SELECT u.last_name FROM user_equipment ue '
+          'JOIN users u ON u.id = ue.user_id '
+          'JOIN equipment e ON e.id = ue.equipment_id '
+          "WHERE e.code_equipment = '3248' AND u.is_deleted = 0",
+        )).map((r) => r['last_name']).toList();
+        expect(await ownersOf3248(), ['Δοκιμαστικός'], reason: 'μεταφέρθηκε');
+
+        final summary = await notifier.undoLastQuickAdd();
+
+        expect(
+          summary,
+          contains('3248'),
+          reason: 'το μήνυμα λέει την επιστροφή',
+        );
+        expect(await ownersOf3248(), [
+          'Πλακογιάννη',
+        ], reason: 'η αναίρεση επαναφέρει ό,τι μετακίνησε');
+      });
+      seeded.container.dispose();
+    },
+  );
 }

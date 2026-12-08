@@ -1,3 +1,7 @@
+import 'package:intl/intl.dart';
+
+import '../../../core/utils/calendar_day.dart';
+
 String _unit(int value, String singular, String plural) =>
     '$value ${value == 1 ? singular : plural}';
 
@@ -75,13 +79,32 @@ String durationSince(DateTime from, DateTime to) {
 
   if (days > 0) {
     if (hours > 0 && minutes > 0) {
-      return '$days μ. $hours ώρες και $minutes λεπτά';
+      return '$days μ. ${_unit(hours, 'ώρα', 'ώρες')} και '
+          '${_unit(minutes, 'λεπτό', 'λεπτά')}';
     }
-    if (hours > 0) return '$days μ. και $hours ώρες';
-    if (minutes > 0) return '$days μ. και $minutes λεπτά';
+    if (hours > 0) return '$days μ. και ${_unit(hours, 'ώρα', 'ώρες')}';
+    if (minutes > 0) return '$days μ. και ${_unit(minutes, 'λεπτό', 'λεπτά')}';
     return '$days μ.';
   }
-  if (hours > 0 && minutes > 0) return '$hours ώρες και $minutes λεπτά';
-  if (hours > 0) return '$hours ώρες';
-  return '$minutes λεπτά';
+  if (hours > 0) return _pair(hours, 'ώρα', 'ώρες', minutes, 'λεπτό', 'λεπτά');
+  return _unit(minutes, 'λεπτό', 'λεπτά');
+}
+
+/// Πόσο παλιά είναι μια εγγραφή, όπως τη γράφει η κάρτα εκκρεμότητας.
+///
+/// Κάτω από ένα εικοσιτετράωρο μετρά λεπτά ή ώρες· πέρα από αυτό μετρά
+/// **ημερολογιακές** μέρες, ώστε «χθες» να σημαίνει μόνο την προηγούμενη μέρα
+/// του ημερολογίου (και να μη λοξοδρομεί στις αλλαγές θερινής ώρας).
+String relativeCreatedAtLabel(DateTime now, DateTime? createdAt) {
+  if (createdAt == null) return '';
+  final diff = now.difference(createdAt);
+  if (diff.inMinutes < 1) return 'μόλις τώρα';
+  if (diff.inHours < 1) {
+    return 'πριν ${_unit(diff.inMinutes, 'λεπτό', 'λεπτά')}';
+  }
+  if (diff.inHours < 24) return 'πριν ${_unit(diff.inHours, 'ώρα', 'ώρες')}';
+  final days = createdAt.calendarDaysUntil(now);
+  if (days == 1) return 'χθες';
+  if (days < 7) return '$days μέρες πριν';
+  return DateFormat('dd/MM/yyyy').format(createdAt);
 }

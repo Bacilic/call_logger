@@ -1,12 +1,13 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../models/department_model.dart';
 import '../providers/building_map_providers.dart';
 import 'building_map_sheet_painter.dart';
+import '../services/image_pixel_size.dart';
 
 class _PreviewData {
   const _PreviewData({required this.file, required this.size});
@@ -90,14 +91,7 @@ class _BuildingMapFloorEditPreviewState
     if (!await file.exists()) return const _PreviewData.missing();
 
     try {
-      final bytes = await file.readAsBytes();
-      final codec = await ui.instantiateImageCodec(bytes);
-      final frame = await codec.getNextFrame();
-      final size = Size(
-        frame.image.width.toDouble(),
-        frame.image.height.toDouble(),
-      );
-      frame.image.dispose();
+      final size = await measureImagePixelSize(await file.readAsBytes());
       return _PreviewData(file: file, size: size);
     } catch (_) {
       return const _PreviewData.missing();

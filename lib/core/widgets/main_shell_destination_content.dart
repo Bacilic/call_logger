@@ -107,9 +107,9 @@ class MainShellDestinationContent {
     runBackgroundTask(() async {
       DateTime? modifiedAt;
       try {
-        modifiedAt = await File(
-          path,
-        ).lastModified().timeout(const Duration(seconds: 3));
+        modifiedAt = await File(path)
+            .lastModified()
+            .timeout(const Duration(seconds: 3));
       } catch (_) {
         // Άγνωστη ώρα: η ταυτότητα παίρνει το μηδέν, όπως πάντα σε αποτυχία.
       }
@@ -335,7 +335,8 @@ class MainShellDestinationContent {
                     destination: MainNavDestination.database,
                   ),
                 ),
-            onDismiss: () => unawaited(dismissAppInstancesNotice(host.ref)),
+            onDismiss: () =>
+                runBackgroundTask(dismissAppInstancesNotice(host.ref)),
           ),
         // Δεν κλείνει με κουμπί, σε αντίθεση με την κίτρινη: όσο η βάση δεν
         // απαντά, τίποτα από όσα βλέπει ο χειριστής δεν είναι αξιόπιστο. Η
@@ -438,7 +439,7 @@ class MainShellDestinationContent {
                       color: Colors.black87,
                     ),
                     onPressed: () {
-                      unawaited(_dismissDatabaseStateNotice());
+                      runBackgroundTask(_dismissDatabaseStateNotice());
                     },
                     visualDensity: VisualDensity.compact,
                   ),
@@ -498,9 +499,8 @@ class MainShellDestinationContent {
                       Text(
                         host.widget.databaseResult.message ??
                             'Άγνωστο σφάλμα με τη βάση δεδομένων.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.red.shade700,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: Colors.red.shade700),
                       ),
                       if (host.widget.databaseResult.details != null) ...[
                         const SizedBox(height: 4),
@@ -586,8 +586,7 @@ class _SharedInstancesBanner extends StatelessWidget {
                       recognizer: TapGestureRecognizer()..onTap = onOpenList,
                     ),
                     const TextSpan(
-                      text:
-                          ' ή εκτελέστε με --profile για ανεξάρτητη λειτουργία.',
+                      text: ' ή εκτελέστε με --profile για ανεξάρτητη λειτουργία.',
                     ),
                   ],
                 ),

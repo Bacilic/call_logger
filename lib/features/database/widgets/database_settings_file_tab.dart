@@ -25,6 +25,7 @@ import '../utils/database_path_dropdown_options.dart';
 import '../../../core/utils/background_task.dart';
 import 'database_rename_notice_text.dart';
 import 'database_settings_switch_flows.dart';
+import 'database_open_wait_setting_section.dart';
 import 'database_staleness_setting_section.dart';
 import 'mass_deletion_setting_section.dart';
 
@@ -138,6 +139,7 @@ class _DatabaseSettingsFileTabState
     )) {
       return;
     }
+    if (!mounted) return;
 
     setState(() {
       _dbPathErrorMessage = null;
@@ -316,6 +318,8 @@ class _DatabaseSettingsFileTabState
             onRestore: () => switchToPickedDatabasePath(_preRestore!.path),
           ),
         ],
+        const SizedBox(height: 16),
+        const DatabaseOpenWaitSettingSection(),
         const SizedBox(height: 16),
         const DatabaseStalenessSettingSection(),
         const SizedBox(height: 16),

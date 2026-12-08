@@ -140,7 +140,7 @@ class EquipmentFormDismissGuard {
                 const SizedBox(height: 8),
                 for (final label in changedLabels) Text('• $label'),
                 const SizedBox(height: 12),
-                const Text('Θέλεται να γίνει:'),
+                const Text('Θέλετε να γίνει:'),
               ],
             ),
           ),

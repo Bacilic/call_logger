@@ -1,7 +1,9 @@
 // Φρουρός επιλογής τμήματος-προορισμού — καθαρή λογική, χωρίς widgets.
 
 import '../../../core/utils/search_text_normalizer.dart';
+import '../models/catalog_validation_rules.dart';
 import '../models/department_model.dart';
+import 'phone_transfer_split.dart';
 
 /// Μήνυμα εμποδίου όταν το πληκτρολογημένο [typedName] ταιριάζει με τμήμα που
 /// διαγράφεται στην ίδια πράξη· `null` όταν ο προορισμός είναι θεμιτός.
@@ -49,6 +51,37 @@ String? equipmentForbiddenTargetMessage({
     if (SearchTextNormalizer.normalizeForSearch(d.name) != typed) continue;
     return 'Το «${d.name.trim()}» είναι εταιρεία και δεν κρατά δικά μας '
         'μηχανήματα. Διαλέξτε τμήμα του νοσοκομείου ή εξωτερική μονάδα.';
+  }
+  return null;
+}
+
+/// Μήνυμα εμποδίου όταν ο πληκτρολογημένος προορισμός **δεν δέχεται τα
+/// τηλέφωνα που μεταφέρονται** — εσωτερικό του κέντρου μας σε εταιρεία ή
+/// εξωτερική μονάδα.
+///
+/// Ίδιος λόγος με τον εξοπλισμό: το φίλτρο της λίστας παρακάμπτεται με
+/// πληκτρολόγηση, και ο επιλυτής *get-or-create* θα έστελνε σιωπηλά τον
+/// αριθμό στο τμήμα που δεν του προσφέραμε.
+String? phoneForbiddenTargetMessage({
+  required String typedName,
+  required List<String> travellingPhones,
+  required CatalogValidationRules rules,
+  required List<DepartmentModel> knownDepartments,
+}) {
+  final typed = SearchTextNormalizer.normalizeForSearch(typedName.trim());
+  if (typed.isEmpty) return null;
+
+  for (final d in knownDepartments) {
+    if (SearchTextNormalizer.normalizeForSearch(d.name) != typed) continue;
+    if (departmentKindAcceptsPhones(
+      kind: d.kind,
+      phones: travellingPhones,
+      rules: rules,
+    )) {
+      continue;
+    }
+    return 'Το «${d.name.trim()}» δεν είναι τμήμα του νοσοκομείου και δεν '
+        'κρατά εσωτερικό του νοσοκομείου. Διαλέξτε τμήμα του νοσοκομείου.';
   }
   return null;
 }

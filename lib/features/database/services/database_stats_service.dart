@@ -7,23 +7,14 @@ import '../../../core/database/database_identity_repository.dart';
 import '../../../core/database/database_maintenance_repository.dart';
 import '../models/database_stats.dart';
 import 'active_backup_settings.dart';
+import '../../../core/utils/greek_number_format.dart';
 
 /// Συλλογή στατιστικών αρχείου βάσης και `COUNT(*)` ανά πίνακα.
 class DatabaseStatsService {
   DatabaseStatsService._();
 
-  /// Εμφάνιση μεγέθους αρχείου (π.χ. `4.8 MB`).
-  static String formatFileSizeBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    final kb = bytes / 1024;
-    if (kb < 1024) {
-      final s = kb >= 100 ? kb.toStringAsFixed(0) : kb.toStringAsFixed(1);
-      return '$s KB';
-    }
-    final mb = kb / 1024;
-    final s = mb >= 10 ? mb.toStringAsFixed(1) : mb.toStringAsFixed(2);
-    return '$s MB';
-  }
+  /// Εμφάνιση μεγέθους αρχείου (π.χ. `4,8 MB`).
+  static String formatFileSizeBytes(int bytes) => formatFileSizeEl(bytes);
 
   /// Ακέραιος με διαχωριστικό χιλιάδων `.` (π.χ. `2.847`).
   static String formatIntegerEl(int value) {

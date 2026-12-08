@@ -159,6 +159,10 @@ class GeminiTicketSuggestionService implements AiTicketSuggestionService {
 
     final trimmedFallback = fallbackModel.trim();
 
+    // Η ίδια προτροπή με την προεπισκόπηση, χτισμένη μία φορά για όλες τις
+    // προσπάθειες (κύριο και εφεδρικό μοντέλο).
+    final prompt = buildPrompt(request);
+
     final attempts = <({String model, String endpoint})>[
       (
         model: trimmedPrimary,
@@ -232,23 +236,7 @@ class GeminiTicketSuggestionService implements AiTicketSuggestionService {
 
           endpoint: attempt.endpoint,
 
-          promptTemplate: promptTemplate,
-
-          callerText: request.callerText,
-
-          equipmentText: request.equipmentText,
-
-          departmentText: request.departmentText,
-
-          category: request.category,
-
-          issue: request.issue,
-
-          titleText: request.titleText,
-
-          notesText: request.notesText,
-
-          solutionText: request.solutionText,
+          prompt: prompt,
 
           client: client,
         );

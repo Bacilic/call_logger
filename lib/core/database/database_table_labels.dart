@@ -50,6 +50,9 @@ String databaseTableLabelEl(String? tableName) {
     // αυτόν που χειρίζεται την εφαρμογή, όχι σε υπάλληλο του καταλόγου.
     'user_dictionary' => 'Λεξικό χρήστη',
     'knowledge_base' => 'Βάση Γνώσης',
+    'lansweeper_inventory_reports' => 'Αναφορές Lansweeper',
+    'lansweeper_inventory_assets' => 'Συσκευές αναφορών Lansweeper',
+    'lansweeper_inventory_kept_values' => 'Τιμές που κρατήθηκαν (Lansweeper)',
     _ => name,
   };
 }

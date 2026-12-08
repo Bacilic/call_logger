@@ -89,6 +89,7 @@ class _CoreLexiconSetupDialogState
     final path = r?.path;
     if (path == null || !mounted) return;
     await memory.remember(path);
+    if (!mounted) return;
 
     setState(() {
       _busy = true;

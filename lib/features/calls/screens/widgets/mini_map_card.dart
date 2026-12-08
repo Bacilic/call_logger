@@ -30,6 +30,7 @@ class MiniMapCard extends ConsumerStatefulWidget {
     this.callerDisplayText = '',
     this.departmentId,
     this.loadData,
+    this.resolveSources,
   });
 
   final EquipmentModel? equipment;
@@ -43,6 +44,10 @@ class MiniMapCard extends ConsumerStatefulWidget {
 
   /// Injectable φόρτωση δεδομένων· κενό = πραγματική ανάγνωση από τη βάση.
   final MiniMapDataLoad? loadData;
+
+  /// Injectable φθηνός έλεγχος «σε τι κατέληξαν τα κείμενα»· κενό = ο
+  /// πραγματικός, με τους ίδιους κανόνες ταιριάσματος με τη φόρτωση.
+  final MiniMapSourceResolve? resolveSources;
 
   @override
   ConsumerState<MiniMapCard> createState() => _MiniMapCardState();
@@ -59,6 +64,10 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
   static const MiniMapDataLoader _defaultLoader = MiniMapDataLoader();
 
   late Future<MiniMapCardData> _dataFuture;
+
+  /// Αύξων αριθμός του τελευταίου ελέγχου πληκτρολόγησης: ένας παλιός έλεγχος
+  /// που απαντά αργά δεν αποφασίζει πάνω σε κείμενο που έχει ήδη αλλάξει.
+  int _typingCheckSeq = 0;
   MiniMapMode _mode = MiniMapMode.equipment;
 
   /// Το τοπικό αρχείο της κάτοψης, ζητημένο **μία φορά ανά εικόνα**.
@@ -89,16 +98,43 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
   @override
   void didUpdateWidget(covariant MiniMapCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final changed =
+    final selectionChanged =
         oldWidget.equipment?.id != widget.equipment?.id ||
         oldWidget.equipment?.departmentId != widget.equipment?.departmentId ||
-        oldWidget.equipmentCodeText != widget.equipmentCodeText ||
-        oldWidget.phoneText != widget.phoneText ||
-        oldWidget.callerDisplayText != widget.callerDisplayText ||
         oldWidget.user?.id != widget.user?.id ||
         oldWidget.user?.departmentId != widget.user?.departmentId ||
         oldWidget.departmentId != widget.departmentId;
-    if (changed) _reload();
+    if (selectionChanged) {
+      _reload();
+      return;
+    }
+    // Το κείμενο αλλάζει σε κάθε πλήκτρο· ο χάρτης ξαναδιαβάζεται μόνο αν ο
+    // κωδικός ή το τηλέφωνο ταίριαξαν σε κάτι άλλο. Το όνομα του καλούντα
+    // είναι μόνο ετικέτα: δεν φτάνει ποτέ στη βάση.
+    final typedChanged =
+        oldWidget.equipmentCodeText != widget.equipmentCodeText ||
+        oldWidget.phoneText != widget.phoneText;
+    if (typedChanged) _reloadIfTypingMovedMap();
+  }
+
+  Future<void> _reloadIfTypingMovedMap() async {
+    final seq = ++_typingCheckSeq;
+    final shownFuture = _dataFuture;
+    final resolve = widget.resolveSources ?? _defaultLoader.resolveSourceKey;
+    final MiniMapSourceKey typed;
+    final MiniMapSourceKey shown;
+    try {
+      typed = await resolve(_request());
+      shown = miniMapSourceKeyOf(await shownFuture);
+    } catch (_) {
+      // Ο έλεγχος απέτυχε ή η τρέχουσα φόρτωση απέτυχε: η πλήρης φόρτωση
+      // ξέρει να δείξει το σφάλμα της.
+      if (mounted && seq == _typingCheckSeq) _reload();
+      return;
+    }
+    if (!mounted || seq != _typingCheckSeq) return;
+    if (!identical(shownFuture, _dataFuture)) return;
+    if (typed != shown) _reload();
   }
 
   /// Ξαναδιαβάζει τις πηγές του χάρτη. Η όψη εξοπλισμός/τηλέφωνο επιστρέφει
@@ -110,16 +146,17 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
     });
   }
 
+  MiniMapRequest _request() => MiniMapRequest(
+    equipment: widget.equipment,
+    equipmentCodeText: widget.equipmentCodeText,
+    phoneText: widget.phoneText,
+    user: widget.user,
+    departmentId: widget.departmentId,
+  );
+
   Future<MiniMapCardData> _loadData() {
-    final request = MiniMapRequest(
-      equipment: widget.equipment,
-      equipmentCodeText: widget.equipmentCodeText,
-      phoneText: widget.phoneText,
-      user: widget.user,
-      departmentId: widget.departmentId,
-    );
     final load = widget.loadData ?? _defaultLoader.load;
-    return load(request);
+    return load(_request());
   }
 
   DepartmentModel? _departmentForTarget(

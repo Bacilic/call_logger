@@ -19,23 +19,19 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
-import 'dart:ui' as ui;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/utils/department_floor_sync.dart';
-import '../../../../core/utils/file_picker_session.dart';
-import '../../../../core/utils/picker_location_memory.dart';
 import '../../../../core/database/building_map_repository.dart';
 import '../../../../core/database/floor_plan_repository.dart';
 import '../../../../core/database/department_repository.dart';
 import '../../../../core/database/omnisearch_service.dart';
 import '../../../../core/models/app_permission.dart';
 import '../../../../core/models/building_map_floor.dart';
+import '../../../../core/services/crash_log_service.dart';
 import '../../../../core/services/permission_service.dart';
 import '../../../../core/services/lookup_service.dart';
 import '../../../calls/models/equipment_model.dart';
@@ -63,6 +59,7 @@ import '../widgets/building_map_floor_delete_dialog.dart';
 import '../services/building_map_floor_ordering.dart';
 import '../services/floor_plan_image_cache.dart';
 import '../services/floor_plan_image_encoder.dart';
+import '../services/floor_plan_image_file.dart';
 import '../services/building_map_jump_fallback.dart';
 import '../services/building_map_last_floor_preference.dart';
 import '../widgets/building_map_floor_sheet_add_dialog.dart';
@@ -70,6 +67,7 @@ import '../widgets/building_map_floor_sheet_edit_dialog.dart';
 import '../widgets/building_map_jump_pick_dialogs.dart';
 import '../widgets/building_map_floor_upload_report_dialog.dart';
 import '../../../../core/utils/user_facing_error_messages.dart';
+import '../services/image_pixel_size.dart';
 
 final buildingMapControllerProvider = Provider<BuildingMapController>(
   (ref) => BuildingMapController(ref),
@@ -135,11 +133,7 @@ class BuildingMapController {
     _decoding = true;
     Size? size;
     try {
-      final bytes = await File(key).readAsBytes();
-      final codec = await ui.instantiateImageCodec(bytes);
-      final frame = await codec.getNextFrame();
-      size = Size(frame.image.width.toDouble(), frame.image.height.toDouble());
-      frame.image.dispose();
+      size = await measureImagePixelSize(await File(key).readAsBytes());
     } catch (_) {
       // Χωρίς μέγεθος ο καμβάς δείχνει «φόρτωση»· η επόμενη αλλαγή εικόνας
       // (νέο αποτύπωμα) ξαναδοκιμάζει.
@@ -333,9 +327,25 @@ class BuildingMapController {
     )) {
       return false;
     }
-    final db = await DatabaseHelper.instance.database;
-    await DepartmentRepository(db)
-        .updateDepartment(dept.id!, {'color': hex}, expected: null);
+    try {
+      final db = await DatabaseHelper.instance.database;
+      await DepartmentRepository(db)
+          .updateDepartment(dept.id!, {'color': hex}, expected: null);
+    } catch (e, st) {
+      // Ο χρήστης διάλεξε χρώμα και περιμένει να το δει: η αποτυχία λέγεται,
+      // δεν ανεβαίνει στην κορυφή ως «Σφάλμα εφαρμογής».
+      CrashLogService.instanceOrNull?.logError(e, st, fatal: false);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Το χρώμα δεν αποθηκεύτηκε: ${humanizeUserFacingError(e)}',
+            ),
+          ),
+        );
+      }
+      return false;
+    }
     FloorColorAssignmentService.instance.overrideColor(
       floorId,
       newColor,
@@ -971,59 +981,21 @@ class BuildingMapController {
   bool get canManageFloorPlans =>
       PermissionService.instance.can(AppPermission.manageFloorPlans);
 
-  /// Κοινός επιλογέας εικόνας κάτοψης: ανοίγει στον τελευταίο φάκελο εικόνων
-  /// του χάρτη (όχι στην καθολική «τελευταία θέση» των Windows) και τον
-  /// θυμάται μετά από επιτυχή επιλογή. null σε ακύρωση.
-  Future<String?> _pickFloorSheetImagePath() async {
-    final session = await FilePickerSession.run(_pickFloorSheetImagePathImpl);
-    // Το δεύτερο κλικ εστίασε τον ήδη ανοιχτό διάλογο — καμία νέα επιλογή.
-    if (session.refocusedExisting) return null;
-    return session.value;
-  }
-
-  Future<String?> _pickFloorSheetImagePathImpl() async {
-    const memory = PickerLocationMemory('building_map_image');
-    final picked = await FilePicker.pickFile(
-      type: FileType.image,
-      initialDirectory: await memory.initialDirectory(),
-    );
-    final srcPath = picked?.path;
-    if (srcPath == null) return null;
-    await memory.remember(srcPath);
-    return srcPath;
-  }
-
-  /// Διαβάζει την εικόνα του [file] και τη μετατρέπει στη μορφή της βάσης.
-  ///
-  /// Η μετατροπή γίνεται σε δικό της νήμα: μια μεγάλη κάτοψη θέλει
-  /// δευτερόλεπτα, και η οθόνη δεν πρέπει να παγώσει όσο κρατά.
-  static Future<FloorPlanEncodedImage> _encodeFloorPlanFile(File file) async {
-    final source = await file.readAsBytes();
-    return Isolate.run(() => encodeFloorPlanImage(source));
-  }
-
-  /// Όπως το [_encodeFloorPlanFile], με μήνυμα στον χρήστη αν η εικόνα δεν
-  /// διαβάζεται· `null` τότε.
+  /// Μετατρέπει την εικόνα του [srcPath] για τη βάση, με μήνυμα στον χρήστη αν
+  /// δεν διαβάζεται· `null` τότε.
   Future<FloorPlanEncodedImage?> _encodePickedImage(
     BuildContext context,
     String srcPath,
   ) async {
-    try {
-      return await _encodeFloorPlanFile(File(srcPath));
-    } on FloorPlanImageUnreadable catch (e) {
-      _showMapSnack(context, humanizeUserFacingError(e));
-    } on FileSystemException catch (e) {
-      _showMapSnack(
-        context,
-        'Η εικόνα δεν διαβάστηκε: ${e.osError?.message ?? e.message}',
-      );
-    }
-    return null;
+    final load = await loadFloorPlanImageFile(srcPath);
+    if (!context.mounted) return null;
+    if (load.error case final message?) _showMapSnack(context, message);
+    return load.image;
   }
 
   Future<void> addFloorSheet(BuildContext context) async {
     if (!canManageFloorPlans) return;
-    final srcPath = await _pickFloorSheetImagePath();
+    final srcPath = await pickFloorPlanImagePath();
     if (srcPath == null || !context.mounted) return;
 
     final result = await showBuildingMapFloorSheetAddDialog(context);
@@ -1084,7 +1056,7 @@ class BuildingMapController {
       floor: floor,
       previewDepartments: previewDepartments,
       currentImagePath: current?.path ?? '',
-      pickImagePath: _pickFloorSheetImagePath,
+      pickImagePath: pickFloorPlanImagePath,
     );
     if (result == null || !context.mounted) return;
 
@@ -1168,7 +1140,7 @@ class BuildingMapController {
         continue;
       }
       try {
-        final image = await _encodeFloorPlanFile(file);
+        final image = await encodeFloorPlanImageFile(file.path);
         await maps.saveFloorImage(floor.id, image.bytes);
         uploaded.add(image.shrunk ? '$label (μίκρυνε)' : label);
       } on FloorPlanImageUnreadable {

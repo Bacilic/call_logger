@@ -9,8 +9,6 @@ import '../../../core/models/app_permission.dart';
 import '../../../core/models/calls_screen_cards_visibility.dart';
 import '../../../core/models/quick_call_fab_places.dart';
 import '../../../core/models/window_placement_mode.dart';
-import '../../../core/config/app_config.dart';
-import '../../../core/database/database_busy_timeout.dart';
 import '../../../core/providers/flow_anchor.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/settings_route_intent_provider.dart';
@@ -18,7 +16,6 @@ import '../../../core/services/crash_log_service.dart';
 import '../../../core/services/permission_service.dart';
 import '../../../core/services/shutdown_trace_incident.dart';
 import '../../../core/services/station_name.dart';
-import '../../../core/widgets/info_hint_icon.dart';
 import '../../../core/widgets/quick_call_fab.dart';
 import '../../../core/providers/core_lexicon_provider.dart';
 import '../../../core/services/settings_service.dart';
@@ -33,17 +30,7 @@ import '../widgets/shutdown_incident_dialog.dart';
 import '../widgets/shutdown_incident_notice.dart';
 import '../widgets/start_from_beginning_flow.dart';
 import '../widgets/update_folder_setting_field.dart';
-
-/// Η επεξήγηση (i) της ενότητας «Αναμονή βάσης δεδομένων».
-const String _databaseWaitExplanation =
-    'Όταν η εφαρμογή ανοίγει τη βάση δεδομένων και τη βρίσκει πιασμένη '
-    '(π.χ. την κρατά συνάδελφος που αποθηκεύει εκείνη τη στιγμή), περιμένει '
-    'να ελευθερωθεί αντί να τα παρατήσει.\n'
-    'Αναμονή: πόσα δευτερόλεπτα περιμένει σε κάθε προσπάθεια.\n'
-    'Προσπάθειες: πόσες φορές ξαναδοκιμάζει πριν δείξει μήνυμα σφάλματος.\n'
-    'Μεγαλύτερες τιμές βοηθούν σε αργό δίκτυο ή όταν πολλοί σταθμοί δουλεύουν '
-    'μαζί· μικρότερες δείχνουν νωρίτερα το σφάλμα όταν η βάση πραγματικά δεν '
-    'απαντά.';
+import '../../../core/utils/background_task.dart';
 
 /// Οθόνη ρυθμίσεων: γενικές επιλογές εφαρμογής (η διαδρομή βάσης είναι στον περιηγητή βάσης).
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -90,8 +77,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   QuickCallFabPlaces _quickCallFabPlaces = QuickCallFabPlaces.all;
   bool _spellCheckFlashHighlight = false;
   bool _spellCheckFlashPlaying = false;
-  int _databaseOpenTimeoutSeconds = AppConfig.databaseOpenTimeoutSeconds;
-  int _databaseOpenMaxAttempts = AppConfig.databaseOpenMaxAttempts;
   CallsScreenCardsVisibility _callsCardsVisibility =
       CallsScreenCardsVisibility.defaults;
   WindowPlacementMode _windowPlacementMode = WindowPlacementMode.alwaysCenter;
@@ -178,10 +163,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final showKnowledgeNav = await _settings.windowUi.getShowKnowledgeNav();
       final quickCallFabPlaces = await _settings.windowUi
           .getQuickCallFabPlaces();
-      final dbOpenTimeout = await _settings.catalogs
-          .getDatabaseOpenTimeoutSeconds();
-      final dbOpenMaxAttempts = await _settings.catalogs
-          .getDatabaseOpenMaxAttempts();
       final callsCardsVisibility = await _settings.windowUi
           .getCallsScreenCardsVisibility();
       final windowPlacementMode = Platform.isWindows
@@ -221,8 +202,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _showDictionaryNav = dictionaryNavVisible;
           _showKnowledgeNav = showKnowledgeNav;
           _quickCallFabPlaces = quickCallFabPlaces;
-          _databaseOpenTimeoutSeconds = dbOpenTimeout;
-          _databaseOpenMaxAttempts = dbOpenMaxAttempts;
           _callsCardsVisibility = callsCardsVisibility;
           _windowPlacementMode = windowPlacementMode;
           _crashLogRetentionCount = crashLogRetention;
@@ -286,138 +265,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _editDatabaseOpenSettings() async {
-    final timeoutController = TextEditingController(
-      text: _databaseOpenTimeoutSeconds.toString(),
-    );
-    final attemptsController = TextEditingController(
-      text: _databaseOpenMaxAttempts.toString(),
-    );
-
-    String? timeoutError;
-    String? attemptsError;
-    final minTimeout = minimumDatabaseOpenTimeoutSeconds(network: false);
-    final minNetworkTimeout = minimumDatabaseOpenTimeoutSeconds(network: true);
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setLocalState) => AlertDialog(
-            title: const Text('Αναμονή βάσης δεδομένων'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: timeoutController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Αναμονή σε δευτερόλεπτα',
-                    helperText:
-                        'Εύρος: $minTimeout-60. Προεπιλογή: ${AppConfig.databaseOpenTimeoutSeconds}. '
-                        'Σε βάση δικτύου η αναμονή είναι τουλάχιστον '
-                        '$minNetworkTimeout δευτερόλεπτα, ώστε να προλαβαίνει '
-                        'όταν τη βάση την κρατά συνάδελφος.',
-                    helperMaxLines: 4,
-                    errorText: timeoutError,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: attemptsController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Μέγιστες προσπάθειες',
-                    helperText:
-                        'Εύρος: 1-5. Προεπιλογή: ${AppConfig.databaseOpenMaxAttempts}',
-                    errorText: attemptsError,
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () async {
-                  await _settings.catalogs.setDatabaseOpenTimeoutSeconds(
-                    AppConfig.databaseOpenTimeoutSeconds,
-                  );
-                  await _settings.catalogs.setDatabaseOpenMaxAttempts(
-                    AppConfig.databaseOpenMaxAttempts,
-                  );
-                  if (!mounted) return;
-                  setState(() {
-                    _databaseOpenTimeoutSeconds =
-                        AppConfig.databaseOpenTimeoutSeconds;
-                    _databaseOpenMaxAttempts =
-                        AppConfig.databaseOpenMaxAttempts;
-                  });
-                  if (!ctx.mounted) return;
-                  Navigator.of(ctx).pop(true);
-                },
-                child: const Text('Επαναφορά προεπιλογών'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Ακύρωση'),
-              ),
-              FilledButton(
-                onPressed: () async {
-                  final timeout = int.tryParse(timeoutController.text.trim());
-                  final attempts = int.tryParse(attemptsController.text.trim());
-                  String? timeoutValidation;
-                  String? attemptsValidation;
-                  if (timeout == null || timeout < minTimeout || timeout > 60) {
-                    timeoutValidation =
-                        'Δώστε έγκυρη τιμή $minTimeout-60 δευτερόλεπτα.';
-                  }
-                  if (attempts == null || attempts < 1 || attempts > 5) {
-                    attemptsValidation = 'Δώστε έγκυρο πλήθος 1-5.';
-                  }
-                  if (timeoutValidation != null || attemptsValidation != null) {
-                    setLocalState(() {
-                      timeoutError = timeoutValidation;
-                      attemptsError = attemptsValidation;
-                    });
-                    return;
-                  }
-                  final timeoutValue = timeout!;
-                  final attemptsValue = attempts!;
-                  await _settings.catalogs.setDatabaseOpenTimeoutSeconds(
-                    timeoutValue,
-                  );
-                  await _settings.catalogs.setDatabaseOpenMaxAttempts(
-                    attemptsValue,
-                  );
-                  if (!mounted) return;
-                  setState(() {
-                    _databaseOpenTimeoutSeconds = timeoutValue;
-                    _databaseOpenMaxAttempts = attemptsValue;
-                  });
-                  if (!ctx.mounted) return;
-                  Navigator.of(ctx).pop(true);
-                },
-                child: const Text('Αποθήκευση'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    timeoutController.dispose();
-    attemptsController.dispose();
-
-    if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Οι ρυθμίσεις ανοίγματος βάσης αποθηκεύτηκαν.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
   String _callsCardsVisibilitySubtitle(CallsScreenCardsVisibility v) {
     final n = v.enabledCount;
     if (n == 5) return 'Όλες οι κάρτες εμφανίζονται';
@@ -432,7 +279,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _handleWindowPlacementModeChanged(WindowPlacementMode? value) {
     if (value == null) return;
-    unawaited(_setWindowPlacementMode(value));
+    runBackgroundTask(_setWindowPlacementMode(value));
   }
 
   Future<void> _openQuickCallFabPlacesEditor() async {
@@ -543,36 +390,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Text(
-                  'Αναμονή βάσης δεδομένων',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const InfoHintIcon(message: _databaseWaitExplanation),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                Icons.timer_outlined,
-                color: theme.colorScheme.primary,
-              ),
-              title: const Text('Αναμονή και Προσπάθειες'),
-              subtitle: Text(
-                '${databaseOpenWaitLabel(_databasePath, configuredSeconds: _databaseOpenTimeoutSeconds)} '
-                '• Προσπάθειες: $_databaseOpenMaxAttempts',
-              ),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: _editDatabaseOpenSettings,
-            ),
-            const SizedBox(height: 32),
-            const Divider(),
-            const SizedBox(height: 16),
             _HighlightableSection(
               key: _updatesSectionKey,
               highlighted:

@@ -107,7 +107,7 @@ class CatalogScanRunner {
   ) async {
     final involved = <String, Set<int>>{};
     for (final finding in findings) {
-      if (!finding.isConflict) continue;
+      if (!finding.showsAsCard) continue;
       for (final record in finding.records) {
         involved
             .putIfAbsent(_auditEntityType(record.kind), () => {})
@@ -122,7 +122,7 @@ class CatalogScanRunner {
 
     return [
       for (final finding in findings)
-        if (!finding.isConflict)
+        if (!finding.showsAsCard)
           finding
         else
           finding.withRecords([

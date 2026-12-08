@@ -5,6 +5,7 @@
 //
 //   flutter test test/features/history/lansweeper_sync_form_requester_marking_test.dart
 
+import 'package:call_logger/core/services/lansweeper_requester_directory_search.dart';
 import 'package:call_logger/core/widgets/spell_check_controller.dart';
 import 'package:call_logger/features/history/widgets/lansweeper/lansweeper_sync_form.dart';
 import 'package:flutter/material.dart';
@@ -116,5 +117,127 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('«Χρέωση σε…» για ticket χωρίς αιτούντα', () {
+    const psarra = LansweeperDirectoryMatch(
+      username: r'gnk\epsarra',
+      label: 'Ψαρρά Ελένη',
+      departmentName: 'Πληροφορική',
+      isPerson: true,
+    );
+
+    Future<List<String>> pumpWithSearch(
+      WidgetTester tester, {
+      String initialRequester = '',
+    }) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final chosen = <String>[];
+      var selected = initialRequester;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) => SingleChildScrollView(
+                  child: LansweeperSyncForm(
+                    titleController: titleController,
+                    notesController: notesController,
+                    solutionController: solutionController,
+                    autoParties: (
+                      requester: selected.isEmpty ? null : selected,
+                      asset: null,
+                    ),
+                    selectedRequesterUsername: selected,
+                    onRequesterChanged: (value) {
+                      chosen.add(value);
+                      setState(() => selected = value);
+                    },
+                    requesterSearch: (query) =>
+                        query.contains('psar') ? const [psarra] : const [],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return chosen;
+    }
+
+    testWidgets('γράφω «psar», διαλέγω την Ψαρρά → γίνεται αιτών', (
+      tester,
+    ) async {
+      final chosen = await pumpWithSearch(tester);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('lansweeper_requester_search')),
+        'psar',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Ψαρρά Ελένη · Πληροφορική'));
+      await tester.pumpAndSettle();
+
+      expect(chosen, [r'gnk\epsarra']);
+      expect(
+        find.byKey(const ValueKey('lansweeper_requester_search')),
+        findsNothing,
+      );
+      expect(find.text('Χρέωση σε: Ψαρρά Ελένη · Πληροφορική'), findsOneWidget);
+    });
+
+    testWidgets('το ✕ αφαιρεί τη χρέωση και φέρνει πίσω την αναζήτηση', (
+      tester,
+    ) async {
+      final chosen = await pumpWithSearch(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('lansweeper_requester_search')),
+        'psar',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Ψαρρά Ελένη · Πληροφορική'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Αφαίρεση — το ticket χωρίς αιτούντα'));
+      await tester.pumpAndSettle();
+
+      expect(chosen, [r'gnk\epsarra', '']);
+      expect(
+        find.byKey(const ValueKey('lansweeper_requester_search')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('χωρίς αποτέλεσμα → το λέει, δεν αλλάζει τίποτα', (
+      tester,
+    ) async {
+      final chosen = await pumpWithSearch(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('lansweeper_requester_search')),
+        'zzz',
+      );
+      await tester.pump();
+
+      expect(
+        find.text('Κανένας με αναγνωριστικό Lansweeper δεν ταιριάζει.'),
+        findsOneWidget,
+      );
+      expect(chosen, isEmpty);
+    });
+
+    testWidgets('ο καλών έχει ήδη αιτούντα → καμία αναζήτηση', (tester) async {
+      await pumpWithSearch(tester, initialRequester: r'gnk\bio1');
+
+      expect(
+        find.byKey(const ValueKey('lansweeper_requester_search')),
+        findsNothing,
+      );
+    });
   });
 }

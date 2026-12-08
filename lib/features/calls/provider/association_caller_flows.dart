@@ -271,7 +271,14 @@ class AssociationCallerFlows {
       answers.equipmentMove,
     );
 
-    // Η προσφορά αναίρεσης της στιγμής: μόνο ό,τι δεν υπήρχε πριν.
+    // Η προσφορά αναίρεσης της στιγμής: ό,τι δεν υπήρχε πριν, και το
+    // μηχάνημα που πάρθηκε από άλλον — η αναίρεση του το επιστρέφει.
+    final move = answers.equipmentMove;
+    final movedEquipmentId = move.equipmentId;
+    final previousOwnerIds = [
+      for (final owner in move.ownersToRelease)
+        if (owner.id != null) owner.id!,
+    ];
     host.lastQuickAddUndo = QuickAddUndoRecord(
       createdUserId: userId,
       createdUserName: input.name,
@@ -286,6 +293,13 @@ class AssociationCallerFlows {
           (!input.equipmentExisted && input.equipmentCode.isNotEmpty)
           ? input.equipmentCode
           : null,
+      movedEquipment: movedEquipmentId == null || previousOwnerIds.isEmpty
+          ? null
+          : (
+              equipmentId: movedEquipmentId,
+              equipmentCode: input.equipmentCode,
+              previousOwnerIds: previousOwnerIds,
+            ),
     );
     return (userId: userId, departmentId: departmentId);
   }

@@ -298,8 +298,11 @@ class OldEquipmentRepository {
     : _databaseProvider = databaseProvider ?? LampDatabaseProvider.instance;
 
   final LampDatabaseProvider _databaseProvider;
-  final Map<String, _SearchCacheEntry> _cacheByPath =
-      <String, _SearchCacheEntry>{};
+
+  /// Το αντίγραφο ανά βάση — ως **υπόσχεση**, ώστε όποιος το ζητήσει ενώ
+  /// χτίζεται να περιμένει το ίδιο χτίσιμο αντί να ξεκινήσει δεύτερο.
+  final Map<String, Future<_SearchCacheEntry>> _cacheByPath =
+      <String, Future<_SearchCacheEntry>>{};
 
   /// Αύξηση όταν αλλάζει το SELECT / κανονικοποίηση ώστε να εκκαθαρίζεται η cache.
   static const int _searchCacheSchemaVersion = 4;
@@ -319,11 +322,13 @@ class OldEquipmentRepository {
     _cacheByPath.remove(_cacheKey(databasePath.trim()));
   }
 
+  /// Χτίζει από την αρχή το αντίγραφο αναζήτησης. Η οθόνη το ξεκινά χωρίς να
+  /// το περιμένει· μια αναζήτηση στο μεταξύ περιμένει το ίδιο χτίσιμο.
   Future<void> preloadSearchCache(String databasePath) async {
     final path = databasePath.trim();
     if (path.isEmpty) return;
-    final cache = await _buildCache(path);
-    _cacheByPath[_cacheKey(path)] = cache;
+    invalidateSearchCache(path);
+    await _ensureCache(path);
   }
 
   Future<OldEquipmentSearchResult> searchByFields(
@@ -2329,14 +2334,22 @@ class OldEquipmentRepository {
     return rows.isNotEmpty;
   }
 
-  Future<_SearchCacheEntry> _ensureCache(String databasePath) async {
-    final path = databasePath.trim();
-    final key = _cacheKey(path);
+  /// Ένα χτίσιμο ανά βάση τη φορά. Αν ακυρωθεί ενώ χτίζεται, το αποτέλεσμά
+  /// του δεν μένει: η επόμενη αναζήτηση ξαναδιαβάζει τη βάση. Αν αποτύχει,
+  /// ξεχνιέται, ώστε η επόμενη αναζήτηση να ξαναδοκιμάσει.
+  Future<_SearchCacheEntry> _ensureCache(String databasePath) {
+    final key = _cacheKey(databasePath.trim());
     final existing = _cacheByPath[key];
     if (existing != null) return existing;
-    final cache = await _buildCache(path);
-    _cacheByPath[key] = cache;
-    return cache;
+    final build = _buildCache(databasePath.trim());
+    _cacheByPath[key] = build;
+    build.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_cacheByPath[key], build)) _cacheByPath.remove(key);
+      },
+    );
+    return build;
   }
 
   /// Χτίσιμο cache αναζήτησης: ΜΟΝΟ ανάγνωση (Δ17).

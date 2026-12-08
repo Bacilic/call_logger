@@ -251,8 +251,8 @@ void main() {
     expect(bars, isNotNull);
     expect(bars!.callsByMonth.map((p) => p.value).toList(), [3.0, 2.0]);
     expect(bars.callsByMonth.map((p) => p.tooltip).toList(), [
-      'Μαρτίου 2026: 3 κλήσεις',
-      'Απριλίου 2026: 2 κλήσεις',
+      'Μάρτιος 2026: 3 κλήσεις',
+      'Απρίλιος 2026: 2 κλήσεις',
     ]);
 
     expect(bars.durationByWeekdayMonToFri.map((p) => p.value).toList(), [

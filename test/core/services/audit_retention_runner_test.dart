@@ -48,7 +48,17 @@ void main() {
     }
   }
 
-  Future<int> rows() async => (await db.query('audit_log')).length;
+  const traceAction = 'ΕΚΚΑΘΑΡΙΣΗ ΠΑΛΑΙΩΝ ΕΓΓΡΑΦΩΝ AUDIT';
+
+  /// Οι γραμμές του Ιστορικού, χωρίς το ίχνος που αφήνει η ίδια η εκκαθάριση.
+  Future<int> rows() async => (await db.query(
+    'audit_log',
+    where: 'action != ?',
+    whereArgs: [traceAction],
+  )).length;
+
+  Future<List<Map<String, Object?>>> traces() =>
+      db.query('audit_log', where: 'action = ?', whereArgs: [traceAction]);
 
   test('ρολόι ένα χρόνο μπροστά: η αυτόματη εκκαθάριση δεν σβήνει τίποτα, και '
       'το λέει', () async {
@@ -114,6 +124,75 @@ void main() {
     expect(await rows(), 2);
   });
 
+  group('ίχνος στο Ιστορικό', () {
+    test('η αυτόματη εκκαθάριση αφήνει μία εγγραφή με πλήθος και '
+        'ημερομηνία-όριο', () async {
+      await insertCalls(4, daysAgo: 100);
+      await insertCalls(16, daysAgo: 1);
+
+      await AuditRetentionRunner.applyWithConfig(config, now: realNow);
+
+      final found = await traces();
+      expect(found, hasLength(1));
+      final values = jsonDecode(
+        found.single['new_values_json']! as String,
+      ) as Map<String, dynamic>;
+      expect(values['removed'], 4);
+      expect(
+        values['cutoff'],
+        realNow.subtract(const Duration(days: 90)).toIso8601String(),
+      );
+    });
+
+    test('μόνο συμπίεση, καμία διαγραφή: κανένα ίχνος', () async {
+      await insertCalls(5, daysAgo: 100);
+
+      await AuditRetentionRunner.applyWithConfig(
+        const AuditRetentionConfig(
+          compactSearchTextAfterDays: 30,
+          exportBeforePurge: false,
+        ),
+        now: realNow,
+      );
+
+      expect(await traces(), isEmpty);
+    });
+  });
+
+  test('όριο πλήθους με μόνιμες εγγραφές: σβήνει ακριβώς όσες έδειξε το '
+      'σχέδιο', () async {
+    for (var i = 0; i < 3; i++) {
+      await db.insert('audit_log', {
+        'action': 'ΔΗΜΙΟΥΡΓΙΑ ΤΜΗΜΑΤΟΣ',
+        'entity_type': 'department',
+        'timestamp': realNow
+            .subtract(const Duration(days: 1))
+            .toIso8601String(),
+      });
+    }
+    await insertCalls(10, daysAgo: 1);
+    const capConfig = AuditRetentionConfig(
+      maxRows: 4,
+      minimumRowsFloor: 2,
+      exportBeforePurge: false,
+    );
+
+    final plan = await AuditRetentionRunner.buildPlan(capConfig, now: realNow);
+    expect(plan.trimRows, 6, reason: '10 αναλώσιμες, όριο 4');
+    final outcome = await AuditRetentionRunner.executePlan(plan, capConfig);
+
+    expect(outcome.deleted, 6);
+    expect(
+      (await db.query(
+        'audit_log',
+        where: 'entity_type = ?',
+        whereArgs: ['call'],
+      )).length,
+      4,
+      reason: 'Ως τώρα έμεναν 7: οι μόνιμες μετρούσαν δύο φορές.',
+    );
+  });
+
   group('το πάτωμα γραμμών μένει πάντα', () {
     // 10 γραμμές 200 ημερών και 10 γραμμές 100 ημερών· όλες πέρα από το
     // όριο των 90. Το πάτωμα κρατά 10.
@@ -143,7 +222,12 @@ void main() {
 
         expect(outcome.deleted, 10);
         expect(await rows(), 10);
-        final left = await db.query('audit_log', columns: ['timestamp']);
+        final left = await db.query(
+          'audit_log',
+          columns: ['timestamp'],
+          where: 'action != ?',
+          whereArgs: [traceAction],
+        );
         expect(left.map((r) => r['timestamp']).toSet(), {
           realNow.subtract(const Duration(days: 100)).toIso8601String(),
         }, reason: 'έμειναν οι νεότερες');

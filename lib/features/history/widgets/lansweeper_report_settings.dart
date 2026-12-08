@@ -11,6 +11,7 @@ import 'lansweeper/lansweeper_connection_settings_dialog.dart';
 import 'lansweeper/lansweeper_settings_persistence.dart';
 import 'lansweeper/lansweeper_url_rules.dart';
 import 'lansweeper_report_dialog.dart';
+import '../../../core/utils/background_task.dart';
 
 const _lansweeperSettingsDebounceDuration = Duration(milliseconds: 350);
 
@@ -46,7 +47,7 @@ class LansweeperReportSettings {
           unawaited(_lansweeperTicketFormHelpFromSettings());
         },
         onTicketViewHelpLink: () {
-          unawaited(_lansweeperTicketViewHelpFromSettings());
+          runBackgroundTask(_lansweeperTicketViewHelpFromSettings());
         },
         onAiHelpLink: () {
           unawaited(_geminiApiHelpFromSettings());

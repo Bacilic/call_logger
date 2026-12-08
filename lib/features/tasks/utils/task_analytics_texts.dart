@@ -1,4 +1,5 @@
 import '../models/task_analytics_summary.dart';
+import '../../../core/utils/greek_number_format.dart';
 
 /// Τα κείμενα του παραθύρου «Αναφορές Εκκρεμοτήτων»: μέση διάρκεια,
 /// ετικέτες προέλευσης και η κάρτα συμπεράσματος. Καθαροί υπολογισμοί, έξω
@@ -41,8 +42,8 @@ String buildTaskAnalyticsInsight({
       ? 'δεν υπάρχει κυρίαρχο κανάλι προέλευσης'
       : 'κυρίαρχη προέλευση: '
             '${taskAnalyticsOriginLabel(dominantOrigin.origin)} '
-            '(${dominantOrigin.percent.toStringAsFixed(1)}%)';
+            '(${formatDecimalEl(dominantOrigin.percent, 1)}%)';
   return 'Το υπόλοιπο εκκρεμοτήτων $trend στην τελευταία ημέρα του εύρους. '
       'Ο δείκτης καθυστερήσεων στις ενεργές εκκρεμότητες είναι '
-      '${overdueRateActive.toStringAsFixed(1)}%, ενώ $originText.';
+      '${formatDecimalEl(overdueRateActive, 1)}%, ενώ $originText.';
 }

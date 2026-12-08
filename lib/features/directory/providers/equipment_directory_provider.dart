@@ -45,6 +45,7 @@ import 'bulk_action_undo_provider.dart';
 import 'directory_cache_refresh.dart';
 import '../../../core/services/profile_settings.dart';
 import '../../../core/services/scoped_settings.dart';
+import '../../../core/utils/background_task.dart';
 
 typedef _EquipmentColumnLayout = ({
   List<EquipmentColumn> order,
@@ -360,7 +361,7 @@ class EquipmentDirectoryNotifier extends Notifier<EquipmentDirectoryState> {
 
   void _schedulePersistEquipmentLayout() {
     if (!shouldPersistEquipmentLayout) return;
-    unawaited(_persistEquipmentLayout());
+    runBackgroundTask(_persistEquipmentLayout());
   }
 
   @override

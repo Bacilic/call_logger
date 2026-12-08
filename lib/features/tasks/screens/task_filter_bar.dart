@@ -16,6 +16,7 @@ import '../widgets/tasks_refresh_button.dart';
 import '../providers/tasks_provider.dart';
 import '../widgets/task_analytics_bottom_sheet.dart';
 import '../../../core/widgets/modal_route_tracker.dart';
+import '../../../core/utils/mixed_script_search_warning.dart';
 
 /// Μπάρα αναζήτησης και φίλτρων: κείμενο (debounce 300ms), status chips, εύρος ημερομηνιών.
 class TaskFilterBar extends ConsumerStatefulWidget {
@@ -194,6 +195,8 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
                         onChanged: filtersEnabled ? _onSearchChanged : null,
                         decoration: InputDecoration(
                           hintText: 'Αναζήτηση τίτλου / περιγραφής',
+                          errorText: mixedScriptSearchWarning(value.text),
+                          errorMaxLines: 2,
                           prefixIcon: const Icon(Icons.search),
                           suffixIcon: value.text.isEmpty
                               ? null

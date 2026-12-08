@@ -223,41 +223,38 @@ void main() {
       },
     );
 
-    test(
-      'linkOrphanPhoneToDepartmentForIntegrity: department_id + junction + audit',
-      () async {
-        final deptId = await db.insert('departments', {
-          'name': 'Στόχος',
-          'name_key': 'στοχος',
-          'is_deleted': 0,
-        });
-        final phoneId = await db.insert('phones', {
-          'number': '2400',
-          'is_deleted': 1,
-        });
+    test('linkOrphanPhoneToDepartmentForIntegrity: department_id + junction + audit', () async {
+      final deptId = await db.insert('departments', {
+        'name': 'Στόχος',
+        'name_key': 'στοχος',
+        'is_deleted': 0,
+      });
+      final phoneId = await db.insert('phones', {
+        'number': '2400',
+        'is_deleted': 1,
+      });
 
-        await repo.linkOrphanPhoneToDepartmentForIntegrity(
-          phoneId: phoneId,
-          departmentId: deptId,
-          details: 'link phone to dept',
-        );
+      await repo.linkOrphanPhoneToDepartmentForIntegrity(
+        phoneId: phoneId,
+        departmentId: deptId,
+        details: 'link phone to dept',
+      );
 
-        final phoneRow = await db.query(
-          'phones',
-          where: 'id = ?',
-          whereArgs: [phoneId],
-        );
-        expect(phoneRow.single['department_id'], deptId);
-        expect(phoneRow.single['is_deleted'], 0);
-        final junction = await db.query(
-          'department_phones',
-          where: 'department_id = ? AND phone_id = ?',
-          whereArgs: [deptId, phoneId],
-        );
-        expect(junction, hasLength(1));
-        expect(await integrityAuditRows(), hasLength(1));
-      },
-    );
+      final phoneRow = await db.query(
+        'phones',
+        where: 'id = ?',
+        whereArgs: [phoneId],
+      );
+      expect(phoneRow.single['department_id'], deptId);
+      expect(phoneRow.single['is_deleted'], 0);
+      final junction = await db.query(
+        'department_phones',
+        where: 'department_id = ? AND phone_id = ?',
+        whereArgs: [deptId, phoneId],
+      );
+      expect(junction, hasLength(1));
+      expect(await integrityAuditRows(), hasLength(1));
+    });
 
     test(
       'linkOrphanPhoneToUserForIntegrity: προσθήκη τηλεφώνου σε χρήστη + audit',
@@ -326,43 +323,36 @@ void main() {
       },
     );
 
-    test(
-      'updateUserDepartmentForIntegrity: updateUser + ξεχωριστό audit integrity-fix',
-      () async {
-        final deptId = await db.insert('departments', {
-          'name': 'Νέο Τμήμα',
-          'name_key': 'νεο τμημα',
-          'is_deleted': 0,
-        });
-        final userId = await db.insert('users', {
-          'first_name': 'Μετακίνηση',
-          'last_name': 'Χρήστη',
-          'department_id': null,
-          'is_deleted': 0,
-        });
+    test('updateUserDepartmentForIntegrity: updateUser + ξεχωριστό audit integrity-fix', () async {
+      final deptId = await db.insert('departments', {
+        'name': 'Νέο Τμήμα',
+        'name_key': 'νεο τμημα',
+        'is_deleted': 0,
+      });
+      final userId = await db.insert('users', {
+        'first_name': 'Μετακίνηση',
+        'last_name': 'Χρήστη',
+        'department_id': null,
+        'is_deleted': 0,
+      });
 
-        await repo.updateUserDepartmentForIntegrity(
-          userId: userId,
-          departmentId: deptId,
-          details: 'assign department',
-        );
+      await repo.updateUserDepartmentForIntegrity(
+        userId: userId,
+        departmentId: deptId,
+        details: 'assign department',
+      );
 
-        final row = await db.query(
-          'users',
-          where: 'id = ?',
-          whereArgs: [userId],
-        );
-        expect(row.single['department_id'], deptId);
+      final row = await db.query('users', where: 'id = ?', whereArgs: [userId]);
+      expect(row.single['department_id'], deptId);
 
-        final audits = await integrityAuditRows();
-        expect(audits, hasLength(1));
-        expect(audits.single['entity_id'], userId);
-        expect(audits.single['details'], 'assign department');
-        // Με όνομα, όχι «Χρήστης #9»: η επιδιόρθωση ονομάζει το αντικείμενό
-        // της όπως κάθε άλλη ενέργεια του Ιστορικού.
-        expect(audits.single['entity_name'], 'Μετακίνηση Χρήστη');
-      },
-    );
+      final audits = await integrityAuditRows();
+      expect(audits, hasLength(1));
+      expect(audits.single['entity_id'], userId);
+      expect(audits.single['details'], 'assign department');
+      // Με όνομα, όχι «Χρήστης #9»: η επιδιόρθωση ονομάζει το αντικείμενό
+      // της όπως κάθε άλλη ενέργεια του Ιστορικού.
+      expect(audits.single['entity_name'], 'Μετακίνηση Χρήστη');
+    });
 
     test(
       'fixDepartmentNameKeyForIntegrity: ενημέρωση name_key + audit',
@@ -457,37 +447,34 @@ void main() {
       },
     );
 
-    test(
-      'integrityUpdateTaskFk: έγκυρο πεδίο ενημερώνει + επιστρέφει παλιά γραμμή',
-      () async {
-        final now = DateTime.now().toIso8601String();
-        final taskId = await db.insert('tasks', {
-          'title': 'FK task',
-          'status': 'open',
-          'search_index': 'x',
-          'caller_id': 5,
-          'created_at': now,
-          'updated_at': now,
-          'is_deleted': 0,
-        });
+    test('integrityUpdateTaskFk: έγκυρο πεδίο ενημερώνει + επιστρέφει παλιά γραμμή', () async {
+      final now = DateTime.now().toIso8601String();
+      final taskId = await db.insert('tasks', {
+        'title': 'FK task',
+        'status': 'open',
+        'search_index': 'x',
+        'caller_id': 5,
+        'created_at': now,
+        'updated_at': now,
+        'is_deleted': 0,
+      });
 
-        final oldRow = await repo.integrityUpdateTaskFk(
-          db,
-          taskId,
-          'caller_id',
-          null,
-        );
-        expect(oldRow, isNotNull);
-        expect(oldRow!['caller_id'], 5);
+      final oldRow = await repo.integrityUpdateTaskFk(
+        db,
+        taskId,
+        'caller_id',
+        null,
+      );
+      expect(oldRow, isNotNull);
+      expect(oldRow!['caller_id'], 5);
 
-        final updated = await db.query(
-          'tasks',
-          where: 'id = ?',
-          whereArgs: [taskId],
-        );
-        expect(updated.single['caller_id'], isNull);
-      },
-    );
+      final updated = await db.query(
+        'tasks',
+        where: 'id = ?',
+        whereArgs: [taskId],
+      );
+      expect(updated.single['caller_id'], isNull);
+    });
 
     test('integrityUpdateTaskFk: άκυρο πεδίο → ArgumentError', () async {
       await expectLater(
@@ -575,38 +562,36 @@ void main() {
       },
     );
 
-    test(
-      'disconnectEquipmentFromDepartmentForIntegrity: NULL department_id + audit',
-      () async {
-        final equipmentId = await withForeignKeysDisabled(
-          db,
-          () => db.insert('equipment', {
-            'code_equipment': 'EQ-DISCONNECT',
-            'department_id': 990301,
-            'is_deleted': 0,
-          }),
-        );
+    test('setEquipmentDepartmentForIntegrity: αποσύνδεση = NULL department_id + audit', () async {
+      final equipmentId = await withForeignKeysDisabled(
+        db,
+        () => db.insert('equipment', {
+          'code_equipment': 'EQ-DISCONNECT',
+          'department_id': 990301,
+          'is_deleted': 0,
+        }),
+      );
 
-        await repo.disconnectEquipmentFromDepartmentForIntegrity(
-          equipmentId: equipmentId,
-          details: 'test disconnect equipment dept',
-          oldValues: {'department_id': 990301},
-          newValues: {'department_id': null},
-        );
+      await repo.setEquipmentDepartmentForIntegrity(
+        equipmentId: equipmentId,
+        departmentId: null,
+        details: 'test disconnect equipment dept',
+        oldValues: {'department_id': 990301},
+        newValues: {'department_id': null},
+      );
 
-        final row = await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [equipmentId],
-        );
-        expect(row.single['department_id'], isNull);
+      final row = await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [equipmentId],
+      );
+      expect(row.single['department_id'], isNull);
 
-        final audits = await integrityAuditRows();
-        expect(audits, hasLength(1));
-        expect(audits.single['entity_type'], AuditEntityTypes.equipment);
-        expect(audits.single['entity_id'], equipmentId);
-      },
-    );
+      final audits = await integrityAuditRows();
+      expect(audits, hasLength(1));
+      expect(audits.single['entity_type'], AuditEntityTypes.equipment);
+      expect(audits.single['entity_id'], equipmentId);
+    });
 
     test(
       'clearDepartmentFloorForIntegrity: καθαρισμός floor_id και map_* + audit',

@@ -27,7 +27,16 @@ class PortablePartOutcome {
 /// Πού καταλήγει ένα φορητό κομμάτι: στα περιεχόμενα, στα ελλείποντα, ή και
 /// στα δύο.
 class PortablePartVerdict {
-  const PortablePartVerdict({this.included, this.missing});
+  const PortablePartVerdict({
+    this.included,
+    this.missing,
+    this.hadReadFailure = false,
+  });
+
+  /// Κάποιο αρχείο **υπήρχε** αλλά δεν διαβάστηκε (κλειδωμένο, δίσκος που
+  /// δεν απαντά). Τότε αξίζει νέα προσπάθεια στο επόμενο αντίγραφο· το «δεν
+  /// υπήρχε τίποτα» όχι, γιατί δεν θα υπάρχει ούτε τότε.
+  final bool hadReadFailure;
 
   /// Η γραμμή για τη λίστα περιεχομένων· `null` όταν δεν μπήκε τίποτα.
   final String? included;
@@ -58,6 +67,7 @@ PortablePartVerdict judgePortablePart({
   if (outcome.added == 0) {
     return PortablePartVerdict(
       missing: '$label (${_unreadPhrase(outcome.failed)})',
+      hadReadFailure: true,
     );
   }
   if (outcome.failed == 0) return PortablePartVerdict(included: label);
@@ -66,6 +76,43 @@ PortablePartVerdict judgePortablePart({
   // μη νομίζει ότι το αντίγραφο είναι πλήρες.
   return PortablePartVerdict(
     included: '$label (${_missedPhrase(outcome.failed)})',
+    hadReadFailure: true,
+  );
+}
+
+/// Το αποτύπωμα των φορητών που θα θυμάται η εφαρμογή μετά από ένα αντίγραφο.
+///
+/// Το αποτύπωμα λέει «τα φορητά αυτής της μορφής είναι ήδη φυλαγμένα»· με
+/// αυτό τα επόμενα αντίγραφα βγαίνουν γρήγορα. Ένα πλήρες αντίγραφο όπου κάτι
+/// **δεν διαβάστηκε** δεν τα φύλαξε, οπότε δεν δίνει αποτύπωμα (`null` =
+/// μένει το προηγούμενο): το επόμενο αντίγραφο βγαίνει πάλι πλήρες και
+/// ξαναδοκιμάζει. Αλλιώς μια κλειδωμένη βάση Λάμπας δεν θα έμπαινε ποτέ σε
+/// αντίγραφο, μέχρι να αλλάξει κάτι άλλο στα φορητά.
+String? fullBackupFingerprintToRemember({
+  required bool isFull,
+  required String? fingerprint,
+  required bool hadReadFailures,
+}) => isFull && !hadReadFailures ? fingerprint : null;
+
+/// Τι πρέπει να διαβάσει ο χρήστης στην οθόνη για το **περιεχόμενο** του
+/// αντιγράφου, ή `null` όταν μπήκαν όλα όσα ζητήθηκαν.
+///
+/// Είναι το ίδιο το μήνυμα ολοκλήρωσης, χωρίς τα σχόλια για τα παλιά
+/// αντίγραφα (αυτά τα δείχνει η οθόνη χωριστά): έτσι η οθόνη και το Ιστορικό
+/// λένε τα ίδια λόγια για το ίδιο αντίγραφο.
+String? backupContentWarning({
+  required bool isFull,
+  required bool wantsBundle,
+  required List<String> includedParts,
+  required List<String> missingParts,
+  required bool hadReadFailures,
+}) {
+  if (missingParts.isEmpty && !hadReadFailures) return null;
+  return buildBackupCompletionMessage(
+    isFull: isFull,
+    wantsBundle: wantsBundle,
+    includedParts: includedParts,
+    missingParts: missingParts,
   );
 }
 

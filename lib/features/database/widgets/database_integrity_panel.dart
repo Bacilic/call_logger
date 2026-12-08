@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../calls/layout/call_form_clear.dart';
+import '../../directory/models/catalog_validation_rules.dart';
+import '../../directory/providers/catalog_validation_provider.dart';
 import '../models/database_integrity_finding.dart';
 import '../models/database_integrity_report.dart';
 import '../models/integrity_fix_models.dart';
@@ -312,6 +314,17 @@ class _DatabaseIntegrityPanelState
       decision = const IntegrityFixConfirm();
     } else if (uiMode == IntegrityFixUiMode.choiceRequired) {
       decision = await showIntegrityChoiceDialog(context, finding);
+      if (decision == null || !context.mounted) return;
+      // Ό,τι δεν ακολουθεί τον υπάλληλο στο νέο του τμήμα ρωτιέται εδώ,
+      // πριν από κάθε εγγραφή.
+      decision = await askIntegrityAssignLeftBehind(
+        context,
+        finding: finding,
+        decision: decision,
+        rules:
+            ref.read(catalogValidationRulesProvider).value ??
+            const CatalogValidationRules(),
+      );
       if (decision == null || !context.mounted) return;
     } else {
       return;

@@ -3,6 +3,7 @@
 //
 //   flutter test test/features/tasks/utils/task_due_date_calculator_test.dart
 
+import 'package:call_logger/features/tasks/models/holiday_calendar.dart';
 import 'package:call_logger/features/tasks/models/task_settings_config.dart';
 import 'package:call_logger/features/tasks/utils/task_due_date_calculator.dart';
 import 'package:flutter/material.dart' show TimeOfDay;
@@ -207,6 +208,81 @@ void main() {
         ),
         DateTime(2026, 10, 14, 8),
       );
+    });
+  });
+
+  group('αργίες: πάντα μη εργάσιμες', () {
+    const next = TaskSettingsConfig.kNextBusiness;
+    test('Επόμενη εργάσιμη πηδά Χριστούγεννα, Πρωτοχρονιά, Θεοφάνεια', () {
+      final c = _config();
+      expect(
+        _due(c, DateTime(2026, 12, 24, 10), option: next),
+        DateTime(2026, 12, 28, 8),
+      );
+      expect(
+        _due(c, DateTime(2026, 12, 31, 10), option: next),
+        DateTime(2027, 1, 4, 8),
+      );
+      expect(
+        _due(c, DateTime(2027, 1, 5, 10), option: next),
+        DateTime(2027, 1, 7, 8),
+      );
+    });
+
+    test('+1 ώρα εντός ωρών συνεχίζει μετά την αργία', () {
+      expect(
+        _due(
+          _config(),
+          DateTime(2026, 12, 24, 12, 30),
+          option: TaskSettingsConfig.kDayEnd,
+        ),
+        DateTime(2026, 12, 28, 8, 30),
+      );
+    });
+
+    test('χωρίς παράλειψη Σαββατοκύριακου η αργία παραλείπεται ακόμη', () {
+      expect(
+        _due(
+          _config(skipWeekends: false),
+          DateTime(2026, 12, 24, 10),
+          option: next,
+        ),
+        // 25 και 26/12 αργίες· η Κυριακή 27/12 μετρά χωρίς παράλειψη.
+        DateTime(2026, 12, 27, 8),
+      );
+    });
+
+    test('η επικόλληση του έτους αντικαθιστά τον υπολογισμό', () {
+      final c = _config().copyWith(
+        holidays: const HolidayCalendar().withYear(2026, const [
+          Holiday(month: 12, day: 28, name: 'δοκιμή'),
+        ]),
+      );
+      expect(
+        _due(c, DateTime(2026, 12, 24, 10), option: next),
+        DateTime(2026, 12, 25, 8),
+      );
+    });
+
+    test('μόνιμη τοπική αργία ισχύει κάθε χρόνο', () {
+      final c = _config().copyWith(
+        holidays: const HolidayCalendar().withLocal(const [
+          Holiday(month: 6, day: 29, name: 'Πέτρου και Παύλου'),
+        ]),
+      );
+      expect(
+        _due(c, DateTime(2027, 6, 28, 10), option: next),
+        DateTime(2027, 6, 30, 8),
+      );
+    });
+
+    test('οι αργίες επιβιώνουν της αποθήκευσης', () {
+      final c = _config().copyWith(
+        holidays: const HolidayCalendar()
+            .withYear(2027, const [Holiday(month: 3, day: 25, name: 'Χ')])
+            .withLocal(const [Holiday(month: 6, day: 29, name: 'Π')]),
+      );
+      expect(TaskSettingsConfig.fromMap(c.toMap()).holidays, c.holidays);
     });
   });
 }

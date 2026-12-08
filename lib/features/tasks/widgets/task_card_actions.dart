@@ -112,17 +112,6 @@ class TaskCardActions extends StatelessWidget {
       closerName != null &&
       task.closedByOperatorId != _responsibleId;
 
-  static String _relativeCreatedAt(DateTime? createdAt) {
-    if (createdAt == null) return '';
-    final diff = DateTime.now().difference(createdAt);
-    if (diff.inMinutes < 1) return 'μόλις τώρα';
-    if (diff.inHours < 1) return 'πριν ${diff.inMinutes} λεπτά';
-    if (diff.inHours < 24) return 'πριν ${diff.inHours} ώρες';
-    if (diff.inDays == 1) return 'χθες';
-    if (diff.inDays < 7) return '${diff.inDays} μέρες πριν';
-    return DateFormat('dd/MM/yyyy').format(createdAt);
-  }
-
   static Color _statusChipColor(TaskStatus status, ColorScheme scheme) {
     return switch (status) {
       TaskStatus.open => scheme.surfaceContainerHighest,
@@ -141,7 +130,7 @@ class TaskCardActions extends StatelessWidget {
 
     switch (status) {
       case TaskStatus.open:
-        final rel = _relativeCreatedAt(createdAt);
+        final rel = relativeCreatedAtLabel(DateTime.now(), createdAt);
         // Το όνομα μπαίνει σε δική του γραμμή, σε ονομαστική: τα ελληνικά
         // ονόματα δεν κλίνονται από τον κώδικα, και ένα «από Βασίλης» θα
         // ήταν χειρότερο από τη σκέτη παράθεση.

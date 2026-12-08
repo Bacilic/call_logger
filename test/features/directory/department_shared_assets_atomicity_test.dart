@@ -7,6 +7,7 @@
 
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/phone_repository.dart';
+import 'package:call_logger/core/database/user_repository.dart';
 import 'package:call_logger/core/services/lookup_service.dart';
 import 'package:call_logger/features/calls/provider/lookup_provider.dart';
 import 'package:call_logger/features/directory/providers/department_directory_provider.dart';
@@ -176,5 +177,72 @@ void main() {
         expect(await departmentsNamed('Αποθήκη Γ'), 0);
       });
     });
+
+    // Τμήμα που φεύγει από το νοσοκομείο: εσωτερικό υπαλλήλου του που
+    // μεταφέρεται φεύγει μόνο από τους δικούς του υπαλλήλους.
+    test(
+      'μεταφορά εσωτερικού: φεύγει από τον υπάλληλο του τμήματος, όχι από '
+      'τον συνάδελφο άλλου τμήματος, και γίνεται κοινόχρηστο του προορισμού',
+      () async {
+        final container = ProviderContainer(
+          overrides: callLoggerTestProviderOverrides(),
+        );
+        addTearDown(container.dispose);
+        await container.read(lookupServiceProvider.future);
+        final db = await DatabaseHelper.instance.database;
+        final deptId =
+            (await db.query(
+                  'departments',
+                  where: 'name = ? AND COALESCE(is_deleted, 0) = 0',
+                  whereArgs: [kTestDepartmentName],
+                  limit: 1,
+                )).first['id']
+                as int;
+        final targetId = await db.insert('departments', {
+          'name': 'Γραμματεία ΤΕΠ',
+          'name_key': 'γραμματεια τεπ',
+          'is_deleted': 0,
+        });
+        final otherId = await db.insert('departments', {
+          'name': 'Ακτινολογικό',
+          'name_key': 'ακτινολογικο',
+          'is_deleted': 0,
+        });
+        final mine = await db.insert('users', {
+          'first_name': 'Μαρία',
+          'last_name': 'Ψαρρά',
+          'department_id': deptId,
+          'is_deleted': 0,
+        });
+        final colleague = await db.insert('users', {
+          'first_name': 'Βαρβάρα',
+          'last_name': 'Νικολάου',
+          'department_id': otherId,
+          'is_deleted': 0,
+        });
+        final users = UserRepository(db);
+        await users.replaceUserPhones(mine, ['2534']);
+        await users.replaceUserPhones(colleague, ['2534']);
+        await LookupService.instance.loadFromDatabase(forceRefresh: true);
+
+        await container
+            .read(departmentDirectoryProvider.notifier)
+            .updateDepartmentSharedAssets(
+              deptId,
+              sharedPhones: const [],
+              sharedEquipmentCodes: const [],
+              phoneTransfers: {
+                '2534': SharedAssetTransferTarget.existing(targetId),
+              },
+              phoneHoldersToUnlink: {
+                '2534': {mine},
+              },
+            );
+
+        final phones = PhoneRepository(db);
+        expect(await phones.holderUserIds('2534'), [colleague]);
+        expect(await phones.sharedDepartmentIds('2534'), {targetId});
+      },
+    );
   });
 }

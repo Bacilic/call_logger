@@ -20,8 +20,7 @@ class AiPromptTemplateEditorDialog extends ConsumerStatefulWidget {
     required this.onSave,
     this.profile = AiPromptProfile.lansweeper,
     this.title = 'Πρότυπο προτροπής Τεχνητής Νοημοσύνης',
-    this.description =
-        'Ορίζει πώς η ΤΝ προτείνει τίτλο, περιγραφή και λύση για μετατροπη της κλήσης σε ticket στο Lansweeper. ',
+    this.description = 'Ορίζει πώς η ΤΝ προτείνει τίτλο, περιγραφή και λύση για μετατροπη της κλήσης σε ticket στο Lansweeper. ',
     this.personalDefault = true,
     super.key,
   });
@@ -125,6 +124,7 @@ class _AiPromptTemplateEditorDialogState
   Future<void> _save() async {
     if (!_isDirty || _saving) return;
     if (!await _confirmInvalidSave()) return;
+    if (!mounted) return;
 
     setState(() => _saving = true);
     try {
@@ -161,9 +161,9 @@ class _AiPromptTemplateEditorDialogState
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(
-              ctx,
-            ).pop(_PromptEditorDismissChoice.continueEditing),
+            onPressed: () =>
+                Navigator.of(ctx)
+                    .pop(_PromptEditorDismissChoice.continueEditing),
             child: const Text('Συνέχεια επεξεργασίας'),
           ),
           FilledButton(

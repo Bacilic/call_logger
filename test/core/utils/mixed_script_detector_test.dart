@@ -1,4 +1,5 @@
 import 'package:call_logger/core/utils/mixed_script_detector.dart';
+import 'package:call_logger/core/utils/mixed_script_search_warning.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Ο ανιχνευτής αλλοιωμένων χαρακτήρων: τι σημαίνει, τι προσπερνά, και τι
@@ -14,7 +15,11 @@ void main() {
 
   MixedScriptFinding single(String value) {
     final findings = findMixedScriptWords(value);
-    expect(findings, hasLength(1), reason: 'Αναμενόταν ένα εύρημα για «$value»');
+    expect(
+      findings,
+      hasLength(1),
+      reason: 'Αναμενόταν ένα εύρημα για «$value»',
+    );
     return findings.single;
   }
 
@@ -158,13 +163,38 @@ void main() {
       'ΟRIGINAL και ΜB451DN και $brokenAno',
     );
     expect(findings, hasLength(3));
-    expect(
-      findings.map((f) => f.kind).toSet(),
-      {MixedScriptKind.mixedAlphabets, MixedScriptKind.brokenCharacter},
-    );
-    expect(
-      findings.map((f) => f.suggestion).toList(),
-      ['ORIGINAL', 'MB451DN', 'Άνω'],
-    );
+    expect(findings.map((f) => f.kind).toSet(), {
+      MixedScriptKind.mixedAlphabets,
+      MixedScriptKind.brokenCharacter,
+    });
+    expect(findings.map((f) => f.suggestion).toList(), [
+      'ORIGINAL',
+      'MB451DN',
+      'Άνω',
+    ]);
+  });
+
+  group('προειδοποίηση στα πεδία αναζήτησης', () {
+    // «ΡC2500» με ελληνικό Ρ: μοιάζει ίδιο με το «PC2500» αλλά δεν το βρίσκει.
+    const greekRho = 'ΡC2500';
+
+    test('το ΡC2500 με ελληνικό Ρ προειδοποιεί, με τη λέξη', () {
+      expect(
+        mixedScriptSearchWarning(greekRho),
+        'Το «$greekRho» αναμειγνύει ελληνικά και λατινικά γράμματα — ίσως δεν βρεθεί',
+      );
+    });
+
+    test('το «ξw» προειδοποιεί', () {
+      expect(mixedScriptSearchWarning('ξw'), isNotNull);
+    });
+
+    test('κρίνεται ανά λέξη: το «εκτυπωτής PC2500» δεν προειδοποιεί', () {
+      expect(mixedScriptSearchWarning('εκτυπωτής PC2500'), isNull);
+    });
+
+    test('ψηφίο μέσα σε ελληνική λέξη δεν είναι ανάμειξη αλφαβήτων', () {
+      expect(mixedScriptSearchWarning('ΑΒ3Γ'), isNull);
+    });
   });
 }

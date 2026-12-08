@@ -198,7 +198,7 @@ class _UpdateFolderSettingFieldState extends State<UpdateFolderSettingField> {
           children: [
             Expanded(
               child: SaveOnFocusLoss(
-                onLostFocus: () => unawaited(_persistFromField()),
+                onLostFocus: () => runBackgroundTask(_persistFromField()),
                 child: TextField(
                   key: const Key('settings_update_folder_field'),
                   controller: _controller,
@@ -209,8 +209,9 @@ class _UpdateFolderSettingFieldState extends State<UpdateFolderSettingField> {
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
-                  onEditingComplete: () => unawaited(_persistFromField()),
-                  onSubmitted: (_) => unawaited(_persistFromField()),
+                  onEditingComplete: () =>
+                      runBackgroundTask(_persistFromField()),
+                  onSubmitted: (_) => runBackgroundTask(_persistFromField()),
                 ),
               ),
             ),
@@ -218,7 +219,9 @@ class _UpdateFolderSettingFieldState extends State<UpdateFolderSettingField> {
             IconButton(
               key: const Key('settings_update_folder_pick_button'),
               tooltip: 'Επιλογή φακέλου',
-              onPressed: _loading ? null : () => unawaited(_pickFolder()),
+              onPressed: _loading
+                  ? null
+                  : () => runBackgroundTask(_pickFolder()),
               icon: const Icon(Icons.folder_open),
             ),
           ],

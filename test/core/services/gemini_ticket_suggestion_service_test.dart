@@ -2,6 +2,8 @@
 //
 //   flutter test test/core/services/gemini_ticket_suggestion_service_test.dart
 
+import 'dart:convert';
+
 import 'package:call_logger/core/services/ai_model_cooldown_registry.dart';
 import 'package:call_logger/core/services/ai_ticket_suggestion_service.dart';
 import 'package:call_logger/core/services/gemini_ticket_service.dart';
@@ -99,49 +101,46 @@ void main() {
       expect(attempts, [_kPrimaryModel]);
     });
 
-    test(
-      '503 στο κύριο μοντέλο με ενεργό εφεδρικό — onFallback και επιτυχία εφεδρικού',
-      () async {
-        var callCount = 0;
-        final client = MockClient((request) async {
-          callCount++;
-          if (callCount == 1) {
-            expect(_urlTargetsModel(request.url, _kPrimaryModel), isTrue);
-            return http.Response('overloaded', 503);
-          }
-          return http.Response(
-            _geminiApiSuccessBody(
-              title: 'Title FB',
-              description: 'Description FB',
-              solution: 'Solution FB',
-            ),
-            200,
-          );
-        });
-        addTearDown(client.close);
-
-        final attempts = <String>[];
-        String? fallbackFrom;
-        String? fallbackTo;
-
-        final result = await _service().suggest(
-          _kTestRequest,
-          client: client,
-          onModelAttempt: attempts.add,
-          onFallback: (from, to, reason) {
-            fallbackFrom = from;
-            fallbackTo = to;
-            expect(reason, AiFallbackReason.overloaded);
-          },
+    test('503 στο κύριο μοντέλο με ενεργό εφεδρικό — onFallback και επιτυχία εφεδρικού', () async {
+      var callCount = 0;
+      final client = MockClient((request) async {
+        callCount++;
+        if (callCount == 1) {
+          expect(_urlTargetsModel(request.url, _kPrimaryModel), isTrue);
+          return http.Response('overloaded', 503);
+        }
+        return http.Response(
+          _geminiApiSuccessBody(
+            title: 'Title FB',
+            description: 'Description FB',
+            solution: 'Solution FB',
+          ),
+          200,
         );
+      });
+      addTearDown(client.close);
 
-        expect(result.title, 'Title FB');
-        expect(callCount, 2);
-        expect(attempts, [_kPrimaryModel, _kFallbackModel]);
-        expect(fallbackFrom, _kPrimaryModel);
-        expect(fallbackTo, _kFallbackModel);
-      },
-    );
+      final attempts = <String>[];
+      String? fallbackFrom;
+      String? fallbackTo;
+
+      final result = await _service().suggest(
+        _kTestRequest,
+        client: client,
+        onModelAttempt: attempts.add,
+        onFallback: (from, to, reason) {
+          fallbackFrom = from;
+          fallbackTo = to;
+          expect(reason, AiFallbackReason.overloaded);
+        },
+      );
+
+      expect(result.title, 'Title FB');
+      expect(callCount, 2);
+      expect(attempts, [_kPrimaryModel, _kFallbackModel]);
+      expect(fallbackFrom, _kPrimaryModel);
+      expect(fallbackTo, _kFallbackModel);
+    });
 
     test(
       '429 στο κύριο με ενεργό εφεδρικό — onFallback και επιτυχία εφεδρικού',
@@ -239,9 +238,8 @@ void main() {
         });
         addTearDown(client.close);
 
-        await _service(
-          cooldownRegistry: registry,
-        ).suggest(_kTestRequest, client: client);
+        await _service(cooldownRegistry: registry)
+            .suggest(_kTestRequest, client: client);
 
         // Ένα χτύπημα, κατευθείαν στο εφεδρικό: το κύριο δεν δοκιμάζεται καν,
         // άρα δεν χάνεται το μισό λεπτό της αναμονής. Ο χρήστης μαθαίνει τι
@@ -347,15 +345,63 @@ void main() {
         addTearDown(client.close);
 
         await expectLater(
-          _service(
-            fallbackEnabled: false,
-          ).suggest(_kTestRequest, client: client),
+          _service(fallbackEnabled: false)
+              .suggest(_kTestRequest, client: client),
           throwsA(
             isA<AiSuggestionException>()
                 .having((e) => e.statusCode, 'statusCode', 503)
                 .having((e) => e.message, 'message', contains('503')),
           ),
         );
+      },
+    );
+  });
+
+  group('GeminiTicketSuggestionService — προεπισκόπηση και αποστολή', () {
+    test(
+      'η ΤΝ λαμβάνει ακριβώς την προτροπή της προεπισκόπησης, μαζί με τη γνώση',
+      () async {
+        const request = AiTicketSuggestionRequest(
+          callerText: 'Μαρία',
+          equipmentText: '',
+          departmentText: 'Ιατρός',
+          category: 'Εκτυπωτές',
+          issue: 'Δεν τυπώνει',
+          titleText: 'Προσχέδιο',
+          notesText: '',
+          solutionText: '',
+          knowledgeText: 'Άρθρο: επανεκκίνηση ουράς εκτύπωσης',
+        );
+        final service = GeminiTicketSuggestionService(
+          apiKey: _kTestApiKey,
+          endpointTemplate: kDefaultGeminiEndpoint,
+          promptTemplate: 'Πρόβλημα: {Πρόβλημα}\nΓνώση: {Γνώση}',
+          primaryModel: _kPrimaryModel,
+          fallbackEnabled: false,
+          fallbackModel: '',
+          cooldownRegistry: AiModelCooldownRegistry(),
+        );
+
+        String? sentPrompt;
+        final client = MockClient((httpRequest) async {
+          final body = jsonDecode(httpRequest.body) as Map<String, dynamic>;
+          final contents = body['contents'] as List<dynamic>;
+          final parts =
+              (contents.first as Map<String, dynamic>)['parts']
+                  as List<dynamic>;
+          sentPrompt = (parts.first as Map<String, dynamic>)['text'] as String;
+          return http.Response(
+            _geminiApiSuccessBody(title: 'T', description: 'D', solution: 'S'),
+            200,
+          );
+        });
+        addTearDown(client.close);
+
+        final preview = service.buildPrompt(request);
+        await service.suggest(request, client: client);
+
+        expect(preview, contains('επανεκκίνηση ουράς εκτύπωσης'));
+        expect(sentPrompt, preview);
       },
     );
   });

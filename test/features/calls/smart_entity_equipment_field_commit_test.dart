@@ -256,5 +256,32 @@ void main() {
 
       await flushCallLoggerSqfliteLockTimers(tester);
     }, semanticsEnabled: false);
+    testWidgets(
+      'πληκτρολόγηση στον Εξοπλισμό → ακουστικό στο μηχάνημα του κατόχου του τηλεφώνου',
+      (tester) async {
+        _configureDesktopViewport(tester);
+        await _pumpCallLoggerApp(tester);
+
+        await _seedPhoneForEquipmentSuggestions(tester);
+
+        await tester.tap(_equipmentTextField());
+        await pumpUntilSettled(tester);
+        await tester.enterText(_equipmentTextField(), 'PC-T');
+        await tester.pump();
+        await pumpUntilSettled(tester);
+
+        expect(
+          find.byKey(const ValueKey('equipment-row-form-link')),
+          findsOneWidget,
+          reason: greekExpectMsg(
+            'Το μηχάνημα του κατόχου του τηλεφώνου ξεχωρίζει με ακουστικό '
+            'και στη λίστα της πληκτρολόγησης',
+          ),
+        );
+
+        await flushCallLoggerSqfliteLockTimers(tester);
+      },
+      semanticsEnabled: false,
+    );
   });
 }

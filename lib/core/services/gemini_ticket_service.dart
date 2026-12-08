@@ -793,16 +793,7 @@ abstract final class GeminiTicketService {
       await suggest(
         apiKey: apiKey,
         endpoint: endpointWithModel(endpointTemplate, modelId),
-        promptTemplate:
-            'Απάντησε ΜΟΝΟ σε JSON: {"title":"OK","description":"OK","solution":"OK"}',
-        callerText: 'δοκιμή',
-        equipmentText: '-',
-        departmentText: '-',
-        category: '-',
-        issue: 'δοκιμή',
-        titleText: 'δοκιμή',
-        notesText: 'δοκιμή',
-        solutionText: '-',
+        prompt: 'Απάντησε ΜΟΝΟ σε JSON: {"title":"OK","description":"OK","solution":"OK"}',
         client: client,
       );
       return GeminiModelProbeResult(
@@ -853,32 +844,18 @@ abstract final class GeminiTicketService {
     return status == 500 || status == 502 || status == 503 || status == 504;
   }
 
+  /// Στέλνει **έτοιμη** προτροπή — δεν τη χτίζει.
+  ///
+  /// Η προτροπή χτίζεται μία φορά, από τον ίδιο κώδικα που τροφοδοτεί την
+  /// προεπισκόπηση· αν τη χτίζαμε ξανά εδώ, ό,τι βλέπει ο χρήστης και ό,τι
+  /// λαμβάνει η ΤΝ θα μπορούσαν να διαφέρουν σιωπηλά (όπως έγινε με τη Βάση
+  /// Γνώσης, που έλειπε μόνο από την αποστολή).
   static Future<({String title, String description, String solution})> suggest({
     required String apiKey,
     required String endpoint,
-    required String promptTemplate,
-    required String callerText,
-    required String equipmentText,
-    required String departmentText,
-    required String category,
-    required String issue,
-    required String titleText,
-    required String notesText,
-    required String solutionText,
+    required String prompt,
     http.Client? client,
   }) async {
-    final prompt = buildPrompt(
-      promptTemplate: promptTemplate,
-      callerText: callerText,
-      equipmentText: equipmentText,
-      departmentText: departmentText,
-      category: category,
-      issue: issue,
-      titleText: titleText,
-      notesText: notesText,
-      solutionText: solutionText,
-    );
-
     // Η αποστολή, τα λάθη δικτύου και χρόνου και η ανάγνωση της απάντησης
     // ζουν σε ένα σημείο για όλες τις χρήσεις της ΤΝ: μια διόρθωση εκεί (π.χ.
     // νέα μορφή σφάλματος της Google) φτάνει και εδώ. Το όριο των 30″ μένει

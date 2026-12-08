@@ -193,6 +193,47 @@ void _publishFloorSheetsChanged(WidgetTester tester) {
   _containerOf(tester).read(buildingMapFloorReloadSeqProvider.notifier).bump();
 }
 
+/// Τα πεδία της φόρμας που αλλάζουν όσο πληκτρολογεί ο χρήστης.
+typedef _TypedFields = ({String code, String caller});
+
+/// Κάρτα που ξαναχτίζεται με νέο κείμενο σε κάθε «πλήκτρο», όπως στη φόρμα.
+Future<ValueNotifier<_TypedFields>> _pumpTypingCard(
+  WidgetTester tester,
+  _FakeMapSource source,
+  MiniMapSourceResolve resolve,
+) async {
+  final fields = ValueNotifier<_TypedFields>((code: '', caller: ''));
+  addTearDown(fields.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        lookupServiceProvider.overrideWith(
+          (ref) async => LookupLoadResult(service: LookupService.instance),
+        ),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: ValueListenableBuilder<_TypedFields>(
+            valueListenable: fields,
+            builder: (context, value, _) => MiniMapCard(
+              equipment: null,
+              equipmentCodeText: value.code,
+              phoneText: '',
+              user: null,
+              callerDisplayText: value.caller,
+              departmentId: _kDeptId,
+              loadData: source.load,
+              resolveSources: resolve,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return fields;
+}
+
 void main() {
   testWidgets(
     'χαρτογράφηση τμήματος από τον πλήρη χάρτη ανανεώνει τον μικρό χάρτη '
@@ -378,4 +419,42 @@ void main() {
     expect(map.focusItems, isEmpty);
     expect(map.highlightDepartmentId, _kDeptId);
   }, semanticsEnabled: false);
+
+  testWidgets(
+    'πληκτρολόγηση που δεν μετακινεί τον χάρτη δεν ξαναδιαβάζει τη βάση',
+    (tester) async {
+      final source = _FakeMapSource();
+      // Μόνο ο πλήρης κωδικός «3731» ταιριάζει σε εξοπλισμό.
+      Future<MiniMapSourceKey> resolve(MiniMapRequest request) async => (
+        equipmentId: request.equipmentCodeText == '3731' ? 40 : null,
+        equipmentDepartmentId: request.equipmentCodeText == '3731' ? 9 : null,
+        phoneDepartmentId: null,
+      );
+      final fields = await _pumpTypingCard(tester, source, resolve);
+      expect(source.loadCount, 1);
+
+      for (final code in ['3', '37', '373']) {
+        fields.value = (code: code, caller: '');
+        await tester.pumpAndSettle();
+      }
+      fields.value = (code: '373', caller: 'Παπαδ');
+      await tester.pumpAndSettle();
+      expect(
+        source.loadCount,
+        1,
+        reason:
+            'Μισός κωδικός και όνομα καλούντα δεν αλλάζουν τι δείχνει ο '
+            'χάρτης — καμία νέα ανάγνωση.',
+      );
+
+      fields.value = (code: '3731', caller: 'Παπαδ');
+      await tester.pumpAndSettle();
+      expect(
+        source.loadCount,
+        2,
+        reason: 'Ο κωδικός ταίριαξε σε εξοπλισμό: ο χάρτης τον ακολουθεί.',
+      );
+    },
+    semanticsEnabled: false,
+  );
 }

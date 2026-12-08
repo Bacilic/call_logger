@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/database/database_file_bundle.dart';
 import '../../../core/database/database_lock_recovery.dart';
 import '../../../core/utils/disk_free_space.dart';
+import '../../../core/utils/greek_number_format.dart';
 
 /// Αποτέλεσμα δημιουργίας αντιγράφου προς αναβάθμιση σχήματος.
 class UpgradeCopyResult {
@@ -109,8 +110,8 @@ Future<UpgradeCopyResult> createUpgradeCopy(
   if (freeBytes != null && freeBytes < requiredBytes) {
     return UpgradeCopyResult.failure(
       'Δεν υπάρχει επαρκής ελεύθερος χώρος για αντίγραφο '
-      '(χρειάζονται περίπου ${_formatBytes(requiredBytes)}, '
-      'διαθέσιμα ${_formatBytes(freeBytes)}).',
+      '(χρειάζονται περίπου ${formatFileSizeEl(requiredBytes)}, '
+      'διαθέσιμα ${formatFileSizeEl(freeBytes)}).',
     );
   }
 
@@ -147,13 +148,4 @@ Future<int> _bytesNeededForCopy(String sourceDbPath) async {
   }
   // Μικρό περιθώριο για μεταδεδομένα συστήματος αρχείων.
   return total + (256 * 1024);
-}
-
-String _formatBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  final kb = bytes / 1024;
-  if (kb < 1024) return '${kb.toStringAsFixed(1)} KB';
-  final mb = kb / 1024;
-  if (mb < 1024) return '${mb.toStringAsFixed(1)} MB';
-  return '${(mb / 1024).toStringAsFixed(2)} GB';
 }

@@ -357,6 +357,31 @@ Future<void> onDatabaseUpgradeSquashed(
   if (oldVersion < 82 && newVersion >= 82) {
     await migrateDatabaseToV82(db);
   }
+  if (oldVersion < 83 && newVersion >= 83) {
+    await migrateDatabaseToV83(db);
+  }
+  if (oldVersion < 84 && newVersion >= 84) {
+    await migrateDatabaseToV84(db);
+  }
+}
+
+/// v84: οι διαφορές με το Lansweeper όπου ο χρήστης κράτησε τη δική του τιμή.
+///
+/// Καθαρή προσθήκη πίνακα χωρίς δεσμούς· idempotent (`IF NOT EXISTS`).
+Future<void> migrateDatabaseToV84(Database db) async {
+  for (final statement in kLansweeperKeptValuesSchema) {
+    await db.execute(statement);
+  }
+}
+
+/// v83: οι τριμηνιαίες αναφορές εξοπλισμού του Lansweeper.
+///
+/// Καθαρή προσθήκη δύο πινάκων χωρίς δεσμούς: παλαιότερη έκδοση της εφαρμογής
+/// τους αγνοεί. Idempotent (`IF NOT EXISTS`).
+Future<void> migrateDatabaseToV83(Database db) async {
+  for (final statement in kLansweeperInventorySchema) {
+    await db.execute(statement);
+  }
 }
 
 /// v82: ο αριθμός της σελίδας μιας συσκευής στο Lansweeper και το μοντέλο

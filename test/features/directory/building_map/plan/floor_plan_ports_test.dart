@@ -30,6 +30,45 @@ void main() {
     expect(floorPlanWrittenNameClash('  ', names), isNull);
   });
 
+  test('ίδιο όνομα θύρας σε συσκευή με δύο ομάδες: λέει ποια «θύρα 1»', () {
+    const groups = [
+      FloorPlanPortGroup(prefix: 'Gi'),
+      FloorPlanPortGroup(prefix: 'Te', speed: '10G SFP+'),
+    ];
+    const uplink = FloorPlanWrittenPortName(
+      portId: 7,
+      number: 1,
+      name: 'Προς MC',
+      objectLabel: 'SWT',
+      symbol: FloorPlanSymbol.networkSwitch,
+      groups: groups,
+      groupIndex: 1,
+    );
+    const poe = FloorPlanWrittenPortName(
+      portId: 8,
+      number: 2,
+      name: 'Κάμερα',
+      objectLabel: 'POE-1',
+      groups: [
+        FloorPlanPortGroup(),
+        FloorPlanPortGroup(prefix: 'SFP'),
+      ],
+      groupIndex: 1,
+    );
+    const single = FloorPlanWrittenPortName(
+      portId: 9,
+      number: 1,
+      name: 'Γραφείο',
+      objectLabel: 'SWT-2',
+      symbol: FloorPlanSymbol.networkSwitch,
+      groups: [FloorPlanPortGroup(prefix: 'Gi')],
+    );
+
+    expect(uplink.where, 'θύρα Te1/1/1 · SWT');
+    expect(poe.where, 'θύρα SFP2 · POE-1');
+    expect(single.where, 'θύρα 1 · SWT-2');
+  });
+
   test('το μοτίβο συνεχίζει τον αριθμό με το ίδιο πλάτος', () {
     expect(floorPlanPatternName('MC.2.N01', 1), 'MC.2.N02');
     expect(floorPlanPatternName('MC.2.N09', 1), 'MC.2.N10');

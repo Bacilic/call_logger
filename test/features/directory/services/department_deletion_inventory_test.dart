@@ -97,8 +97,30 @@ void main() {
         sharedEquipmentCodes: [],
       );
       expect(one.buildSummaryLines().single, contains('θα τον ακολουθήσουν'));
-      expect(one.buildSummaryLines().single, contains('αν μεταφερθεί'));
+      expect(
+        one.buildSummaryLines().single,
+        contains('αν μεταφερθεί σε τμήμα του νοσοκομείου'),
+      );
     });
+
+    test(
+      'πολλοί υπάλληλοι: η υπόσχεση ισχύει μόνο για τμήμα του νοσοκομείου',
+      () {
+        const many = DepartmentDeletionInventory(
+          departmentId: 1,
+          departmentName: 'Τμήμα Α',
+          employeeNames: ['Άλφα', 'Βήτα', 'Γάμμα'],
+          employeeOwnedPhoneCount: 1,
+          employeeOwnedEquipmentCount: 2,
+          sharedPhones: [],
+          sharedEquipmentCodes: [],
+        );
+        expect(
+          many.buildSummaryLines().single,
+          contains('αν μεταφερθούν σε τμήμα του νοσοκομείου'),
+        );
+      },
+    );
 
     test('κοινόχρηστα → hasSharedAssets και σωστός πληθυντικός', () {
       const inventory = DepartmentDeletionInventory(

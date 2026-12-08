@@ -12,6 +12,7 @@ import 'database_init_result.dart';
 import 'database_integrity_probe.dart';
 import 'integrity_report_summary.dart';
 import '../utils/disk_free_space.dart';
+import '../utils/greek_number_format.dart';
 
 /// Γράφει το πλήρες κείμενο του ελέγχου ακεραιότητας στο ημερολόγιο σφαλμάτων.
 ///
@@ -169,8 +170,7 @@ class DatabaseAccessProbe {
             severity: ProbeSeverity.warning,
             code: 'probe_timeout',
             message: 'Ο διαγνωστικός έλεγχος πρόσβασης έληξε σε timeout.',
-            hint:
-                'Η εκκίνηση θα συνεχιστεί κανονικά και θα συλλεχθούν στοιχεία από τα επόμενα βήματα.',
+            hint: 'Η εκκίνηση θα συνεχιστεί κανονικά και θα συλλεχθούν στοιχεία από τα επόμενα βήματα.',
           ),
         ],
       ),
@@ -324,7 +324,8 @@ class DatabaseAccessProbe {
         ProbeFinding(
           severity: ProbeSeverity.info,
           code: 'db_exists',
-          message: 'Το αρχείο βάσης υπάρχει (${_formatBytes(dbStat.size)}).',
+          message:
+              'Το αρχείο βάσης υπάρχει (${formatFileSizeEl(dbStat.size)}).',
         ),
       );
       if (dbStat.size == 0) {
@@ -411,8 +412,7 @@ class DatabaseAccessProbe {
           const ProbeFinding(
             severity: ProbeSeverity.error,
             code: 'sqlite_header_short',
-            message:
-                'Το αρχείο βάσης είναι μικρότερο από την ελάχιστη κεφαλίδα SQLite.',
+            message: 'Το αρχείο βάσης είναι μικρότερο από την ελάχιστη κεφαλίδα SQLite.',
           ),
           DatabaseInitResult.corruptedOrInvalid(
             dbPath,
@@ -514,8 +514,8 @@ class DatabaseAccessProbe {
       code: 'db_file_truncated',
       message:
           'Το αρχείο είναι μικρότερο από όσο δηλώνει η κεφαλίδα του: '
-          '${_formatBytes(identity.fileSize)} αντί για '
-          '${_formatBytes(declared)}.',
+          '${formatFileSizeEl(identity.fileSize)} αντί για '
+          '${formatFileSizeEl(declared)}.',
       hint: 'Τυπικό σημάδι αντιγραφής που δεν ολοκληρώθηκε.',
     );
   }
@@ -751,7 +751,7 @@ class DatabaseAccessProbe {
             severity: ProbeSeverity.info,
             code: 'sidecar_present_$suffix',
             message:
-                'Βρέθηκε sidecar ${f.path.split(Platform.pathSeparator).last} (${_formatBytes(stat.size)}).',
+                'Βρέθηκε sidecar ${f.path.split(Platform.pathSeparator).last} (${formatFileSizeEl(stat.size)}).',
           ),
         );
 
@@ -776,7 +776,7 @@ class DatabaseAccessProbe {
               severity: ProbeSeverity.warning,
               code: 'wal_recovery_expected_slow',
               message:
-                  'Το αρχείο WAL είναι μεγάλο (${_formatBytes(stat.size)}), αναμένεται αργό άνοιγμα.',
+                  'Το αρχείο WAL είναι μεγάλο (${formatFileSizeEl(stat.size)}), αναμένεται αργό άνοιγμα.',
             ),
           );
         }
@@ -894,7 +894,7 @@ class DatabaseAccessProbe {
         severity: ProbeSeverity.warning,
         code: 'low_disk_space',
         message:
-            'Χαμηλός ελεύθερος χώρος στον δίσκο ($drive): ${_formatBytes(freeBytes)}.',
+            'Χαμηλός ελεύθερος χώρος στον δίσκο ($drive): ${formatFileSizeEl(freeBytes)}.',
       ),
     ];
   }
@@ -905,9 +905,9 @@ class DatabaseAccessProbe {
     final root = _extractUncRoot(dbPath);
     if (root == null) return null;
     try {
-      final ok = await Directory(
-        root,
-      ).exists().timeout(const Duration(milliseconds: 400));
+      final ok = await Directory(root)
+          .exists()
+          .timeout(const Duration(milliseconds: 400));
       if (ok) {
         return (
           ProbeFinding(
@@ -964,15 +964,5 @@ class DatabaseAccessProbe {
     final parts = trimmed.split(r'\').where((e) => e.isNotEmpty).toList();
     if (parts.length < 2) return null;
     return '\\\\${parts[0]}\\${parts[1]}';
-  }
-
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    final kb = bytes / 1024;
-    if (kb < 1024) return '${kb.toStringAsFixed(1)} KB';
-    final mb = kb / 1024;
-    if (mb < 1024) return '${mb.toStringAsFixed(1)} MB';
-    final gb = mb / 1024;
-    return '${gb.toStringAsFixed(2)} GB';
   }
 }

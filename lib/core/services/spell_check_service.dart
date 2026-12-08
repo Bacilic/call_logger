@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../database/database_helper.dart';
 import '../database/dictionary_repository.dart';
+import 'crash_log_service.dart';
 import 'dictionary_service.dart';
 
 /// Ελαφρύς ορθογραφικός έλεγχος: στατικό λεξικό (κλειδί→παραλλαγές) + προσωπικές λέξεις.
@@ -36,7 +37,11 @@ class LexiconSpellCheckService {
     _initialized = true;
   }
 
-  /// Προσθήκη στη βάση και στο in-memory χάρτη.
+  /// Προσθήκη στη βάση και, **μόνο αν γραφτεί**, στον χάρτη της μνήμης.
+  ///
+  /// Η σειρά έχει σημασία: αν η λέξη έμπαινε πρώτα στη μνήμη, η υπογράμμιση
+  /// θα έφευγε σαν να αποθηκεύτηκε, και η επόμενη εκκίνηση θα την έφερνε
+  /// πίσω. Η αποτυχία καταγράφεται και ξαναρίχνεται, για να τη δει ο χρήστης.
   Future<void> insertUserWord(String word) async {
     final k = DictionaryService.canonicalLexiconKey(word);
     if (k.length < 2) return;
@@ -47,26 +52,44 @@ class LexiconSpellCheckService {
         display = DictionaryService.primaryDisplayForVariants(k, coreVariants);
       }
     }
-    _addVariant(k, display);
     try {
       final db = await DatabaseHelper.instance.database;
       await DictionaryRepository(db).insertUserWord(display);
-    } catch (_) {}
+    } catch (error, stack) {
+      CrashLogService.instanceOrNull?.logError(
+        error,
+        stack,
+        fatal: false,
+        diagnostics: 'Η λέξη «$display» δεν γράφτηκε στο λεξικό μου.',
+      );
+      rethrow;
+    }
+    _addVariant(k, display);
   }
 
   /// Συμβατότητα με παλιό όνομα.
   Future<void> addUserWord(String word) => insertUserWord(word);
 
   bool isCorrect(String word) {
-    final key = DictionaryService.canonicalLexiconKey(word);
+    final input = word.trim();
+    final allCaps = _isAllCaps(input);
+    var key = DictionaryService.canonicalLexiconKey(word);
+    // Το κεφαλαίο «Σ» γίνεται πάντα «σ» με πεζά, ενώ τα κλειδιά του λεξικού
+    // τελειώνουν σε «ς»: χωρίς αυτό, το «ΕΚΤΥΠΩΤΗΣ» δεν θα έβρισκε ποτέ το
+    // «εκτυπωτής».
+    if (allCaps && key.endsWith('σ')) {
+      key = '${key.substring(0, key.length - 1)}ς';
+    }
     if (key.length < 2) return true;
     if (_shouldSkipToken(key)) return true;
     final variants = _variants[key];
     if (variants == null || variants.isEmpty) return false;
 
-    final input = word.trim();
     // Μόνο άτονες παραλλαγές στο λεξικό → δέχεται οποιαδήποτε επιφάνεια για το κλειδί.
     if (!hasAnyGreekTonos(variants)) return true;
+    // Τα ελληνικά κεφαλαία δεν παίρνουν τόνο: λέξη ολόκληρη με κεφαλαία
+    // κρίνεται μόνο από το κλειδί της.
+    if (allCaps) return true;
 
     // Υπάρχει τουλάχιστον μία τονισμένη παραλλαγή → απαιτείται ακριβής ταύτιση.
     final inputLower = input.toLowerCase();
@@ -112,6 +135,10 @@ class LexiconSpellCheckService {
     }
     return out;
   }
+
+  /// Λέξη ολόκληρη με κεφαλαία: έχει γράμματα με πεζή μορφή και κανένα πεζό.
+  static bool _isAllCaps(String word) =>
+      word.toUpperCase() == word && word.toLowerCase() != word;
 
   void _addVariant(String key, String display) {
     final trimmed = display.trim();

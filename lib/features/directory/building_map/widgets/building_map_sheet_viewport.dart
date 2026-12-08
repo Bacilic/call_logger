@@ -19,6 +19,7 @@ import '../controllers/building_map_controller.dart';
 import '../providers/building_map_providers.dart';
 import 'building_map_fill_color_dialog.dart';
 import 'building_map_sheet_painter.dart';
+import '../../../../core/utils/background_task.dart';
 
 /// Καμβάς χάρτη με [InteractiveViewer], σχεδίαση και χειρισμό draft (επεξεργασία).
 class BuildingMapSheetViewport extends ConsumerStatefulWidget {
@@ -638,7 +639,7 @@ class _BuildingMapSheetViewportState
         rotationRad: rotationRad,
       );
       if (hitDepartment?.id != null) {
-        unawaited(_changeMapFillColorForDepartment(hitDepartment!));
+        runBackgroundTask(_changeMapFillColorForDepartment(hitDepartment!));
       }
       return;
     }

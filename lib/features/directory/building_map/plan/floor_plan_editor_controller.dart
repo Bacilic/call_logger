@@ -306,6 +306,14 @@ class FloorPlanEditorController extends ChangeNotifier {
   ui.Image? _patternImage;
   ui.Image? get patternImage => _patternImage;
 
+  /// Αυξάνει σε κάθε φόρτωση πατρόν: μόνο η **τελευταία** κρατά την εικόνα της.
+  int _patternGeneration = 0;
+
+  /// Ο επεξεργαστής έκλεισε. Ό,τι φτάνει μετά (κατέβασμα, αποκωδικοποίηση,
+  /// εγγραφή στη βάση) δεν ενημερώνει πια την οθόνη, και η εικόνα που φτάνει
+  /// αποδεσμεύεται αμέσως αντί να μείνει στη μνήμη.
+  bool _disposed = false;
+
   FloorPlanTool _tool = FloorPlanTool.wall;
   FloorPlanTool get tool => _tool;
 
@@ -388,6 +396,7 @@ class FloorPlanEditorController extends ChangeNotifier {
   }
 
   Future<void> _reloadPatternImage() async {
+    final generation = ++_patternGeneration;
     _patternImage?.dispose();
     _patternImage = null;
     if (!_state.hasPattern) return;
@@ -402,7 +411,14 @@ class FloorPlanEditorController extends ChangeNotifier {
       if (bytes == null) return;
       _patternCache.put(hash, bytes);
     }
-    _patternImage = await _decode(bytes);
+    final image = await _decode(bytes);
+    // Όσο αποκωδικοποιούνταν, ο επεξεργαστής έκλεισε ή ξεκίνησε νεότερη
+    // φόρτωση: αυτή η εικόνα δεν θα ζωγραφιστεί ποτέ.
+    if (_disposed || generation != _patternGeneration) {
+      image.dispose();
+      return;
+    }
+    _patternImage = image;
   }
 
   static Future<ui.Image> _decode(Uint8List bytes) async {
@@ -2675,8 +2691,16 @@ class FloorPlanEditorController extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _patternImage?.dispose();
+    _patternImage = null;
     super.dispose();
   }
 }

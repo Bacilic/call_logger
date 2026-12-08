@@ -234,7 +234,7 @@ class _DatabaseSettingsBackupTabState
 
   void _onDestinationFocusChanged() {
     if (!_fields.destinationFocus.hasFocus) {
-      unawaited(_validateAndPersistDestination());
+      runBackgroundTask(_validateAndPersistDestination());
     }
   }
 
@@ -493,7 +493,7 @@ class _DatabaseSettingsBackupTabState
             focusNode: _fields.destinationFocus,
             errorText: _destinationFolderError,
             onPickFolder: _pickFolder,
-            onCommit: () => unawaited(_validateAndPersistDestination()),
+            onCommit: () => runBackgroundTask(_validateAndPersistDestination()),
             locationCaptionsFuture: _locationCaptionSegmentsFuture,
             destinationContentFuture: _destinationContentFuture,
             warningContextFuture: _backupDestinationWarningContextFuture,

@@ -10,6 +10,7 @@
 //
 //   flutter test test/features/history/filter_field_follows_external_change_test.dart
 
+import 'package:call_logger/features/history/widgets/audit_filter_autocomplete.dart';
 import 'package:call_logger/features/history/widgets/call_entity_filter_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,6 +99,59 @@ void main() {
             'Το πεδίο έχει εστίαση: ο χρήστης γράφει. Καμία εξωτερική τιμή δεν '
             'επιτρέπεται να του πάρει τα γράμματα από τα χέρια.',
       );
+    });
+  });
+
+  group('Προειδοποίηση ανάμειξης αλφαβήτων', () {
+    const greekRho = 'ΡC2500';
+
+    testWidgets('η αναζήτηση προειδοποιεί αλλά εφαρμόζεται κανονικά', (
+      tester,
+    ) async {
+      String? applied;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CallEntityTextFilterField(
+              icon: Icons.search,
+              value: null,
+              debounce: Duration.zero,
+              onChanged: (value) => applied = value,
+            ),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), greekRho);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('αναμειγνύει ελληνικά'), findsOneWidget);
+      expect(applied, greekRho);
+
+      await tester.enterText(find.byType(TextField), 'εκτυπωτής PC2500');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('αναμειγνύει ελληνικά'), findsNothing);
+    });
+
+    testWidgets('και το πεδίο φίλτρου με προτάσεις προειδοποιεί', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AuditFilterAutocomplete(
+              labelText: 'Εξοπλισμός',
+              options: const [
+                AuditFilterAutocompleteOption(value: 'PC2500', label: 'PC2500'),
+              ],
+              selectedValue: null,
+              onSelected: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), greekRho);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('αναμειγνύει ελληνικά'), findsOneWidget);
     });
   });
 }

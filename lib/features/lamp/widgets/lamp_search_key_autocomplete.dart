@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/widgets/compact_tooltip.dart';
 import '../controllers/lamp_search_controller.dart';
 import '../controllers/lamp_search_query_parser.dart';
+import '../../../core/widgets/mixed_script_warning_builder.dart';
 
 const String kLampGlobalSearchSyntaxTooltip =
     'Σύνταξη στοχευμένης αναζήτησης: κλειδί:τιμή\n'
@@ -251,19 +252,24 @@ class _LampSearchKeyAutocompleteState extends State<LampSearchKeyAutocomplete> {
 
   @override
   Widget build(BuildContext context) {
-    final field = TextField(
-      focusNode: _focusNode,
+    final field = MixedScriptWarningBuilder(
       controller: _controller,
-      decoration: InputDecoration(
-        labelText: 'Καθολική Αναζήτηση',
-        prefixIcon: const Icon(Icons.search),
-        suffixIcon: widget.search.clearFieldSuffix(
-          controller: _controller,
-          tooltip: 'Καθαρισμός καθολικής αναζήτησης',
+      builder: (context, mixedWarning) => TextField(
+        focusNode: _focusNode,
+        controller: _controller,
+        decoration: InputDecoration(
+          errorText: mixedWarning,
+          errorMaxLines: 2,
+          labelText: 'Καθολική Αναζήτηση',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: widget.search.clearFieldSuffix(
+            controller: _controller,
+            tooltip: 'Καθαρισμός καθολικής αναζήτησης',
+          ),
+          border: const OutlineInputBorder(),
         ),
-        border: const OutlineInputBorder(),
+        onSubmitted: (_) => widget.onSubmitted(),
       ),
-      onSubmitted: (_) => widget.onSubmitted(),
     );
 
     final row = Row(

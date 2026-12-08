@@ -9,6 +9,7 @@ import '../../../../core/providers/flow_anchor.dart';
 import '../../../../core/services/crash_log_service.dart';
 import '../../../../core/widgets/database_persistence_error_snackbar.dart';
 import '../../../../core/widgets/dialog_scrollable_content.dart';
+import '../../../../core/widgets/dialog_snackbar_scope.dart';
 import '../../../../core/widgets/draggable_dialog_shell.dart';
 import '../../../../core/services/lansweeper_asset_page.dart';
 import '../../../../core/services/lansweeper_asset_target.dart';
@@ -45,6 +46,10 @@ import 'equipment_form_header.dart';
 import 'equipment_form_remote_params.dart';
 import 'form_single_save.dart';
 import 'lansweeper_asset_page_button.dart';
+import '../../../lansweeper_inventory/providers/lansweeper_latest_inventory_provider.dart';
+import '../../../lansweeper_inventory/services/lansweeper_inventory_crosscheck.dart';
+import '../../../lansweeper_inventory/services/lansweeper_inventory_hints.dart';
+import '../../../lansweeper_inventory/widgets/lansweeper_field_hint_line.dart';
 
 /// Διάλογος φόρμας για δημιουργία/επεξεργασία/αντίγραφο εξοπλισμού.
 /// Το πλάτος του περιεχομένου: σταθερό, ώστε οι δύο κάρτες δίπλα-δίπλα να
@@ -53,6 +58,11 @@ const double _kDialogContentWidth = 720;
 
 /// Η πράσινη πινελιά της κάρτας Lansweeper.
 const Color _kLansweeperAccent = Color(0xFF0F7B4F);
+
+/// Η φόρμα δεν αποθηκεύει μηχάνημα που δεν ανήκει πουθενά.
+const String kEquipmentWithoutDepartmentRejection =
+    'Ο εξοπλισμός πρέπει να ανήκει σε τμήμα. Συμπληρώστε το «Τμήμα» ή '
+    'έναν κάτοχο που έχει τμήμα.';
 
 class EquipmentFormDialog extends ConsumerStatefulWidget {
   const EquipmentFormDialog({
@@ -85,7 +95,7 @@ class EquipmentFormDialog extends ConsumerStatefulWidget {
 /// Διαβάζει providers με το δικό του `ref` — ποτέ με του καλούντος, που
 /// μπορεί να πάψει να υπάρχει όσο τρέχει μια αποθήκευση.
 class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
-    with FormSingleSave<EquipmentFormDialog> {
+    with FormSingleSave<EquipmentFormDialog>, DialogSnackbarHost {
   /// Κλείνει **αυτή** τη φόρμα — ποτέ ό,τι τυχαίνει να είναι από πάνω της.
   ///
   /// Το `Navigator.pop()` κλείνει την **κορυφαία** διαδρομή, όχι τη δική μας.
@@ -102,16 +112,10 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
     Navigator.of(context).pop(result);
   }
 
-  /// Μήνυμα απόρριψης αποθήκευσης (διπλότυπος κωδικός, άγνωστος κάτοχος).
-  ///
-  /// Πάει στον **ριζικό** messenger επίτηδες: ο διάλογος ζει μέσα σε
-  /// [DraggableDialogShell], που απαγορεύει ρητά τοπικό `Scaffold` — χωρίς
-  /// αυτόν ένας τοπικός `ScaffoldMessenger` δεν έχει πού να δείξει και
-  /// σκάει με «no descendant Scaffolds».
-  void _showRejectionSnackBar(SnackBar snackBar) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(snackBar);
-  }
+  /// Μήνυμα απόρριψης αποθήκευσης (διπλότυπος κωδικός, άγνωστος κάτοχος,
+  /// χωρίς τμήμα): η φόρμα μένει ανοιχτή, οπότε φαίνεται **μέσα** της.
+  void _showRejectionSnackBar(SnackBar snackBar) =>
+      showDialogSnackBar(snackBar);
 
   /// Φρουρός κλεισίματος (υπογραφή/dirty + διάλογοι αλλαγών).
   late final EquipmentFormDismissGuard dismissGuard = EquipmentFormDismissGuard(
@@ -588,6 +592,23 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
     equipmentCode: codeController.text,
   )?.value;
 
+  /// Τι λέει η πιο πρόσφατη αναφορά του Lansweeper για τα δύο πεδία της
+  /// κάρτας — υπόδειξη, ποτέ εμπόδιο. Χωρίς αναφορά, τίποτα.
+  LansweeperFormHints lansweeperHints(WidgetRef ref) {
+    final snapshot = ref.watch(lansweeperLatestInventoryProvider).value;
+    if (snapshot == null) return kNoLansweeperHints;
+    return lansweeperFormHints(
+      snapshot: snapshot,
+      lookupName:
+          equipmentLansweeperName(
+            storedName: lansweeperAssetNameController.text,
+            code: codeController.text,
+          ) ??
+          '',
+      assetIdText: lansweeperAssetIdController.text,
+    );
+  }
+
   /// null, κενό ή "Κανένα" → null· αλλιώς επιστρέφει το trim string.
   String? _requiredValidator(String? v) =>
       (v?.trim().isEmpty ?? true) ? 'Υποχρεωτικό' : null;
@@ -598,8 +619,14 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
 
   /// Η σελίδα στο Lansweeper: με έγκυρο αριθμό εμφανίζεται το κουμπί που την
   /// ανοίγει· λάθος κείμενο κρατά τη φόρμα ανοιχτή, με το μήνυμα.
-  Widget _lansweeperAssetIdField() {
-    final id = parseLansweeperAssetId(lansweeperAssetIdController.text).id;
+  ///
+  /// Με κενό πεδίο, αν η αναφορά του Lansweeper ξέρει τη συσκευή
+  /// ([reportAssetId]), το κουμπί ανοίγει εκείνη τη σελίδα.
+  Widget _lansweeperAssetIdField({int? reportAssetId}) {
+    final text = lansweeperAssetIdController.text;
+    final id =
+        parseLansweeperAssetId(text).id ??
+        (text.trim().isEmpty ? reportAssetId : null);
     return TextFormField(
       controller: lansweeperAssetIdController,
       decoration: InputDecoration(
@@ -626,7 +653,7 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
       await _savePersist();
     } catch (e, st) {
       if (!mounted) return;
-      showDatabasePersistenceErrorSnackBar(context, e, st);
+      showDatabasePersistenceErrorSnackBar(messageContext, e, st);
     }
   }
 
@@ -710,6 +737,21 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
       return;
     }
 
+    // Κάθε μηχάνημα του νοσοκομείου ανήκει σε τμήμα — άμεσα ή μέσω κατόχου
+    // που έχει τμήμα. Ακόμη και τα χαλασμένα ανήκουν σε κάποια αποθήκη.
+    final ownerDepartmentId = userId == null
+        ? null
+        : lookup?.findUserById(userId)?.departmentId;
+    if (departmentController.text.trim().isEmpty && ownerDepartmentId == null) {
+      _showRejectionSnackBar(
+        const SnackBar(
+          content: Text(kEquipmentWithoutDepartmentRejection),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
     // «Κάποιος πρόλαβε;» ρωτιέται ΠΡΙΝ από την πρώτη εγγραφή: αμέσως παρακάτω
     // μπορεί να δημιουργηθεί νέο τμήμα, και μια «ακύρωση» μετά από αυτό δεν
     // θα ακύρωνε τίποτα.
@@ -725,7 +767,7 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
       );
       if (!mounted) return;
       if (answer == DirectoryConflictAnswer.keepTheirs) {
-        showDirectorySaveCancelledSnackBar(context);
+        showDirectorySaveCancelledSnackBar(messageContext);
         return;
       }
       keepMine = answer == DirectoryConflictAnswer.keepMine;
@@ -790,7 +832,7 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
         ),
       );
       if (!saved) {
-        if (mounted) showDirectorySaveCancelledSnackBar(context);
+        if (mounted) showDirectorySaveCancelledSnackBar(messageContext);
         return;
       }
       final savedMessage = await _buildEditSaveConfirmationMessage(
@@ -899,9 +941,8 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
         .watch(catalogValidationServiceProvider)
         .asData
         ?.value;
-    // ΧΩΡΙΣ τοπικό ScaffoldMessenger: το DraggableDialogShell απαγορεύει
-    // Scaffold μέσα στον διάλογο (σκοτώνει το barrier-dismiss), οπότε ένας
-    // τοπικός messenger θα ήταν νεκρός — τα μηνύματα πάνε στον ριζικό.
+    // Το φύλλο μηνυμάτων κρατά τις απορρίψεις πάνω από το σκούρο φόντο, και
+    // δίνει πίσω στον φρουρό το κλικ έξω και το Esc.
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
@@ -910,141 +951,206 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
         if (didPop || saveInProgress) return;
         await dismissGuard.requestClose();
       },
-      child: DraggableDialogShell(
-        title: EquipmentFormHeader(
-          title: _title,
-          onClose: saveInProgress ? null : dismissGuard.requestClose,
-        ),
-        builder: (titleHandle) => AlertDialog(
-          title: titleHandle,
-          titlePadding: EdgeInsets.zero,
-          // Η χρωματιστή κεφαλίδα ακολουθεί τις στρογγυλεμένες γωνίες.
-          clipBehavior: Clip.antiAlias,
-          // Το οριζόντιο περιθώριο περνά μέσα στο scrollable, ώστε η μπάρα
-          // κύλησης να μένει στην άκρη του διαλόγου και όχι πάνω στα πεδία.
-          contentPadding: const EdgeInsets.fromLTRB(0, 16, 0, 20),
-          content: Form(
-            key: _formKey,
-            child: DialogScrollableContent(
-              child: SizedBox(
-                width: _kDialogContentWidth,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: codeController,
-                      focusNode: _codeFocusNode,
-                      decoration: const InputDecoration(
-                        labelText: 'Κωδικός *',
-                        prefixIcon: Icon(Icons.tag),
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: _requiredValidator,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    CatalogValidationHintText(
-                      hint: validation?.equipmentCodeFieldHint(
-                        codeController.text,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: SectionCard(
-                            icon: Icons.info_outline,
-                            title: 'Βασικά στοιχεία',
-                            child: ResizableTextArea(
-                              controller: notesController,
-                              focusNode: _notesFocusNode,
-                              decoration: const InputDecoration(
-                                labelText: 'Σημειώσεις',
-                                hintText:
-                                    'Προσθέστε σημειώσεις για τον εξοπλισμό…',
-                                border: OutlineInputBorder(),
-                                alignLabelWithHint: true,
-                              ),
-                              minLines: 5,
-                              onChanged: (_) => setState(() {}),
-                            ),
-                          ),
+      child: DialogSnackbarScope(
+        messengerKey: dialogMessengerKey,
+        messageContextKey: dialogMessageContextKey,
+        child: DraggableDialogShell(
+          title: EquipmentFormHeader(
+            title: _title,
+            onClose: saveInProgress ? null : dismissGuard.requestClose,
+          ),
+          builder: (titleHandle) => AlertDialog(
+            title: titleHandle,
+            titlePadding: EdgeInsets.zero,
+            // Η χρωματιστή κεφαλίδα ακολουθεί τις στρογγυλεμένες γωνίες.
+            clipBehavior: Clip.antiAlias,
+            // Το οριζόντιο περιθώριο περνά μέσα στο scrollable, ώστε η μπάρα
+            // κύλησης να μένει στην άκρη του διαλόγου και όχι πάνω στα πεδία.
+            contentPadding: const EdgeInsets.fromLTRB(0, 16, 0, 20),
+            content: Form(
+              key: _formKey,
+              child: DialogScrollableContent(
+                child: SizedBox(
+                  width: _kDialogContentWidth,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextFormField(
+                        controller: codeController,
+                        focusNode: _codeFocusNode,
+                        decoration: const InputDecoration(
+                          labelText: 'Κωδικός *',
+                          prefixIcon: Icon(Icons.tag),
+                          border: OutlineInputBorder(),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: SectionCard(
-                            icon: Icons.computer_outlined,
-                            title: 'Lansweeper',
-                            accent: _kLansweeperAccent,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                TextFormField(
-                                  controller: lansweeperAssetNameController,
-                                  decoration: InputDecoration(
-                                    labelText: 'Αναγνωριστικό Lansweeper',
-                                    hintText:
-                                        _lansweeperAutoSuggestion() ??
-                                        'Όνομα asset ή IP',
-                                    // Η αυτόματη τιμή γράφεται ΜΕΣΑ στο κείμενο βοήθειας:
-                                    // ως υπόδειξη του πεδίου φαίνεται μόνο με εστίαση, και
-                                    // η ερώτηση «τι θα σταλεί;» δεν πρέπει να απαιτεί κλικ.
-                                    helperText:
-                                        _lansweeperAutoSuggestion() == null
-                                        ? 'Όνομα asset (ή IP) για τη σύνδεση του '
-                                              'εξοπλισμού στο ticket του Lansweeper.'
-                                        : 'Κενό = στέλνεται αυτόματα η τιμή '
-                                              '${_lansweeperAutoSuggestion()}',
-                                    helperMaxLines: 2,
-                                    border: const OutlineInputBorder(),
-                                  ),
-                                  onChanged: (_) => setState(() {}),
+                        validator: _requiredValidator,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      CatalogValidationHintText(
+                        hint: validation?.equipmentCodeFieldHint(
+                          codeController.text,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: SectionCard(
+                              icon: Icons.info_outline,
+                              title: 'Βασικά στοιχεία',
+                              child: ResizableTextArea(
+                                controller: notesController,
+                                focusNode: _notesFocusNode,
+                                decoration: const InputDecoration(
+                                  labelText: 'Σημειώσεις',
+                                  hintText:
+                                      'Προσθέστε σημειώσεις για τον εξοπλισμό…',
+                                  border: OutlineInputBorder(),
+                                  alignLabelWithHint: true,
                                 ),
-                                const SizedBox(height: 12),
-                                _lansweeperAssetIdField(),
-                              ],
+                                minLines: 5,
+                                onChanged: (_) => setState(() {}),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Consumer(
-                      builder: (context, ref, _) {
-                        final pairsAsync = ref.watch(
-                          remoteToolFormPairsProvider,
-                        );
-                        final catalogAsync = ref.watch(
-                          remoteToolsCatalogProvider,
-                        );
-                        return pairsAsync.when(
-                          data: (pairs) => catalogAsync.when(
-                            data: (catalog) {
-                              final sections = remoteParams.buildSections(
-                                pairs,
-                                catalog,
-                                validation,
-                              );
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  SectionCard(
-                                    icon: Icons.phone_in_talk_outlined,
-                                    title: 'Εμφάνιση στην κλήση',
-                                    child: sections.visibility,
-                                  ),
-                                  if (sections.params case final params?) ...[
-                                    const SizedBox(height: 14),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: SectionCard(
+                              icon: Icons.computer_outlined,
+                              title: 'Lansweeper',
+                              accent: _kLansweeperAccent,
+                              child: Consumer(
+                                builder: (context, ref, _) {
+                                  final hints = lansweeperHints(ref);
+                                  final snapshot = ref
+                                      .watch(lansweeperLatestInventoryProvider)
+                                      .value;
+                                  final device = hints.device;
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      TextFormField(
+                                        controller:
+                                            lansweeperAssetNameController,
+                                        decoration: InputDecoration(
+                                          labelText: 'Αναγνωριστικό Lansweeper',
+                                          hintText:
+                                              _lansweeperAutoSuggestion() ??
+                                              'Όνομα asset ή IP',
+                                          // Η αυτόματη τιμή γράφεται ΜΕΣΑ στο κείμενο βοήθειας:
+                                          // ως υπόδειξη του πεδίου φαίνεται μόνο με εστίαση, και
+                                          // η ερώτηση «τι θα σταλεί;» δεν πρέπει να απαιτεί κλικ.
+                                          helperText:
+                                              _lansweeperAutoSuggestion() ==
+                                                  null
+                                              ? 'Όνομα asset (ή IP) για τη σύνδεση του '
+                                                    'εξοπλισμού στο ticket του Lansweeper.'
+                                              : 'Κενό = στέλνεται αυτόματα η τιμή '
+                                                    '${_lansweeperAutoSuggestion()}',
+                                          helperMaxLines: 2,
+                                          border: const OutlineInputBorder(),
+                                        ),
+                                        onChanged: (_) => setState(() {}),
+                                      ),
+                                      LansweeperFieldHintLine(
+                                        hint: hints.name,
+                                        onFill: (_) {},
+                                      ),
+                                      const SizedBox(height: 12),
+                                      _lansweeperAssetIdField(
+                                        reportAssetId: device?.assetId,
+                                      ),
+                                      LansweeperFieldHintLine(
+                                        hint: hints.assetId,
+                                        onFill: (value) =>
+                                            lansweeperAssetIdController.text =
+                                                value,
+                                      ),
+                                      if (snapshot != null && device != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 8,
+                                            left: 4,
+                                          ),
+                                          child: Text(
+                                            lansweeperDeviceStatusLine(
+                                              snapshot,
+                                              device,
+                                            ),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final pairsAsync = ref.watch(
+                            remoteToolFormPairsProvider,
+                          );
+                          final catalogAsync = ref.watch(
+                            remoteToolsCatalogProvider,
+                          );
+                          return pairsAsync.when(
+                            data: (pairs) => catalogAsync.when(
+                              data: (catalog) {
+                                // Η IP που ξέρει το Lansweeper, για τις
+                                // υποδείξεις κάτω από τα πεδία διεύθυνσης.
+                                remoteParams.lansweeperDevice = lansweeperHints(
+                                  ref,
+                                ).device;
+                                final sections = remoteParams.buildSections(
+                                  pairs,
+                                  catalog,
+                                  validation,
+                                );
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
                                     SectionCard(
-                                      icon: Icons.screen_share_outlined,
-                                      title: 'Απομακρυσμένη σύνδεση',
-                                      child: params,
+                                      icon: Icons.phone_in_talk_outlined,
+                                      title: 'Εμφάνιση στην κλήση',
+                                      child: sections.visibility,
                                     ),
+                                    if (sections.params case final params?) ...[
+                                      const SizedBox(height: 14),
+                                      SectionCard(
+                                        icon: Icons.screen_share_outlined,
+                                        title: 'Απομακρυσμένη σύνδεση',
+                                        child: params,
+                                      ),
+                                    ],
                                   ],
-                                ],
-                              );
-                            },
+                                );
+                              },
+                              loading: () => const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: LinearProgressIndicator(minHeight: 2),
+                              ),
+                              error: (err, _) => Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: Text(
+                                  'Κατάλογος εργαλείων: $err',
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                            ),
                             loading: () => const Padding(
                               padding: EdgeInsets.symmetric(vertical: 8),
                               child: LinearProgressIndicator(minHeight: 2),
@@ -1052,443 +1158,434 @@ class EquipmentFormDialogState extends ConsumerState<EquipmentFormDialog>
                             error: (err, _) => Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Text(
-                                'Κατάλογος εργαλείων: $err',
+                                'Δεν φορτώθηκαν εργαλεία: $err',
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
                                 ),
                               ),
                             ),
-                          ),
-                          loading: () => const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8),
-                            child: LinearProgressIndicator(minHeight: 2),
-                          ),
-                          error: (err, _) => Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(
-                              'Δεν φορτώθηκαν εργαλεία: $err',
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Consumer(
-                      builder: (context, ref, _) {
-                        final async = ref.watch(lookupServiceProvider);
-                        return async.when(
-                          data: (bundle) {
-                            final service = bundle.service;
-                            // Εταιρεία και εξωτερική μονάδα δεν γίνονται
-                            // κάτοχοι εξοπλισμού — δεν προσφέρονται καν.
-                            final departmentNames = service.departments
-                                .where(
-                                  (d) => !d.isDeleted && d.kind.canOwnEquipment,
-                                )
-                                .map((d) => d.name.trim())
-                                .where((name) => name.isNotEmpty)
-                                .toList();
-                            final holderLocksDeptLoc = selectedUserId != null;
-                            final owner = selectedUserId == null
-                                ? null
-                                : service.findUserById(selectedUserId!);
-                            final breadcrumbDeptId =
-                                owner?.departmentId ??
-                                service
-                                    .findDepartmentByName(
-                                      departmentController.text,
-                                    )
-                                    ?.id;
-                            final fullLocation = fullLocationBreadcrumb(
-                              building: service.getDepartmentBuilding(
-                                breadcrumbDeptId,
-                              ),
-                              floor: service.getDepartmentFloor(
-                                breadcrumbDeptId,
-                              ),
-                              department: departmentController.text,
-                              location: holderLocksDeptLoc
-                                  ? effectiveLocationState.displayText
-                                  : locationController.text,
-                            );
-                            // Η ένδειξη απόκλισης ζει κάτω από την
-                            // Τοποθεσία, ώστε η αναδίπλωσή της να απλώνεται
-                            // στη δική της στήλη· ο διακόπτης και η πλήρης
-                            // θέση μοιράζονται τη γραμμή από κάτω (απόφαση
-                            // Διευθυντή 19/11/2026).
-                            final fieldsRow = Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      RawAutocomplete<String>(
-                                        textEditingController:
-                                            departmentController,
-                                        focusNode: _departmentFocusNode,
-                                        optionsBuilder: (textEditingValue) {
-                                          if (holderLocksDeptLoc) {
-                                            return const Iterable<
-                                              String
-                                            >.empty();
-                                          }
-                                          final q =
-                                              SearchTextNormalizer.normalizeForSearch(
-                                                textEditingValue.text,
-                                              );
-                                          if (q.isEmpty) {
-                                            return departmentNames;
-                                          }
-                                          return departmentNames
-                                              .where(
-                                                (name) =>
-                                                    SearchTextNormalizer.matchesNormalizedQuery(
-                                                      name,
-                                                      q,
-                                                    ),
-                                              )
-                                              .toList();
-                                        },
-                                        displayStringForOption: (option) =>
-                                            option,
-                                        onSelected: (selection) {
-                                          if (!holderLocksDeptLoc) {
-                                            departmentController.text =
-                                                selection;
-                                          }
-                                        },
-                                        fieldViewBuilder:
-                                            (
-                                              context,
-                                              controller,
-                                              focusNode,
-                                              _,
-                                            ) {
-                                              return TextField(
-                                                controller: controller,
-                                                focusNode: focusNode,
-                                                enabled: !holderLocksDeptLoc,
-                                                decoration: InputDecoration(
-                                                  labelText: 'Τμήμα',
-                                                  prefixIcon: const Icon(
-                                                    Icons.apartment_outlined,
-                                                  ),
-                                                  suffixIcon: const Icon(
-                                                    Icons.arrow_drop_down,
-                                                  ),
-                                                  border:
-                                                      const OutlineInputBorder(),
-                                                  helperText: holderLocksDeptLoc
-                                                      ? 'Καθορίζεται από τον κάτοχο'
-                                                      : null,
-                                                ),
-                                              );
-                                            },
-                                        optionsViewBuilder:
-                                            (context, onSelected, options) {
-                                              return _departmentAutocompleteOptionsView(
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final async = ref.watch(lookupServiceProvider);
+                          return async.when(
+                            data: (bundle) {
+                              final service = bundle.service;
+                              // Εταιρεία και εξωτερική μονάδα δεν γίνονται
+                              // κάτοχοι εξοπλισμού — δεν προσφέρονται καν.
+                              final departmentNames = service.departments
+                                  .where(
+                                    (d) =>
+                                        !d.isDeleted && d.kind.canOwnEquipment,
+                                  )
+                                  .map((d) => d.name.trim())
+                                  .where((name) => name.isNotEmpty)
+                                  .toList();
+                              final holderLocksDeptLoc = selectedUserId != null;
+                              final owner = selectedUserId == null
+                                  ? null
+                                  : service.findUserById(selectedUserId!);
+                              final breadcrumbDeptId =
+                                  owner?.departmentId ??
+                                  service
+                                      .findDepartmentByName(
+                                        departmentController.text,
+                                      )
+                                      ?.id;
+                              final fullLocation = fullLocationBreadcrumb(
+                                building: service.getDepartmentBuilding(
+                                  breadcrumbDeptId,
+                                ),
+                                floor: service.getDepartmentFloor(
+                                  breadcrumbDeptId,
+                                ),
+                                department: departmentController.text,
+                                location: holderLocksDeptLoc
+                                    ? effectiveLocationState.displayText
+                                    : locationController.text,
+                              );
+                              // Η ένδειξη απόκλισης ζει κάτω από την
+                              // Τοποθεσία, ώστε η αναδίπλωσή της να απλώνεται
+                              // στη δική της στήλη· ο διακόπτης και η πλήρης
+                              // θέση μοιράζονται τη γραμμή από κάτω (απόφαση
+                              // Διευθυντή 19/11/2026).
+                              final fieldsRow = Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        RawAutocomplete<String>(
+                                          textEditingController:
+                                              departmentController,
+                                          focusNode: _departmentFocusNode,
+                                          optionsBuilder: (textEditingValue) {
+                                            if (holderLocksDeptLoc) {
+                                              return const Iterable<
+                                                String
+                                              >.empty();
+                                            }
+                                            final q =
+                                                SearchTextNormalizer.normalizeForSearch(
+                                                  textEditingValue.text,
+                                                );
+                                            if (q.isEmpty) {
+                                              return departmentNames;
+                                            }
+                                            return departmentNames
+                                                .where(
+                                                  (name) =>
+                                                      SearchTextNormalizer.matchesNormalizedQuery(
+                                                        name,
+                                                        q,
+                                                      ),
+                                                )
+                                                .toList();
+                                          },
+                                          displayStringForOption: (option) =>
+                                              option,
+                                          onSelected: (selection) {
+                                            if (!holderLocksDeptLoc) {
+                                              departmentController.text =
+                                                  selection;
+                                            }
+                                          },
+                                          fieldViewBuilder:
+                                              (
                                                 context,
-                                                onSelected,
-                                                options,
-                                              );
-                                            },
+                                                controller,
+                                                focusNode,
+                                                _,
+                                              ) {
+                                                return TextField(
+                                                  controller: controller,
+                                                  focusNode: focusNode,
+                                                  enabled: !holderLocksDeptLoc,
+                                                  decoration: InputDecoration(
+                                                    labelText: 'Τμήμα',
+                                                    prefixIcon: const Icon(
+                                                      Icons.apartment_outlined,
+                                                    ),
+                                                    suffixIcon: const Icon(
+                                                      Icons.arrow_drop_down,
+                                                    ),
+                                                    border:
+                                                        const OutlineInputBorder(),
+                                                    helperText:
+                                                        holderLocksDeptLoc
+                                                        ? 'Καθορίζεται από τον κάτοχο'
+                                                        : null,
+                                                  ),
+                                                );
+                                              },
+                                          optionsViewBuilder:
+                                              (context, onSelected, options) {
+                                                return _departmentAutocompleteOptionsView(
+                                                  context,
+                                                  onSelected,
+                                                  options,
+                                                );
+                                              },
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    // Η ένδειξη απόκλισης ζει στο helper του
+                                    // πεδίου: αναδιπλώνεται μέσα στο πλάτος του
+                                    // χωρίς να τεντώνει τον διάλογο, όπως θα
+                                    // έκανε ένα ελεύθερο Text.
+                                    child: LexiconSpellTextFormField(
+                                      controller: locationController,
+                                      focusNode: _locationFocusNode,
+                                      readOnly:
+                                          holderLocksDeptLoc &&
+                                          locationFollowsOwner,
+                                      style:
+                                          holderLocksDeptLoc &&
+                                              locationFollowsOwner
+                                          ? TextStyle(
+                                              color: Theme.of(context)
+                                                  .disabledColor,
+                                            )
+                                          : null,
+                                      decoration: InputDecoration(
+                                        labelText: 'Τοποθεσία',
+                                        prefixIcon: const Icon(
+                                          Icons.place_outlined,
+                                        ),
+                                        border: const OutlineInputBorder(),
+                                        suffixIcon:
+                                            const LocationFieldHelpIcon(),
+                                        helperText:
+                                            holderLocksDeptLoc &&
+                                                effectiveLocationState.diverges
+                                            ? '⚠ ${equipmentLocationDivergenceNotice(ownerName: owner?.name ?? '', ownerLocation: owner?.location)}'
+                                            : null,
+                                        helperMaxLines: 3,
+                                        helperStyle: const TextStyle(
+                                          color: Color(0xFFE65100),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  fieldsRow,
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      if (holderLocksDeptLoc) ...[
+                                        EquipmentLocationFollowRow(
+                                          followsOwner: locationFollowsOwner,
+                                          onChanged: setLocationFollowsOwner,
+                                        ),
+                                        const SizedBox(width: 16),
+                                      ],
+                                      Expanded(
+                                        child: FullLocationLine(
+                                          text: fullLocation,
+                                          singleLine: true,
+                                        ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                const SizedBox(width: 8),
+                                ],
+                              );
+                            },
+                            loading: () => const Row(
+                              children: [
                                 Expanded(
-                                  // Η ένδειξη απόκλισης ζει στο helper του
-                                  // πεδίου: αναδιπλώνεται μέσα στο πλάτος του
-                                  // χωρίς να τεντώνει τον διάλογο, όπως θα
-                                  // έκανε ένα ελεύθερο Text.
-                                  child: LexiconSpellTextFormField(
-                                    controller: locationController,
-                                    focusNode: _locationFocusNode,
-                                    readOnly:
-                                        holderLocksDeptLoc &&
-                                        locationFollowsOwner,
-                                    style:
-                                        holderLocksDeptLoc &&
-                                            locationFollowsOwner
-                                        ? TextStyle(
-                                            color: Theme.of(context)
-                                                .disabledColor,
-                                          )
-                                        : null,
+                                  child: InputDecorator(
+                                    decoration: InputDecoration(
+                                      labelText: 'Τμήμα',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    child: Text('Φόρτωση...'),
+                                  ),
+                                ),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: InputDecorator(
                                     decoration: InputDecoration(
                                       labelText: 'Τοποθεσία',
-                                      prefixIcon: const Icon(
-                                        Icons.place_outlined,
-                                      ),
-                                      border: const OutlineInputBorder(),
-                                      suffixIcon: const LocationFieldHelpIcon(),
-                                      helperText:
-                                          holderLocksDeptLoc &&
-                                              effectiveLocationState.diverges
-                                          ? '⚠ ${equipmentLocationDivergenceNotice(ownerName: owner?.name ?? '', ownerLocation: owner?.location)}'
-                                          : null,
-                                      helperMaxLines: 3,
-                                      helperStyle: const TextStyle(
-                                        color: Color(0xFFE65100),
-                                      ),
+                                      border: OutlineInputBorder(),
                                     ),
+                                    child: SizedBox.shrink(),
                                   ),
                                 ),
                               ],
-                            );
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            ),
+                            error: (_, _) => const Row(
                               children: [
-                                fieldsRow,
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    if (holderLocksDeptLoc) ...[
-                                      EquipmentLocationFollowRow(
-                                        followsOwner: locationFollowsOwner,
-                                        onChanged: setLocationFollowsOwner,
-                                      ),
-                                      const SizedBox(width: 16),
-                                    ],
-                                    Expanded(
-                                      child: FullLocationLine(
-                                        text: fullLocation,
-                                        singleLine: true,
-                                      ),
+                                Expanded(
+                                  child: InputDecorator(
+                                    decoration: InputDecoration(
+                                      labelText: 'Τμήμα',
+                                      border: OutlineInputBorder(),
                                     ),
-                                  ],
+                                    child: Text('Σφάλμα φόρτωσης'),
+                                  ),
                                 ),
+                                SizedBox(width: 8),
+                                Expanded(child: SizedBox.shrink()),
                               ],
-                            );
-                          },
-                          loading: () => const Row(
-                            children: [
-                              Expanded(
-                                child: InputDecorator(
-                                  decoration: InputDecoration(
-                                    labelText: 'Τμήμα',
-                                    border: OutlineInputBorder(),
-                                  ),
-                                  child: Text('Φόρτωση...'),
-                                ),
-                              ),
-                              SizedBox(width: 8),
-                              Expanded(
-                                child: InputDecorator(
-                                  decoration: InputDecoration(
-                                    labelText: 'Τοποθεσία',
-                                    border: OutlineInputBorder(),
-                                  ),
-                                  child: SizedBox.shrink(),
-                                ),
-                              ),
-                            ],
-                          ),
-                          error: (_, _) => const Row(
-                            children: [
-                              Expanded(
-                                child: InputDecorator(
-                                  decoration: InputDecoration(
-                                    labelText: 'Τμήμα',
-                                    border: OutlineInputBorder(),
-                                  ),
-                                  child: Text('Σφάλμα φόρτωσης'),
-                                ),
-                              ),
-                              SizedBox(width: 8),
-                              Expanded(child: SizedBox.shrink()),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Consumer(
-                      builder: (context, ref, _) {
-                        final async = ref.watch(lookupServiceProvider);
-                        return async.when(
-                          data: (bundle) {
-                            final service = bundle.service;
-                            final theme = Theme.of(context);
-                            return Autocomplete<String>(
-                              displayStringForOption: (String option) => option,
-                              focusNode: _ownerFocusNode,
-                              textEditingController: ownerController,
-                              optionsBuilder: (TextEditingValue value) {
-                                final q =
-                                    SearchTextNormalizer.normalizeForSearch(
-                                      value.text,
-                                    );
-                                final users = q.isEmpty
-                                    ? service.users
-                                    : service.searchUsersByQuery(
-                                        value.text.trim(),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Consumer(
+                        builder: (context, ref, _) {
+                          final async = ref.watch(lookupServiceProvider);
+                          return async.when(
+                            data: (bundle) {
+                              final service = bundle.service;
+                              final theme = Theme.of(context);
+                              return Autocomplete<String>(
+                                displayStringForOption: (String option) =>
+                                    option,
+                                focusNode: _ownerFocusNode,
+                                textEditingController: ownerController,
+                                optionsBuilder: (TextEditingValue value) {
+                                  final q =
+                                      SearchTextNormalizer.normalizeForSearch(
+                                        value.text,
                                       );
-                                return users
-                                    // Υπάλληλος εταιρείας δεν προσφέρεται ως
-                                    // κάτοχος: ο εξοπλισμός θα ακολουθούσε τη
-                                    // θέση του και θα κατέληγε στην εταιρεία.
-                                    .where(
-                                      (u) =>
-                                          u.id != null &&
-                                          service.userCanOwnEquipment(u),
-                                    )
-                                    .map((u) => u.fullNameWithDepartment)
-                                    .where(
-                                      (option) =>
-                                          SearchTextNormalizer.matchesNormalizedQuery(
-                                            option,
-                                            q,
-                                          ),
-                                    )
-                                    .toList();
-                              },
-                              onSelected: (String selection) {
-                                final u = service.users
-                                    .where(
-                                      (user) =>
-                                          user.fullNameWithDepartment ==
-                                          selection,
-                                    )
-                                    .firstOrNull;
-                                if (u != null && u.id != null) {
-                                  setState(() {
-                                    selectedUserId = u.id;
-                                    _deptLocScheduledForUserId = u.id;
-                                    ownerController.text =
-                                        u.name ?? u.fullNameWithDepartment;
-                                    _applyDepartmentFromUser(u);
-                                  });
-                                  // Η θέση του νέου κατόχου έρχεται από τον
-                                  // κατάλογο, από την ίδια πόρτα με τα υπόλοιπα.
-                                  refreshFromCatalog();
-                                }
-                              },
-                              fieldViewBuilder:
-                                  (
-                                    context,
-                                    textController,
-                                    focusNode,
-                                    onFieldSubmitted,
-                                  ) {
-                                    return TextField(
-                                      controller: textController,
-                                      focusNode: focusNode,
-                                      decoration: InputDecoration(
-                                        labelText: 'Κάτοχος',
-                                        prefixIcon: const Icon(
-                                          Icons.person_outline,
-                                        ),
-                                        hintText: 'Επίλεξε υπάλληλο από τη λίστα ή άφησε κενό (Άγνωστος κάτοχος)',
-                                        hintStyle: theme.textTheme.bodyMedium
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant
-                                                  .withValues(alpha: 0.7),
+                                  final users = q.isEmpty
+                                      ? service.users
+                                      : service.searchUsersByQuery(
+                                          value.text.trim(),
+                                        );
+                                  return users
+                                      // Υπάλληλος εταιρείας δεν προσφέρεται ως
+                                      // κάτοχος: ο εξοπλισμός θα ακολουθούσε τη
+                                      // θέση του και θα κατέληγε στην εταιρεία.
+                                      .where(
+                                        (u) =>
+                                            u.id != null &&
+                                            service.userCanOwnEquipment(u),
+                                      )
+                                      .map((u) => u.fullNameWithDepartment)
+                                      .where(
+                                        (option) =>
+                                            SearchTextNormalizer.matchesNormalizedQuery(
+                                              option,
+                                              q,
                                             ),
-                                        border: const OutlineInputBorder(),
-                                        suffixIcon: Semantics(
-                                          label: 'Καθαρισμός Κατόχου',
-                                          child: IconButton(
-                                            icon: const Icon(
-                                              Icons.close,
-                                              size: 20,
+                                      )
+                                      .toList();
+                                },
+                                onSelected: (String selection) {
+                                  final u = service.users
+                                      .where(
+                                        (user) =>
+                                            user.fullNameWithDepartment ==
+                                            selection,
+                                      )
+                                      .firstOrNull;
+                                  if (u != null && u.id != null) {
+                                    setState(() {
+                                      selectedUserId = u.id;
+                                      _deptLocScheduledForUserId = u.id;
+                                      ownerController.text =
+                                          u.name ?? u.fullNameWithDepartment;
+                                      _applyDepartmentFromUser(u);
+                                    });
+                                    // Η θέση του νέου κατόχου έρχεται από τον
+                                    // κατάλογο, από την ίδια πόρτα με τα υπόλοιπα.
+                                    refreshFromCatalog();
+                                  }
+                                },
+                                fieldViewBuilder:
+                                    (
+                                      context,
+                                      textController,
+                                      focusNode,
+                                      onFieldSubmitted,
+                                    ) {
+                                      return TextField(
+                                        controller: textController,
+                                        focusNode: focusNode,
+                                        decoration: InputDecoration(
+                                          labelText: 'Κάτοχος',
+                                          prefixIcon: const Icon(
+                                            Icons.person_outline,
+                                          ),
+                                          hintText: 'Επίλεξε υπάλληλο από τη λίστα ή άφησε κενό (Άγνωστος κάτοχος)',
+                                          hintStyle: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant
+                                                    .withValues(alpha: 0.7),
+                                              ),
+                                          border: const OutlineInputBorder(),
+                                          suffixIcon: Semantics(
+                                            label: 'Καθαρισμός Κατόχου',
+                                            child: IconButton(
+                                              icon: const Icon(
+                                                Icons.close,
+                                                size: 20,
+                                              ),
+                                              onPressed: () {
+                                                textController.clear();
+                                                setState(() {
+                                                  selectedUserId = null;
+                                                  _deptLocScheduledForUserId =
+                                                      null;
+                                                  _applyDepartmentLocationFromEquipment(
+                                                    widget.initialEquipment,
+                                                  );
+                                                });
+                                              },
+                                              tooltip: 'Καθαρισμός Κατόχου',
                                             ),
-                                            onPressed: () {
-                                              textController.clear();
-                                              setState(() {
-                                                selectedUserId = null;
-                                                _deptLocScheduledForUserId =
-                                                    null;
-                                                _applyDepartmentLocationFromEquipment(
-                                                  widget.initialEquipment,
-                                                );
-                                              });
-                                            },
-                                            tooltip: 'Καθαρισμός Κατόχου',
                                           ),
                                         ),
-                                      ),
-                                      onChanged: (value) {
-                                        if (value.trim().isEmpty) {
-                                          setState(() {
-                                            selectedUserId = null;
-                                            _deptLocScheduledForUserId = null;
-                                            _applyDepartmentLocationFromEquipment(
-                                              widget.initialEquipment,
-                                            );
-                                          });
-                                          return;
-                                        }
-                                        // Πληκτρολόγηση πάνω σε επιλεγμένο
-                                        // υπάλληλο σπάει το δέσιμο: αλλιώς
-                                        // το τμήμα/τοποθεσία θα έμεναν
-                                        // κλειδωμένα σε άσχετο πρόσωπο.
-                                        final bound = selectedUserId;
-                                        if (bound == null) return;
-                                        final u = service.users
-                                            .where((x) => x.id == bound)
-                                            .firstOrNull;
-                                        if (u == null) return;
-                                        final stillMatches =
-                                            _ownerNameKey(value) ==
-                                            _ownerNameKey(
-                                              u.name ??
-                                                  u.fullNameWithDepartment,
-                                            );
-                                        if (!stillMatches) {
-                                          setState(() {
-                                            selectedUserId = null;
-                                            _deptLocScheduledForUserId = null;
-                                          });
-                                        }
-                                      },
-                                    );
-                                  },
-                            );
-                          },
-                          loading: () => const InputDecorator(
-                            decoration: InputDecoration(
-                              labelText: 'Κάτοχος',
-                              border: OutlineInputBorder(),
+                                        onChanged: (value) {
+                                          if (value.trim().isEmpty) {
+                                            setState(() {
+                                              selectedUserId = null;
+                                              _deptLocScheduledForUserId = null;
+                                              _applyDepartmentLocationFromEquipment(
+                                                widget.initialEquipment,
+                                              );
+                                            });
+                                            return;
+                                          }
+                                          // Πληκτρολόγηση πάνω σε επιλεγμένο
+                                          // υπάλληλο σπάει το δέσιμο: αλλιώς
+                                          // το τμήμα/τοποθεσία θα έμεναν
+                                          // κλειδωμένα σε άσχετο πρόσωπο.
+                                          final bound = selectedUserId;
+                                          if (bound == null) return;
+                                          final u = service.users
+                                              .where((x) => x.id == bound)
+                                              .firstOrNull;
+                                          if (u == null) return;
+                                          final stillMatches =
+                                              _ownerNameKey(value) ==
+                                              _ownerNameKey(
+                                                u.name ??
+                                                    u.fullNameWithDepartment,
+                                              );
+                                          if (!stillMatches) {
+                                            setState(() {
+                                              selectedUserId = null;
+                                              _deptLocScheduledForUserId = null;
+                                            });
+                                          }
+                                        },
+                                      );
+                                    },
+                              );
+                            },
+                            loading: () => const InputDecorator(
+                              decoration: InputDecoration(
+                                labelText: 'Κάτοχος',
+                                border: OutlineInputBorder(),
+                              ),
+                              child: Text('Φόρτωση...'),
                             ),
-                            child: Text('Φόρτωση...'),
-                          ),
-                          error: (_, e) => const InputDecorator(
-                            decoration: InputDecoration(
-                              labelText: 'Κάτοχος',
-                              border: OutlineInputBorder(),
+                            error: (_, e) => const InputDecorator(
+                              decoration: InputDecoration(
+                                labelText: 'Κάτοχος',
+                                border: OutlineInputBorder(),
+                              ),
+                              child: Text('Σφάλμα φόρτωσης'),
                             ),
-                            child: Text('Σφάλμα φόρτωσης'),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
+            actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+            actions: [
+              FilledButton.tonal(
+                onPressed: saveInProgress ? null : dismissGuard.cancelAndClose,
+                child: const Text('Ακύρωση'),
+              ),
+              FormSaveButton(
+                label: isEdit ? 'Αποθήκευση' : 'Προσθήκη',
+                icon: Icons.save_outlined,
+                saving: saveInProgress,
+                onPressed: _canSubmitSave ? save : null,
+              ),
+            ],
           ),
-          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-          actions: [
-            FilledButton.tonal(
-              onPressed: saveInProgress ? null : dismissGuard.cancelAndClose,
-              child: const Text('Ακύρωση'),
-            ),
-            FormSaveButton(
-              label: isEdit ? 'Αποθήκευση' : 'Προσθήκη',
-              icon: Icons.save_outlined,
-              saving: saveInProgress,
-              onPressed: _canSubmitSave ? save : null,
-            ),
-          ],
         ),
       ),
     );

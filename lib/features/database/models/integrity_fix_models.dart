@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../directory/services/department_left_behind_assets.dart'
+    show DepartmentEmployeeLeftBehind;
 import 'database_integrity_finding.dart';
 
 /// Ενέργεια επιδιόρθωσης που εκτελεί το backend.
@@ -42,6 +44,8 @@ extension IntegrityCheckTypeFixUi on IntegrityCheckType {
     IntegrityCheckType.usersWithoutDepartment =>
       IntegrityFixUiMode.choiceRequired,
     IntegrityCheckType.usersInvalidDepartment =>
+      IntegrityFixUiMode.choiceRequired,
+    IntegrityCheckType.equipmentInvalidDepartment =>
       IntegrityFixUiMode.choiceRequired,
     _ => IntegrityFixUiMode.confirmOnly,
   };
@@ -91,8 +95,6 @@ extension IntegrityCheckTypeFixUi on IntegrityCheckType {
             'Το αποθηκευμένο κείμενο κάθε εκκρεμότητας διατηρείται.',
       IntegrityCheckType.phoneInvalidDepartment =>
         'Θέλετε να αποσυνδεθούν τα $count τηλέφωνα από ανύπαρκτα τμήματα;',
-      IntegrityCheckType.equipmentInvalidDepartment =>
-        'Θέλετε να αποσυνδεθούν οι $count εξοπλισμοί από ανύπαρκτα τμήματα;',
       IntegrityCheckType.departmentInvalidFloor =>
         'Θέλετε να καθαριστεί ο όροφος χάρτη για τα $count τμήματα;',
       _ => 'Θέλετε να επιδιορθωθούν τα $count ευρήματα;',
@@ -104,22 +106,16 @@ extension IntegrityCheckTypeFixUi on IntegrityCheckType {
     return switch (this) {
       IntegrityCheckType.callsMissingSearchIndex =>
         'Θέλετε να αναδημιουργηθεί το ευρετήριο αναζήτησης για αυτή την κλήση;',
-      IntegrityCheckType.tasksMissingSearchIndex =>
-        'Θέλετε να αναδημιουργηθεί το ευρετήριο αναζήτησης για αυτή την εκκρεμότητα;',
+      IntegrityCheckType.tasksMissingSearchIndex => 'Θέλετε να αναδημιουργηθεί το ευρετήριο αναζήτησης για αυτή την εκκρεμότητα;',
       IntegrityCheckType.departmentsInvalidNameKey =>
         'Θέλετε να διορθωθεί το name_key αυτού του τμήματος;',
       IntegrityCheckType.orphanCallExternalLinks =>
         'Θέλετε να διαγραφεί αυτός ο ορφανός εξωτερικός σύνδεσμος κλήσης;',
-      IntegrityCheckType.orphanUserPhones =>
-        'Θέλετε να γίνει εκκαθάριση αυτής της ορφανής σύνδεσης υπαλλήλου–τηλεφώνου;',
-      IntegrityCheckType.orphanDepartmentPhones =>
-        'Θέλετε να γίνει εκκαθάριση αυτής της ορφανής σύνδεσης τμήματος–τηλεφώνου;',
-      IntegrityCheckType.orphanUserEquipment =>
-        'Θέλετε να γίνει εκκαθάριση αυτής της ορφανής σύνδεσης εξοπλισμού–υπαλλήλου;',
-      IntegrityCheckType.tasksTemporalInconsistency =>
-        'Θέλετε να συγχρονιστούν οι ημερομηνίες αυτής της εκκρεμότητας (updated_at = created_at);',
-      IntegrityCheckType.auditMissingSearchText =>
-        'Θέλετε να ανακατασκευαστεί το κείμενο αναζήτησης αυτής της εγγραφής audit;',
+      IntegrityCheckType.orphanUserPhones => 'Θέλετε να γίνει εκκαθάριση αυτής της ορφανής σύνδεσης υπαλλήλου–τηλεφώνου;',
+      IntegrityCheckType.orphanDepartmentPhones => 'Θέλετε να γίνει εκκαθάριση αυτής της ορφανής σύνδεσης τμήματος–τηλεφώνου;',
+      IntegrityCheckType.orphanUserEquipment => 'Θέλετε να γίνει εκκαθάριση αυτής της ορφανής σύνδεσης εξοπλισμού–υπαλλήλου;',
+      IntegrityCheckType.tasksTemporalInconsistency => 'Θέλετε να συγχρονιστούν οι ημερομηνίες αυτής της εκκρεμότητας (updated_at = created_at);',
+      IntegrityCheckType.auditMissingSearchText => 'Θέλετε να ανακατασκευαστεί το κείμενο αναζήτησης αυτής της εγγραφής audit;',
       IntegrityCheckType.tasksInvalidCall =>
         '${finding.description} Θα γίνει εκκαθάριση της κλήσης.',
       IntegrityCheckType.callsDeletedLinkedEntities ||
@@ -127,8 +123,6 @@ extension IntegrityCheckTypeFixUi on IntegrityCheckType {
         '${finding.description} Θα γίνει εκκαθάριση της αναφοράς· '
             'το αποθηκευμένο κείμενο (snapshot) διατηρείται.',
       IntegrityCheckType.phoneInvalidDepartment =>
-        '${finding.description} Θα γίνει αποσύνδεση από το ανύπαρκτο τμήμα.',
-      IntegrityCheckType.equipmentInvalidDepartment =>
         '${finding.description} Θα γίνει αποσύνδεση από το ανύπαρκτο τμήμα.',
       IntegrityCheckType.departmentInvalidFloor =>
         '${finding.description} Θα καθαριστεί η θέση στον χάρτη.',
@@ -161,11 +155,19 @@ final class IntegrityFixLinkPhoneToUser extends IntegrityFixDecision {
   final int userId;
 }
 
-/// Ανάθεση τμήματος σε χρήστη χωρίς τμήμα.
+/// Ανάθεση τμήματος σε υπάλληλο ή εξοπλισμό χωρίς έγκυρο τμήμα.
 final class IntegrityFixAssignDepartment extends IntegrityFixDecision {
-  const IntegrityFixAssignDepartment(this.departmentId);
+  const IntegrityFixAssignDepartment(
+    this.departmentId, {
+    this.leftBehind = const [],
+  });
 
   final int departmentId;
+
+  /// Για υπάλληλο: ό,τι **δεν** τον ακολουθεί σε εταιρεία ή εξωτερική μονάδα
+  /// και πού πάει — οι απαντήσεις της ίδιας ερώτησης με τη διαγραφή τμήματος.
+  /// Γράφεται μαζί με την ανάθεση, στην ίδια συναλλαγή.
+  final List<DepartmentEmployeeLeftBehind> leftBehind;
 }
 
 /// Διαγραφή ορφανού τηλεφώνου (soft delete).

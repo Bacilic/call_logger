@@ -32,7 +32,12 @@ class BackupBundleOutcome {
   const BackupBundleOutcome({
     required this.includedParts,
     required this.missingParts,
+    this.hadReadFailures = false,
   });
+
+  /// Κάποιο αρχείο υπήρχε αλλά δεν διαβάστηκε — το αντίγραφο δεν φύλαξε όσα
+  /// ζητήθηκαν, και το επόμενο οφείλει να ξαναδοκιμάσει.
+  final bool hadReadFailures;
 
   /// Τα περιεχόμενα όπως θα τα διαβάσει ο χειριστής — μόνο ό,τι μπήκε.
   final List<String> includedParts;
@@ -74,6 +79,7 @@ Future<BackupBundleOutcome> writeFullBackupArchive({
 
   final included = <String>[];
   final missing = <String>[];
+  var hadReadFailures = false;
 
   /// Περνά το αποτέλεσμα από την κρίση και το γράφει στη σωστή λίστα.
   ///
@@ -88,6 +94,7 @@ Future<BackupBundleOutcome> writeFullBackupArchive({
     );
     if (verdict.included != null) included.add(verdict.included!);
     if (verdict.missing != null) missing.add(verdict.missing!);
+    if (verdict.hadReadFailure) hadReadFailures = true;
   }
 
   if (settings.effectiveIncludeToolImages(availability)) {
@@ -131,15 +138,19 @@ Future<BackupBundleOutcome> writeFullBackupArchive({
         included.add('βάση Λάμπας');
       } catch (e) {
         missing.add('βάση Λάμπας ($e)');
+        hadReadFailures = true;
       }
     }
   }
 
-  await File(
-    archivePath,
-  ).writeAsBytes(ZipEncoder().encode(archive), flush: true);
+  await File(archivePath)
+      .writeAsBytes(ZipEncoder().encode(archive), flush: true);
 
-  return BackupBundleOutcome(includedParts: included, missingParts: missing);
+  return BackupBundleOutcome(
+    includedParts: included,
+    missingParts: missing,
+    hadReadFailures: hadReadFailures,
+  );
 }
 
 /// Η ταυτότητα του αντιγράφου, όπως τη διαβάζει η επαναφορά.

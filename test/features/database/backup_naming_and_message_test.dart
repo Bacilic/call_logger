@@ -63,6 +63,18 @@ void main() {
       expect(judge(0, 1).missing, 'εικόνες χαρτών (1 αρχείο δεν διαβάστηκε)');
     });
 
+    test('αρχείο που δεν διαβάστηκε αξίζει νέα προσπάθεια· «δεν υπήρχε '
+        'τίποτα» όχι', () {
+      expect(judge(4, 2).hadReadFailure, isTrue);
+      expect(judge(0, 3).hadReadFailure, isTrue);
+      expect(judge(4, 0).hadReadFailure, isFalse);
+      expect(
+        judge(0, 0).hadReadFailure,
+        isFalse,
+        reason: 'ό,τι δεν υπάρχει δεν θα μπει και την επόμενη φορά',
+      );
+    });
+
     test('κάθε κομμάτι μιλά τη δική του γλώσσα όταν λείπει', () {
       expect(
         judgePortablePart(
@@ -226,6 +238,75 @@ void main() {
       expect(
         message,
         'Το αντίγραφο ολοκληρώθηκε. Τα παλιά αντίγραφα δεν σβήστηκαν.',
+      );
+    });
+  });
+
+  group('ελλιπές πλήρες αντίγραφο', () {
+    test('δεν θυμάται τα φορητά ως φυλαγμένα, ώστε το επόμενο να είναι πάλι '
+        'πλήρες', () {
+      expect(
+        fullBackupFingerprintToRemember(
+          isFull: true,
+          fingerprint: 'αποτύπωμα',
+          hadReadFailures: true,
+        ),
+        isNull,
+        reason: 'Ως τώρα κρατιόταν, και η κλειδωμένη Λάμπα δεν ξαναδοκιμαζόταν ποτέ.',
+      );
+      expect(
+        fullBackupFingerprintToRemember(
+          isFull: true,
+          fingerprint: 'αποτύπωμα',
+          hadReadFailures: false,
+        ),
+        'αποτύπωμα',
+      );
+      expect(
+        fullBackupFingerprintToRemember(
+          isFull: false,
+          fingerprint: 'αποτύπωμα',
+          hadReadFailures: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('η προειδοποίηση για την οθόνη λέει τι δεν μπήκε', () {
+      final warning = backupContentWarning(
+        isFull: true,
+        wantsBundle: true,
+        includedParts: const ['εικόνες χαρτών'],
+        missingParts: const ['βάση Λάμπας (κλειδωμένη)'],
+        hadReadFailures: true,
+      );
+
+      expect(warning, contains('Δεν μπήκε: βάση Λάμπας (κλειδωμένη).'));
+    });
+
+    test('μερικά αρχεία έλειψαν: η προειδοποίηση το λέει, αν και τίποτα δεν '
+        'λείπει ολόκληρο', () {
+      final warning = backupContentWarning(
+        isFull: true,
+        wantsBundle: true,
+        includedParts: const ['εικόνες χαρτών (2 αρχεία δεν μπήκαν)'],
+        missingParts: const [],
+        hadReadFailures: true,
+      );
+
+      expect(warning, contains('2 αρχεία δεν μπήκαν'));
+    });
+
+    test('όλα μπήκαν: καμία προειδοποίηση', () {
+      expect(
+        backupContentWarning(
+          isFull: true,
+          wantsBundle: true,
+          includedParts: const ['εικόνες χαρτών'],
+          missingParts: const [],
+          hadReadFailures: false,
+        ),
+        isNull,
       );
     });
   });

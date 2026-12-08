@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'holiday_calendar.dart';
+
 /// Γενικές ρυθμίσεις εκκρεμοτήτων (αποθήκευση σε `app_settings`).
 class TaskSettingsConfig {
   const TaskSettingsConfig({
@@ -9,6 +11,7 @@ class TaskSettingsConfig {
     required this.defaultSnoozeOption,
     required this.maxSnoozeDays,
     this.autoCloseQuickAdds = true,
+    this.holidays = HolidayCalendar.empty,
   });
 
   /// Νέο κλειδί πίνακα `app_settings` για JSON ρυθμίσεων.
@@ -46,6 +49,9 @@ class TaskSettingsConfig {
   /// Αυτόματο κλείσιμο εκκρεμοτήτων γρήγορης προσθήκης μετά από επιτυχή επεξεργασία.
   final bool autoCloseQuickAdds;
 
+  /// Αργίες: μη εργάσιμες πάντα, ανεξάρτητα από το [skipWeekends].
+  final HolidayCalendar holidays;
+
   factory TaskSettingsConfig.defaultConfig() {
     return const TaskSettingsConfig(
       dayEndTime: TimeOfDay(hour: 13, minute: 0),
@@ -65,6 +71,7 @@ class TaskSettingsConfig {
       'defaultSnoozeOption': defaultSnoozeOption,
       'maxSnoozeDays': maxSnoozeDays,
       'autoCloseQuickAdds': autoCloseQuickAdds,
+      'holidays': holidays.toMap(),
     };
   }
 
@@ -86,6 +93,7 @@ class TaskSettingsConfig {
       defaultSnoozeOption: validOption,
       maxSnoozeDays: _clampMaxDays(_readInt(map['maxSnoozeDays'], 365)),
       autoCloseQuickAdds: autoClose,
+      holidays: HolidayCalendar.fromMap(map['holidays']),
     );
   }
 
@@ -96,6 +104,7 @@ class TaskSettingsConfig {
     String? defaultSnoozeOption,
     int? maxSnoozeDays,
     bool? autoCloseQuickAdds,
+    HolidayCalendar? holidays,
   }) {
     return TaskSettingsConfig(
       dayEndTime: dayEndTime ?? this.dayEndTime,
@@ -108,6 +117,7 @@ class TaskSettingsConfig {
           ? _clampMaxDays(maxSnoozeDays)
           : this.maxSnoozeDays,
       autoCloseQuickAdds: autoCloseQuickAdds ?? this.autoCloseQuickAdds,
+      holidays: holidays ?? this.holidays,
     );
   }
 
@@ -143,6 +153,7 @@ class TaskSettingsConfig {
       autoCloseQuickAdds: to.autoCloseQuickAdds == from.autoCloseQuickAdds
           ? null
           : to.autoCloseQuickAdds,
+      holidays: to.holidays == from.holidays ? null : to.holidays,
     );
   }
 

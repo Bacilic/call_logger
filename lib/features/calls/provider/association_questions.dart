@@ -174,8 +174,10 @@ class AssociationQuestions {
   /// παίρνοντάς τα από τους υπόλοιπους κατόχους· `null` σημαίνει «ο χρήστης
   /// ακύρωσε» και τότε το τμήμα δεν αλλάζει καθόλου.
   ///
-  /// Χωρίς παλιό τμήμα δεν υπάρχει μεταφορά — η πρώτη ανάθεση περνά αθόρυβα,
-  /// όπως και πριν.
+  /// Χωρίς παλιό τμήμα η πρώτη ανάθεση σε τμήμα του νοσοκομείου περνά
+  /// αθόρυβα, όπως και πριν. Σε εταιρεία ή εξωτερική μονάδα όμως ρωτά όπως η
+  /// καρτέλα υπαλλήλου: ένα εσωτερικό του κέντρου μας δεν ακολουθεί έξω από
+  /// το νοσοκομείο, είτε υπήρχε παλιό τμήμα είτε όχι.
   Future<AssetsOnDepartmentChange?> confirmAssetsOnDepartmentChange({
     required BuildContext? context,
     required UserModel caller,
@@ -197,9 +199,20 @@ class AssociationQuestions {
       equipment: <EquipmentModel>[],
       takenFromCoOwners: <EquipmentModel>[],
     );
-    if (userId == null || oldDepartmentId == null) return nothingStays;
+    if (userId == null) return nothingStays;
 
     final lookup = ref.read(lookupServiceProvider).value?.service;
+    // Άγνωστο ή νεοσύστατο τμήμα διαβάζεται ως νοσοκομείο — η ίδια παραδοχή
+    // με τη μαζική μεταφορά και τη φόρμα υπαλλήλου.
+    final targetKind =
+        (targetDepartmentId == null
+            ? null
+            : lookup?.departmentKindById(targetDepartmentId)) ??
+        DepartmentKind.hospital;
+    if (oldDepartmentId == null && targetKind.canHoldHospitalInternalPhone) {
+      return nothingStays;
+    }
+
     final carriedPhones = caller.phones
         .map((p) => p.trim())
         .where((p) => p.isNotEmpty)
@@ -208,6 +221,15 @@ class AssociationQuestions {
         lookup?.findEquipmentsForUser(userId) ?? const <EquipmentModel>[];
     if (carriedPhones.isEmpty && carriedEquipment.isEmpty) return nothingStays;
     final userName = bulkUserDisplayName(caller);
+    // Τα εσωτερικά του κέντρου μας δεν ακολουθούν έξω από το νοσοκομείο — ό,τι
+    // κι αν απαντηθεί, και ακόμη κι αν δεν υπάρχει οθόνη να ρωτήσει.
+    final split = splitPhonesForDepartmentChange(
+      phones: carriedPhones,
+      targetKind: targetKind,
+      rules:
+          ref.read(catalogValidationRulesProvider).value ??
+          const CatalogValidationRules(),
+    );
     // Ο κανόνας του εξοπλισμού τρέχει πριν από κάθε ερώτηση: ξεχωρίζει τα
     // κοινά μηχανήματα, για τα οποία ρωτιέται η τύχη του ίδιου του μηχανήματος.
     final equipmentPlan = planEquipmentStayBehind(
@@ -220,17 +242,18 @@ class AssociationQuestions {
     // Χωρίς οθόνη δεν υπάρχει ποιον να ρωτήσουμε. Συνειδητή επιλογή: η αλλαγή
     // τμήματος προχωρά με τις προεπιλογές αντί να χαθεί η πρόθεση του χρήστη
     // επειδή έκλεισε η κλήση στο ενδιάμεσο — όλα ακολουθούν, εκτός από τα
-    // κοινά τηλέφωνα και μηχανήματα, που συνήθως μένουν στο τμήμα τους.
+    // κοινά τηλέφωνα και μηχανήματα, που συνήθως μένουν στο τμήμα τους, και
+    // τα εσωτερικά που δεν επιτρέπεται να ακολουθήσουν.
     if (context == null || !context.mounted) {
       final sharedPhones = planPhoneStayBehind(
-        phones: carriedPhones,
+        phones: split.negotiable,
         userName: userName,
         oldDepartmentId: oldDepartmentId,
         editingUserId: userId,
         lookup: LookupService.instance,
       ).shared;
       return (
-        phones: const <String>{},
+        phones: {...split.forcedToStay},
         phonesLeftWithCoOwners: {for (final s in sharedPhones) s.phone},
         phonesTakenFromCoOwners: const <String>{},
         equipment: [for (final s in equipmentPlan.shared) s.equipment],
@@ -238,13 +261,6 @@ class AssociationQuestions {
       );
     }
 
-    // Άγνωστο ή νεοσύστατο τμήμα διαβάζεται ως νοσοκομείο — η ίδια παραδοχή
-    // με τη μαζική μεταφορά και τη φόρμα υπαλλήλου.
-    final targetKind =
-        (targetDepartmentId == null
-            ? null
-            : lookup?.departmentKindById(targetDepartmentId)) ??
-        DepartmentKind.hospital;
     final sourceDepartmentName = lookup?.departments
         .where((d) => d.id == oldDepartmentId)
         .firstOrNull
@@ -263,14 +279,6 @@ class AssociationQuestions {
       takenFromCoOwners: const <String>{},
     );
     if (carriedPhones.isNotEmpty) {
-      // Τα εσωτερικά του κέντρου μας δεν ακολουθούν έξω από το νοσοκομείο.
-      final split = splitPhonesForDepartmentChange(
-        phones: carriedPhones,
-        targetKind: targetKind,
-        rules:
-            ref.read(catalogValidationRulesProvider).value ??
-            const CatalogValidationRules(),
-      );
       // Ο κανόνας τρέχει ΠΡΙΝ την ερώτηση, ώστε ο λόγος που ένας αριθμός δεν
       // μπορεί να μείνει πίσω να ειπωθεί όσο ο χρήστης ακόμη αποφασίζει.
       final plan = planPhoneStayBehind(

@@ -34,6 +34,22 @@ class PhoneTransferSplit {
   bool get hasForced => forcedToStay.isNotEmpty;
 }
 
+/// Δέχεται τμήμα αυτού του Είδους **όλους** τους αριθμούς;
+///
+/// Το μοναδικό σημείο της απόφασης «πού επιτρέπεται να καταλήξει ένα
+/// εσωτερικό»: ένα τετραψήφιο του κέντρου μας πηγαίνει μόνο σε τμήμα του
+/// νοσοκομείου, κάθε άλλος αριθμός πηγαίνει παντού. Το ρωτούν όσοι
+/// προσφέρουν προορισμούς για τηλέφωνα — ο επιλογέας μεταφοράς και η
+/// διόρθωση ορφανού τηλεφώνου στον Έλεγχο ακεραιότητας.
+bool departmentKindAcceptsPhones({
+  required DepartmentKind kind,
+  required Iterable<String> phones,
+  required CatalogValidationRules rules,
+}) {
+  if (kind.canHoldHospitalInternalPhone) return true;
+  return !phones.any(rules.looksLikeHospitalInternalPhone);
+}
+
 /// Χωρίζει τα τηλέφωνα σε «αναγκαστικά μένουν» και «ρωτιούνται».
 ///
 /// Όταν ο προορισμός κρατά κανονικά εσωτερικά — δηλαδή είναι τμήμα του
@@ -84,6 +100,79 @@ String? forcedPhoneStayMessage({
       : 'Τα $numbers είναι εσωτερικά του νοσοκομείου και δεν ακολουθούν';
   return '$subject ${targetKind.entityWhere} — '
       '${_whereItStays(sourceDepartmentName, single: single)}';
+}
+
+/// Ένα εσωτερικό του κέντρου μας σε τμήμα που παύει να είναι του νοσοκομείου.
+class InternalPhoneLeavingHospital {
+  const InternalPhoneLeavingHospital({
+    required this.phone,
+    required this.sharedByDepartment,
+    this.holders = const {},
+  });
+
+  final String phone;
+
+  /// Κοινόχρηστο του ίδιου του τμήματος.
+  final bool sharedByDepartment;
+
+  /// Υπάλληλοι **του τμήματος** που το έχουν: id → όνομα, με τη σειρά που
+  /// δόθηκαν.
+  final Map<int, String> holders;
+}
+
+/// Ποια εσωτερικά ρωτιούνται όταν ένα τμήμα αλλάζει Είδος.
+///
+/// Μόνο όταν το τμήμα **φεύγει** από το νοσοκομείο: από νοσοκομείο σε
+/// εξωτερική μονάδα ή εταιρεία. Όποιος απλώς ξαναποθηκεύει μια εταιρεία δεν
+/// ρωτιέται ξανά — η απόφαση «μένουν» παίρνεται μία φορά, τη στιγμή της
+/// αλλαγής.
+///
+/// Πρώτα τα κοινόχρηστα του τμήματος, μετά όσα έχουν οι υπάλληλοί του. Κάθε
+/// αριθμός ρωτιέται **μία** φορά, όσοι κι αν τον έχουν.
+List<InternalPhoneLeavingHospital> findInternalPhonesLeavingHospital({
+  required DepartmentKind fromKind,
+  required DepartmentKind toKind,
+  required Iterable<String> departmentPhones,
+  required Iterable<({int userId, String name, Iterable<String> phones})>
+  departmentUsers,
+  required CatalogValidationRules rules,
+}) {
+  if (!fromKind.canHoldHospitalInternalPhone ||
+      toKind.canHoldHospitalInternalPhone) {
+    return const [];
+  }
+  final order = <String>[];
+  final shared = <String>{};
+  final holders = <String, Map<int, String>>{};
+  void note(String raw) {
+    final phone = raw.trim();
+    if (phone.isEmpty || !rules.looksLikeHospitalInternalPhone(phone)) return;
+    if (!holders.containsKey(phone)) {
+      holders[phone] = {};
+      order.add(phone);
+    }
+  }
+
+  for (final raw in departmentPhones) {
+    note(raw);
+    final phone = raw.trim();
+    if (holders.containsKey(phone)) shared.add(phone);
+  }
+  for (final user in departmentUsers) {
+    for (final raw in user.phones) {
+      note(raw);
+      final phone = raw.trim();
+      holders[phone]?[user.userId] = user.name;
+    }
+  }
+  return [
+    for (final phone in order)
+      InternalPhoneLeavingHospital(
+        phone: phone,
+        sharedByDepartment: shared.contains(phone),
+        holders: holders[phone]!,
+      ),
+  ];
 }
 
 /// «μένει στο τμήμα «Γραφείο Κίνησης»» ή, χωρίς όνομα, «μένει στο τμήμα που

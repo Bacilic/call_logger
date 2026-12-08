@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/database/database_helper.dart';
-import '../../../core/database/department_repository.dart';
-import '../../../core/database/user_repository.dart';
 import '../../../core/database/lock_diagnostic_service.dart';
 import '../../../core/utils/search_text_normalizer.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
+import '../../../core/services/lookup_service.dart';
 import '../../../core/widgets/raw_error_details_tile.dart';
+import '../../directory/models/catalog_validation_rules.dart';
+import '../../directory/screens/widgets/department_left_behind_questions.dart';
+import '../../directory/screens/widgets/shared_asset_disconnect_dialog.dart'
+    show SharedAssetTransferTarget;
+import '../../directory/services/bulk_user_actions.dart'
+    show bulkUserDisplayName;
+import '../../directory/services/department_left_behind_assets.dart';
 import '../models/database_integrity_finding.dart';
 import '../models/integrity_fix_models.dart';
 import '../providers/active_sessions_provider.dart';
 import '../services/active_sessions.dart';
+import '../services/integrity_fix_choices.dart';
 import '../../../core/database/database_v1_schema.dart';
 
 /// Επιβεβαίωση μονής ή μαζικής επιδιόρθωσης (confirm-only).
@@ -229,7 +235,9 @@ class _IntegrityChoiceDialogState extends State<_IntegrityChoiceDialog> {
   void initState() {
     super.initState();
     if (widget.finding.checkType == IntegrityCheckType.usersWithoutDepartment ||
-        widget.finding.checkType == IntegrityCheckType.usersInvalidDepartment) {
+        widget.finding.checkType == IntegrityCheckType.usersInvalidDepartment ||
+        widget.finding.checkType ==
+            IntegrityCheckType.equipmentInvalidDepartment) {
       _mode = _ChoiceMode.reassign;
     }
     _loadChoices();
@@ -283,9 +291,9 @@ class _IntegrityChoiceDialogState extends State<_IntegrityChoiceDialog> {
       labelToId[label] = id;
     }
     labels.sort(
-      (a, b) => SearchTextNormalizer.normalizeForSearch(
-        a,
-      ).compareTo(SearchTextNormalizer.normalizeForSearch(b)),
+      (a, b) =>
+          SearchTextNormalizer.normalizeForSearch(a)
+              .compareTo(SearchTextNormalizer.normalizeForSearch(b)),
     );
     _userLabels = labels;
     _userLabelToId = labelToId;
@@ -293,22 +301,14 @@ class _IntegrityChoiceDialogState extends State<_IntegrityChoiceDialog> {
 
   Future<void> _loadChoices() async {
     try {
-      final db = await DatabaseHelper.instance.database;
-      final departments = DepartmentRepository(db);
-      final users = UserRepository(db);
-      switch (widget.finding.checkType) {
-        case IntegrityCheckType.orphanPhone:
-          _departments = await departments.getActiveDepartments();
-          _users = await users.getAllUsers();
-          _rebuildDepartmentIndex();
-          _rebuildUserIndex();
-        case IntegrityCheckType.usersWithoutDepartment:
-        case IntegrityCheckType.usersInvalidDepartment:
-          _departments = await departments.getActiveDepartments();
-          _rebuildDepartmentIndex();
-        default:
-          break;
-      }
+      final choices = await loadIntegrityFixChoices(
+        widget.finding.checkType,
+        affectedId: widget.finding.affectedId,
+      );
+      _departments = choices.departments;
+      _users = choices.users;
+      _rebuildDepartmentIndex();
+      _rebuildUserIndex();
       if (mounted) {
         setState(() => _loading = false);
       }
@@ -391,6 +391,13 @@ class _IntegrityChoiceDialogState extends State<_IntegrityChoiceDialog> {
       case IntegrityCheckType.usersInvalidDepartment:
         if (_selectedId == null) return null;
         return IntegrityFixAssignDepartment(_selectedId!);
+      case IntegrityCheckType.equipmentInvalidDepartment:
+        return switch (_mode) {
+          _ChoiceMode.disconnect => const IntegrityFixConfirm(),
+          _ChoiceMode.reassign when _selectedId != null =>
+            IntegrityFixAssignDepartment(_selectedId!),
+          _ => null,
+        };
       default:
         return null;
     }
@@ -478,6 +485,19 @@ class _IntegrityChoiceDialogState extends State<_IntegrityChoiceDialog> {
         ),
       ],
       IntegrityCheckType.usersInvalidDepartment => const <Widget>[],
+      IntegrityCheckType.equipmentInvalidDepartment => [
+        RadioListTile<_ChoiceMode>(
+          title: const Text('Ανάθεση σε τμήμα'),
+          value: _ChoiceMode.reassign,
+        ),
+        RadioListTile<_ChoiceMode>(
+          title: const Text('Αποσύνδεση από το τμήμα'),
+          subtitle: const Text(
+            'Μόνο αν το μηχάνημα ανήκει ήδη σε τμήμα μέσω του κατόχου του.',
+          ),
+          value: _ChoiceMode.disconnect,
+        ),
+      ],
       _ => const <Widget>[],
     };
     if (tiles.isEmpty) return tiles;
@@ -706,4 +726,81 @@ class _OtherSessionsNoticeState extends State<_OtherSessionsNotice> {
       },
     );
   }
+}
+
+/// «Ανάθεση σε τμήμα» υπαλλήλου χωρίς (έγκυρο) τμήμα: ό,τι **δεν** μπορεί να
+/// τον ακολουθήσει ρωτιέται πριν από την εγγραφή.
+///
+/// Ίδιος κανόνας με κάθε άλλη μετακίνηση υπαλλήλου: τα εσωτερικά του κέντρου
+/// μας δεν ακολουθούν έξω από το νοσοκομείο, και ο εξοπλισμός δεν ακολουθεί
+/// σε εταιρεία. Τμήμα να «μείνουν» δεν υπάρχει — ή είναι άκυρο — οπότε η
+/// ερώτηση είναι εκείνη της διαγραφής τμήματος: μεταφορά σε τμήμα ή
+/// κατάργηση (απόφαση Διευθυντή 03/12/2026).
+///
+/// Επιστρέφει την ίδια απόφαση όταν δεν υπάρχει τίποτα να ρωτηθεί, την
+/// απόφαση με τις απαντήσεις, ή `null` αν ο χρήστης διέκοψε.
+Future<IntegrityFixDecision?> askIntegrityAssignLeftBehind(
+  BuildContext context, {
+  required DatabaseIntegrityFinding finding,
+  required IntegrityFixDecision decision,
+  required CatalogValidationRules rules,
+}) async {
+  if (decision is! IntegrityFixAssignDepartment) return decision;
+  final type = finding.checkType;
+  if (type != IntegrityCheckType.usersWithoutDepartment &&
+      type != IntegrityCheckType.usersInvalidDepartment) {
+    return decision;
+  }
+  int? contextInt(String key) {
+    final v = finding.context[key];
+    if (v is num) return v.toInt();
+    return int.tryParse('$v');
+  }
+
+  final userId = contextInt('user_id') ?? finding.affectedId;
+  if (userId == null) return decision;
+  // Το άκυρο τμήμα δεν «κρατά» τίποτα: ό,τι είναι δικό του μετρά σαν να μην
+  // το είχε κανείς.
+  final invalidDepartmentId = type == IntegrityCheckType.usersInvalidDepartment
+      ? contextInt('department_id')
+      : null;
+
+  final lookup = LookupService.instance;
+  final candidates = findLeftBehindAssets(
+    transfers: {
+      userId: SharedAssetTransferTarget.existing(decision.departmentId),
+    },
+    deletedUserIds: const {},
+    deletingDepartmentIds: {?invalidDepartmentId},
+    lookup: lookup,
+    rules: rules,
+  );
+  if (candidates.isEmpty) return decision;
+
+  final live = [
+    for (final d in lookup.departments)
+      if (d.id != null &&
+          d.id != decision.departmentId &&
+          !d.isDeleted &&
+          d.name.trim().isNotEmpty)
+        d,
+  ];
+  final user = lookup.findUserById(userId);
+  if (!context.mounted) return null;
+  final leftBehind = await askDepartmentLeftBehind(
+    context,
+    candidates: candidates,
+    sourceDepartmentId: null,
+    sourceDepartmentName: null,
+    // Τα εσωτερικά δεν χρειάζονται δική τους λίστα: ο επιλογέας μεταφοράς
+    // κόβει μόνος του όσα τμήματα δεν είναι του νοσοκομείου.
+    availableDepartments: live,
+    blockedDepartmentNames: const [],
+    userNames: {if (user != null) userId: bulkUserDisplayName(user)},
+  );
+  if (leftBehind == null) return null;
+  return IntegrityFixAssignDepartment(
+    decision.departmentId,
+    leftBehind: leftBehind,
+  );
 }

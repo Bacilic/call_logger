@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../operators/services/profile_settings_export.dart';
+import 'my_settings_secrets_dialogs.dart';
 
 /// «Οι ρυθμίσεις μου»: αντίγραφο και επαναφορά των προσωπικών ρυθμίσεων.
 ///
@@ -57,7 +58,22 @@ class MySettingsBackupSection extends StatelessWidget {
   }
 
   Future<void> _export(BuildContext context) async {
-    final result = await exportActiveOperatorSettings();
+    // Η ερώτηση εμφανίζεται μόνο όταν υπάρχει κάτι να ρωτηθεί: χωρίς
+    // προσωπικά μυστικά, το αντίγραφο φτιάχνεται όπως πάντα.
+    final secretLabels = await activeOperatorSecretLabels();
+    if (!context.mounted) return;
+    var includeSecrets = false;
+    if (secretLabels.isNotEmpty) {
+      final choice = await askIncludeSecretsInExport(
+        context,
+        labels: secretLabels,
+      );
+      if (choice == null || !context.mounted) return;
+      includeSecrets = choice;
+    }
+    final result = await exportActiveOperatorSettings(
+      includeSecrets: includeSecrets,
+    );
     if (!context.mounted) return;
     if (result.isSaved) {
       await _tell(
@@ -75,7 +91,12 @@ class MySettingsBackupSection extends StatelessWidget {
   }
 
   Future<void> _import(BuildContext context) async {
-    final result = await importActiveOperatorSettings();
+    final result = await importActiveOperatorSettings(
+      confirmSecrets: (offer) async {
+        if (!context.mounted) return false;
+        return askRestoreSecrets(context, offer);
+      },
+    );
     if (!context.mounted) return;
     if (result.isRestored) {
       await _tell(
@@ -83,7 +104,8 @@ class MySettingsBackupSection extends StatelessWidget {
         title: 'Οι ρυθμίσεις επανήλθαν',
         message:
             'Επανήλθαν ${result.restoredCount} ρυθμίσεις. Κάποιες οθόνες '
-            'δείχνουν τις νέες τιμές όταν ξανανοίξουν.',
+            'δείχνουν τις νέες τιμές όταν ξανανοίξουν.\n\n'
+            '${restoredSecretsSentence(result)}',
       );
     } else if (result.error != null) {
       await _tell(

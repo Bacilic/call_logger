@@ -9,6 +9,7 @@ import '../../../../core/widgets/database_persistence_error_snackbar.dart';
 import '../../../../core/widgets/settings_list_conflict_dialog.dart';
 import '../../providers/lansweeper_ticket_submit_config_provider.dart';
 import 'lansweeper_settings_card.dart';
+import '../../../../core/utils/background_task.dart';
 
 /// Ενότητα ρυθμίσεων παραμετροποίησης πολυβηματικής καταχώρησης Lansweeper
 /// (καρτέλα «Καταχώρηση εισιτηρίου»): πεδία εισιτηρίου, σημείωση & βήματα,
@@ -253,7 +254,8 @@ class _ListsAndDefaultsCard extends StatelessWidget {
             OutlinedButton.icon(
               icon: const Icon(Icons.restore),
               label: const Text('Επαναφορά προεπιλογών'),
-              onPressed: () => unawaited(_confirmAndResetDefaults(context)),
+              onPressed: () =>
+                  runBackgroundTask(_confirmAndResetDefaults(context)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -507,7 +509,7 @@ class _CustomFieldsEditor extends StatelessWidget {
       icon: Icons.list_alt_rounded,
       title: 'Πεδία εισιτηρίου (custom fields)',
       trailing: TextButton.icon(
-        onPressed: () => unawaited(_editField(context)),
+        onPressed: () => runBackgroundTask(_editField(context)),
         icon: const Icon(Icons.add, size: 18),
         label: const Text('Προσθήκη'),
       ),
@@ -559,7 +561,7 @@ class _CustomFieldsEditor extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Επεξεργασία',
-                    onPressed: () => unawaited(
+                    onPressed: () => runBackgroundTask(
                       _editField(
                         context,
                         existing: config.customFields[i],

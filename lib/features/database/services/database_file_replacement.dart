@@ -8,8 +8,9 @@ import '../../../core/database/database_file_classifier.dart';
 import '../../../core/utils/file_path_identity.dart';
 
 /// Ταξινομητής αρχείου βάσης (προεπιλογή: [classifyDatabaseFile]).
-typedef DatabaseFileClassifierFn =
-    Future<DatabaseFileKind> Function(String path);
+typedef DatabaseFileClassifierFn = Future<DatabaseFileKind> Function(
+  String path,
+);
 
 /// Αποτέλεσμα ασφαλούς αντικατάστασης αρχείου βάσης.
 class DatabaseFileReplacementResult {
@@ -161,15 +162,18 @@ class DatabaseFileReplacement {
         final commit = commitTempFile ?? _defaultCommitTemp;
         await commit(tempPath, target);
       } catch (e) {
-        await _rollbackAfterCommitFailure(
+        final rollbackError = await _rollbackAfterCommitFailure(
           target: target,
           tempPath: tempPath,
           preRestorePath: preRestorePath,
         );
         return DatabaseFileReplacementResult.failure(
-          'Η τελική αντικατάσταση της βάσης απέτυχε· η προηγούμενη βάση '
-          'δεν χάθηκε και παραμένει στη θέση της.\n'
-          'Λεπτομέρεια: $e',
+          commitFailureMessage(
+            target: target,
+            preRestorePath: preRestorePath,
+            commitError: e,
+            rollbackError: rollbackError,
+          ),
         );
       }
 
@@ -193,7 +197,47 @@ class DatabaseFileReplacement {
   static Future<void> _defaultCommitTemp(String from, String to) =>
       File(from).rename(to);
 
-  static Future<void> _rollbackAfterCommitFailure({
+  /// Μήνυμα αποτυχίας της τελικής αντικατάστασης — λέει **τι ισχύει τώρα**.
+  ///
+  /// Τρεις περιπτώσεις, γιατί ο χρήστης κάνει διαφορετικό πράγμα σε καθεμιά:
+  /// - δεν υπήρχε παλιά βάση ([preRestorePath] `null`): τίποτα δεν άλλαξε·
+  /// - η παλιά βάση γύρισε στη θέση της ([rollbackError] `null`): τίποτα δεν
+  ///   χάθηκε·
+  /// - η επιστροφή απέτυχε: η θέση είναι **άδεια** και η παλιά βάση κάθεται
+  ///   ακέραια με άλλο όνομα — το μήνυμα λέει πού και πώς επανέρχεται.
+  static String commitFailureMessage({
+    required String target,
+    required String? preRestorePath,
+    required Object commitError,
+    required Object? rollbackError,
+  }) {
+    if (preRestorePath == null) {
+      return 'Η τελική αντικατάσταση της βάσης απέτυχε. Δεν υπήρχε '
+          'προηγούμενη βάση σε αυτή τη θέση, οπότε τίποτα δεν άλλαξε.\n'
+          'Λεπτομέρεια: $commitError';
+    }
+    if (rollbackError == null) {
+      return 'Η τελική αντικατάσταση της βάσης απέτυχε· η προηγούμενη βάση '
+          'δεν χάθηκε και παραμένει στη θέση της.\n'
+          'Λεπτομέρεια: $commitError';
+    }
+    return 'Η τελική αντικατάσταση της βάσης απέτυχε, και η προηγούμενη βάση '
+        'ΔΕΝ μπόρεσε να επιστρέψει στη θέση της. Η θέση «${p.basename(target)}» '
+        'είναι τώρα κενή.\n\n'
+        'Η προηγούμενη βάση είναι ακέραια στο αρχείο '
+        '«${p.basename(preRestorePath)}», στον φάκελο:\n'
+        '${p.dirname(preRestorePath)}\n'
+        'Για να επανέλθει, μετονομάστε το σε «${p.basename(target)}».\n\n'
+        'Λεπτομέρεια αντικατάστασης: $commitError\n'
+        'Λεπτομέρεια επιστροφής: $rollbackError';
+  }
+
+  /// Γυρίζει την παλιά βάση στη θέση της. Επιστρέφει το σφάλμα της επιστροφής,
+  /// ή `null` όταν δεν υπήρχε τι να γυρίσει ή γύρισε κανονικά.
+  ///
+  /// Το σφάλμα **δεν καταπίνεται**: από αυτό εξαρτάται αν το μήνυμα προς τον
+  /// χρήστη λέει «η βάση είναι στη θέση της» ή «η βάση είναι στο αρχείο Χ».
+  static Future<Object?> _rollbackAfterCommitFailure({
     required String target,
     required String tempPath,
     required String? preRestorePath,
@@ -203,15 +247,21 @@ class DatabaseFileReplacement {
       if (await temp.exists()) {
         await temp.delete();
       }
-    } catch (_) {}
+    } catch (_) {
+      // Ένα ξεχασμένο προσωρινό αρχείο δεν αλλάζει το τι ισχύει για τη βάση.
+    }
 
-    if (preRestorePath == null) return;
+    if (preRestorePath == null) return null;
     try {
       final preserved = File(preRestorePath);
-      if (await preserved.exists()) {
-        await renameDatabaseBundle(preRestorePath, p.basename(target));
+      if (!await preserved.exists()) {
+        return 'Το αρχείο «${p.basename(preRestorePath)}» δεν βρέθηκε.';
       }
-    } catch (_) {}
+      await renameDatabaseBundle(preRestorePath, p.basename(target));
+      return null;
+    } catch (e) {
+      return e;
+    }
   }
 
   static String? _rejectionMessageFor(DatabaseFileKind kind, String path) {

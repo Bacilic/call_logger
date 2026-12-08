@@ -157,8 +157,8 @@ void main() {
 
   group('όριο πλήθους', () {
     test('δεν σβήνει ποτέ μαρτυρίες, όσο σφιχτό κι αν είναι', () async {
-      // «Κράτα 1 γραμμή» — το πιο βίαιο όριο που μπορεί να οριστεί.
-      await svc.trimToMaxRows(1);
+      // «Σβήσε όσες περισσότερες γίνεται» — το πιο βίαιο όριο.
+      await svc.deleteOldestErasable(1000);
 
       expect(
         await countWhere(
@@ -172,8 +172,9 @@ void main() {
       expect(await countWhere("WHERE entity_type = 'phone'"), 1);
     });
 
-    test('κρατά τις νεότερες από τις αναλώσιμες', () async {
-      await svc.trimToMaxRows(1);
+    test('σβήνει ακριβώς όσες ζητήθηκαν, τις παλαιότερες', () async {
+      // 9 αναλώσιμες: 5 παλιές κλήσεις, 3 τροποποιήσεις τμήματος, 1 πρόσφατη.
+      expect(await svc.deleteOldestErasable(8), 8);
 
       final rows = await db.rawQuery(
         "SELECT entity_type, timestamp FROM audit_log "
@@ -187,9 +188,9 @@ void main() {
       );
     });
 
-    test('όριο μεγαλύτερο από το πλήθος δεν σβήνει τίποτα', () async {
+    test('μηδέν προς διαγραφή δεν σβήνει τίποτα', () async {
       final before = await countWhere('');
-      expect(await svc.trimToMaxRows(1000), 0);
+      expect(await svc.deleteOldestErasable(0), 0);
       expect(await countWhere(''), before);
     });
   });

@@ -136,6 +136,20 @@ class PhoneRepository {
     return rows.first['id'] as int?;
   }
 
+  /// Ο αριθμός ενός τηλεφώνου από το id του — `null` αν δεν υπάρχει.
+  Future<String?> getNumberById(int phoneId) async {
+    final rows = await db.query(
+      'phones',
+      columns: ['number'],
+      where: 'id = ?',
+      whereArgs: [phoneId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final number = (rows.first['number'] as String?)?.trim();
+    return number == null || number.isEmpty ? null : number;
+  }
+
   Future<int> countPhoneReferencesExcludingAudit(
     int phoneId,
     String phoneNumber,

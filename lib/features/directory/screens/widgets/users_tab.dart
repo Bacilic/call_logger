@@ -23,6 +23,7 @@ import '../../services/user_bulk_deletion_runner.dart';
 import '../../services/department_deletion_inventory.dart';
 import '../../services/user_deletion_messages.dart';
 import '../../services/user_deletion_zones.dart';
+import '../../services/deletion_undo_window.dart';
 import 'user_deletion_preview_dialog.dart';
 import 'bulk_undo_bar.dart';
 import 'bulk_user_edit_dialog.dart';
@@ -40,6 +41,7 @@ import '../../../../core/widgets/compact_tooltip.dart';
 import 'bulk_user_action_call_guard.dart';
 import '../../services/mass_deletion_guard.dart';
 import '../../services/mass_deletion_settings.dart';
+import '../../../../core/widgets/mixed_script_warning_builder.dart';
 
 /// Καρτέλα χρηστών: αναζήτηση, πίνακας, επιλογή, διαγραφή με undo, προσθήκη.
 class UsersTab extends ConsumerStatefulWidget {
@@ -112,27 +114,32 @@ class _UsersTabState extends ConsumerState<UsersTab>
           child: Row(
             children: [
               Expanded(
-                child: TextField(
+                child: MixedScriptWarningBuilder(
                   controller: _searchController,
-                  focusNode: _searchFocus,
-                  onChanged: notifier.setSearchQuery,
-                  decoration: InputDecoration(
-                    labelText: 'Αναζήτηση',
-                    hintText: personal
-                        ? 'Όνομα, τηλέφωνο, τμήμα...'
-                        : 'Τηλέφωνο, τμήμα...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: state.searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close),
-                            tooltip: 'Καθαρισμός',
-                            onPressed: () => clearCatalogSearchField(
-                              controller: _searchController,
-                              setSearchQuery: notifier.setSearchQuery,
-                            ),
-                          )
-                        : null,
+                  builder: (context, mixedWarning) => TextField(
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    onChanged: notifier.setSearchQuery,
+                    decoration: InputDecoration(
+                      errorText: mixedWarning,
+                      errorMaxLines: 2,
+                      labelText: 'Αναζήτηση',
+                      hintText: personal
+                          ? 'Όνομα, τηλέφωνο, τμήμα...'
+                          : 'Τηλέφωνο, τμήμα...',
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: state.searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close),
+                              tooltip: 'Καθαρισμός',
+                              onPressed: () => clearCatalogSearchField(
+                                controller: _searchController,
+                                setSearchQuery: notifier.setSearchQuery,
+                              ),
+                            )
+                          : null,
+                    ),
                   ),
                 ),
               ),
@@ -544,7 +551,7 @@ class _UsersTabState extends ConsumerState<UsersTab>
         content: tooltipAllNames != null
             ? Tooltip(message: tooltipAllNames, child: Text(message))
             : Text(message),
-        duration: const Duration(seconds: 5),
+        duration: deletionUndoWindow,
         // Ρητή διάρκεια ζωής: από το Flutter 3.47 κάθε μήνυμα με κουμπί
         // ενέργειας βαφτίζεται μόνο του «μόνιμο» και δεν φεύγει ποτέ,
         // μπλοκάροντας και την ουρά των επόμενων μηνυμάτων.

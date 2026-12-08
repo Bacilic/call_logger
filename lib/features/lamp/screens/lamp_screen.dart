@@ -12,6 +12,7 @@ import '../../../core/database/old_database/lamp_settings_store.dart';
 import '../../../core/database/old_database/old_equipment_repository.dart';
 import '../../../core/providers/lamp_open_settings_intent_provider.dart';
 import '../../../core/providers/lamp_read_path_health_provider.dart';
+import '../../../core/utils/background_task.dart';
 import '../../calls/provider/lookup_provider.dart';
 import '../controllers/lamp_integrity_controller.dart';
 import '../controllers/lamp_issue_resolution_controller.dart';
@@ -247,10 +248,13 @@ class _LampScreenState extends ConsumerState<LampScreen>
     setState(() => _loading = false);
   }
 
+  /// Η οθόνη θέλει μόνο τα ζητήματα για να εμφανιστεί. Η μνήμη αναζήτησης
+  /// διαβάζει όλη τη βάση και χρειάζεται μόνο όταν ψάξετε: χτίζεται στο
+  /// παρασκήνιο, και μια αναζήτηση στο μεταξύ περιμένει το ίδιο χτίσιμο.
   Future<void> _onReadPathOk() async {
     await _issues.loadIssues();
-    await _shared.repository.preloadSearchCache(
-      _path.readDbController.text.trim(),
+    runBackgroundTask(
+      _shared.repository.preloadSearchCache(_path.readDbController.text.trim()),
     );
   }
 
@@ -375,6 +379,7 @@ class _LampScreenState extends ConsumerState<LampScreen>
     }
     if (mounted) {
       final max = await _shared.settings.getMaxSearchResults();
+      if (!mounted) return;
       setState(() {
         _search.maxSearchResults = max;
         _search.maxSearchResultsController.text = max.toString();

@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/lansweeper_settings_provider.dart';
 import 'lansweeper_settings_card.dart';
+import '../../../../core/utils/background_task.dart';
 
 /// Καρτέλα «Help Desk / Browser»: φόρμα νέου αιτήματος και προβολή ticket.
 class LansweeperSettingsHelpdeskTab extends ConsumerWidget {
@@ -54,8 +53,7 @@ class LansweeperSettingsHelpdeskTab extends ConsumerWidget {
           decoration: const InputDecoration(
             labelText: 'URL προβολής ticket',
             hintText: '…/helpdesk/ticket.aspx?tid={tid}',
-            helperText:
-                'Χρησιμοποιήστε {tid} ως θέση του αριθμού ticket στη λίστα αναφοράς.',
+            helperText: 'Χρησιμοποιήστε {tid} ως θέση του αριθμού ticket στη λίστα αναφοράς.',
             border: OutlineInputBorder(),
             isDense: true,
           ),
@@ -77,7 +75,7 @@ class LansweeperSettingsHelpdeskTab extends ConsumerWidget {
           ),
           value: ref.watch(lansweeperOpenTicketAfterApiSubmitProvider),
           onChanged: (v) {
-            unawaited(
+            runBackgroundTask(
               ref
                   .read(lansweeperOpenTicketAfterApiSubmitProvider.notifier)
                   .setEnabled(v),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../config/app_config.dart';
+import '../utils/file_path_identity.dart';
 
 /// Φορητά εικονίδια εργαλείων απομακρυσμένης (`images/` δίπλα στο εκτελέσιμο).
 class PortableToolImageStorage {
@@ -11,12 +12,21 @@ class PortableToolImageStorage {
   static const String storedPrefix = 'images/';
 
   /// Αντιγραφή επιλεγμένου αρχείου στον portable φάκελο· επιστρέφει `images/<όνομα>`.
-  static Future<String> copyPickedIconToPortable(String sourcePath) async {
+  ///
+  /// [imagesDirectory]: ο φάκελος εικόνων· χωρίς αυτόν, ο φορητός φάκελος της
+  /// εφαρμογής.
+  static Future<String> copyPickedIconToPortable(
+    String sourcePath, {
+    String? imagesDirectory,
+  }) async {
+    final imagesDir = imagesDirectory ?? AppConfig.portableImagesDirectory;
     final src = p.normalize(p.absolute(sourcePath.trim()));
-    await AppConfig.ensureDirectoryExists(AppConfig.portableImagesDirectory);
+    await AppConfig.ensureDirectoryExists(imagesDir);
     final baseName = p.basename(src);
-    var dest = p.join(AppConfig.portableImagesDirectory, baseName);
-    if (p.normalize(src) == p.normalize(dest)) {
+    var dest = p.join(imagesDir, baseName);
+    // Ήδη στον φάκελο εικόνων: μένει όπως είναι, όπως κι αν γράφτηκε η
+    // διαδρομή (στα Windows τα πεζά/κεφαλαία δεν κάνουν άλλο αρχείο).
+    if (pathsReferToSameFile(src, dest)) {
       return p.join(storedPrefix, baseName).replaceAll('\\', '/');
     }
     if (await File(dest).exists()) {
@@ -24,7 +34,7 @@ class PortableToolImageStorage {
       final ext = p.extension(baseName);
       var i = 1;
       while (await File(dest).exists()) {
-        dest = p.join(AppConfig.portableImagesDirectory, '${stem}_$i$ext');
+        dest = p.join(imagesDir, '${stem}_$i$ext');
         i++;
       }
     }

@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../providers/settings_provider.dart';
 import '../providers/spell_check_provider.dart';
+import '../services/spell_check_service.dart';
+import 'database_persistence_error_snackbar.dart';
 import 'spell_check_controller.dart';
 
 /// Κοινή λογική μενού ορθογραφίας (λεξικό) για πεδία με [SpellCheckController].
@@ -105,18 +107,48 @@ abstract final class LexiconSpellMenuHelper {
       ),
     );
     extras.add(
-      ContextMenuButtonItem(
-        label: 'Προσθήκη στο λεξικό μου',
-        onPressed: () {
-          state.hideToolbar();
-          unawaited(() async {
-            await spell.insertUserWord(raw);
-            controller.refreshSpellDecorations();
-          }());
-        },
+      addToUserDictionaryButtonItem(
+        word: raw,
+        spell: spell,
+        controller: controller,
+        state: state,
       ),
     );
     return extras;
+  }
+
+  /// Το «Προσθήκη στο λεξικό μου» κάθε μενού ορθογραφίας.
+  ///
+  /// Η υπογράμμιση φεύγει μόνο όταν η λέξη γραφτεί στη βάση· αν η εγγραφή
+  /// αποτύχει, ο χρήστης βλέπει μήνυμα αντί να πιστεύει ότι αποθηκεύτηκε.
+  static ContextMenuButtonItem addToUserDictionaryButtonItem({
+    required String word,
+    required LexiconSpellCheckService spell,
+    required SpellCheckController controller,
+    required EditableTextState state,
+    bool Function()? isMounted,
+  }) {
+    return ContextMenuButtonItem(
+      label: 'Προσθήκη στο λεξικό μου',
+      onPressed: () {
+        // Το πεδίο κρατιέται ΤΩΡΑ: η εγγραφή τελειώνει μετά από await.
+        final context = state.context;
+        state.hideToolbar();
+        unawaited(() async {
+          try {
+            await spell.insertUserWord(word);
+          } catch (error, stack) {
+            if (context.mounted) {
+              showDatabasePersistenceErrorSnackBar(context, error, stack);
+            }
+            return;
+          }
+          if (isMounted == null || isMounted()) {
+            controller.refreshSpellDecorations();
+          }
+        }());
+      },
+    );
   }
 
   /// Μετά δεξί κλικ, τοποθετεί τον κέρσορα πριν ανοίξει το μενού.

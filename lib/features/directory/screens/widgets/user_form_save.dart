@@ -137,9 +137,8 @@ class UserFormSave {
       if (initialDeptNorm != currentDeptNorm) {
         var existsInOrg = currentDeptNorm.isEmpty
             ? true
-            : await DepartmentRepository(
-                await DatabaseHelper.instance.database,
-              ).departmentNameExists(host.departmentController.text);
+            : await DepartmentRepository(await DatabaseHelper.instance.database)
+                  .departmentNameExists(host.departmentController.text);
         if (!host.mounted) return;
 
         if (!existsInOrg) {
@@ -254,7 +253,7 @@ class UserFormSave {
       );
     } on PhoneDepartmentPolicyException catch (e) {
       if (!host.mounted) return;
-      ScaffoldMessenger.of(host.context).showSnackBar(
+      ScaffoldMessenger.of(host.messageContext).showSnackBar(
         SnackBar(
           content: Text(
             'Απορρίφθηκε η αποθήκευση: το(α) τηλέφωνο(α) '
@@ -266,7 +265,7 @@ class UserFormSave {
       );
     } catch (e, st) {
       if (!host.mounted) return;
-      showDatabasePersistenceErrorSnackBar(host.context, e, st);
+      showDatabasePersistenceErrorSnackBar(host.messageContext, e, st);
     }
   }
 
@@ -300,6 +299,7 @@ class UserFormSave {
       availableDepartments: departments,
       // Ο υπάλληλος, όχι ο εξοπλισμός του: η εταιρεία είναι θεμιτό τμήμα.
       involvesEquipment: false,
+      travellingPhones: const [],
     );
     if (!host.mounted || target == null) return false;
 
@@ -380,7 +380,7 @@ class UserFormSave {
       );
       if (!host.mounted) return;
       if (answer == DirectoryConflictAnswer.keepTheirs) {
-        showDirectorySaveCancelledSnackBar(host.context);
+        showDirectorySaveCancelledSnackBar(host.messageContext);
         return;
       }
       keepMine = answer == DirectoryConflictAnswer.keepMine;
@@ -475,7 +475,7 @@ class UserFormSave {
       );
       if (!host.mounted) return;
       if (!saved) {
-        showDirectorySaveCancelledSnackBar(host.context);
+        showDirectorySaveCancelledSnackBar(host.messageContext);
         return;
       }
       if (phoneDisconnectBatch != null) {
@@ -586,7 +586,8 @@ class UserFormSave {
     }
     if (!duplicate) return false;
     if (host.mounted) {
-      ScaffoldMessenger.of(host.context).showSnackBar(_kUserFormDuplicateSnack);
+      ScaffoldMessenger.of(host.messageContext)
+          .showSnackBar(_kUserFormDuplicateSnack);
     }
     return true;
   }

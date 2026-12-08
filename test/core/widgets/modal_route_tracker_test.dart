@@ -68,9 +68,11 @@ void main() {
       );
     });
 
-    test('το κλείσιμο του τελευταίου διαλόγου ειδοποιεί', () {
+    test('το κλείσιμο του τελευταίου διαλόγου ειδοποιεί κάθε ακροατή', () {
       var released = 0;
-      tracker.onAllClosed = () => released++;
+      var alsoReleased = 0;
+      tracker.addAllClosedListener(() => released++);
+      tracker.addAllClosedListener(() => alsoReleased++);
 
       final first = _modal();
       final second = _modal();
@@ -81,6 +83,11 @@ void main() {
 
       tracker.didPop(first, null);
       expect(released, 1);
+      expect(
+        alsoReleased,
+        1,
+        reason: 'η ανανέωση βάσης και οι ειδοποιήσεις ακούνε και οι δύο',
+      );
     });
 
     group('ανοχή ανανέωσης', () {

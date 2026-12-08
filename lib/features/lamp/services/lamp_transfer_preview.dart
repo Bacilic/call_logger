@@ -1,4 +1,5 @@
 import '../../../core/utils/count_phrase.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/models/building_map_floor.dart';
@@ -373,14 +374,12 @@ List<LampTransferPreviewField> _departmentPreviewFields({
           final currentItems = PhoneListParser.splitPhones(
             currentFormValues[formKey],
           );
-          final lampItems = PhoneListParser.splitPhones(lampValues[formKey]);
           final destinationItems = destinationMap == null
               ? const <String>[]
               : PhoneListParser.splitPhones(destinationMap[formKey]);
           final items = evaluateItemsField<DepartmentTransferField>(
             fieldKey: fieldKey,
             currentItems: currentItems,
-            lampItems: lampItems,
             destinationItems: destinationItems,
           );
           final aggregateAction = _aggregateItemsAction(items);
@@ -453,9 +452,6 @@ List<LampTransferPreviewField> _ownerPreviewFields({
               : LampMigrationService.parseEquipmentCodes(
                   currentFormValues[formKey],
                 );
-          final lampItems = fieldKey == OwnerTransferField.phones
-              ? PhoneListParser.splitPhones(lampValues[formKey])
-              : LampMigrationService.parseEquipmentCodes(lampValues[formKey]);
           final destinationItems = destinationMap == null
               ? const <String>[]
               : fieldKey == OwnerTransferField.phones
@@ -466,7 +462,6 @@ List<LampTransferPreviewField> _ownerPreviewFields({
           final items = evaluateItemsField<OwnerTransferField>(
             fieldKey: fieldKey,
             currentItems: currentItems,
-            lampItems: lampItems,
             destinationItems: destinationItems,
           );
           final hasItemWarning = items.any((item) => item.hasWarning);

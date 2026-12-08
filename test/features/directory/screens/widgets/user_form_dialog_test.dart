@@ -24,7 +24,7 @@ import '../../../../test_setup.dart';
 const _kOpenUserFormButton = 'OPEN_USER_FORM';
 const _kNewUserTitle = 'Νέος Υπάλληλος';
 const _kEditUserTitle = 'Επεξεργασία Υπαλλήλου';
-const _kUnsavedChangesPrompt = 'Θέλεται να γίνει:';
+const _kUnsavedChangesPrompt = 'Θέλετε να γίνει:';
 const _kCharSplitUserFirstName = 'CharSplitUserFn';
 const _kCharSplitUserLastName = 'CharSplitUserLn';
 
@@ -1185,6 +1185,14 @@ void main() {
         find.text(_kNewUserTitle),
         findsOneWidget,
         reason: greekExpectMsg('Η αποθήκευση απορρίφθηκε — η φόρμα μένει'),
+      );
+      // Το μήνυμα φαίνεται μέσα στη φόρμα, όχι θολό πίσω από το σκούρο φόντο.
+      expect(
+        find.descendant(
+          of: find.byType(UserFormDialog),
+          matching: find.textContaining('Υπάρχει ήδη υπάλληλος'),
+        ),
+        findsOneWidget,
       );
       final stored = await tester.runAsync(() async {
         final db = await DatabaseHelper.instance.database;

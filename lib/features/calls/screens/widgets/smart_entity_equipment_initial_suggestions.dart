@@ -79,6 +79,30 @@ List<EquipmentModel> departmentEquipmentsForSuggestions(
   );
 }
 
+/// Τα μηχανήματα που συνδέονται με τη φόρμα — του κατόχου του τηλεφώνου ή του
+/// επιλεγμένου καλούντα — ως κλειδιά [equipmentDedupeKey].
+///
+/// Αυτά σημαδεύονται με ακουστικό στη λίστα της πληκτρολόγησης. Ο εξοπλισμός
+/// του τμήματος και ό,τι ταιριάζει μόνο στο κείμενο ΔΕΝ μετρούν: το σήμα λέει
+/// «αυτό είναι του ανθρώπου που τηλεφωνεί», όχι «αυτό βρέθηκε».
+Set<String> equipmentLinkedToFormKeys(
+  SmartEntitySelectorState header,
+  LookupService? lookupService,
+) {
+  if (lookupService == null) return const {};
+  final callerId = header.selectedCaller?.id;
+  return {
+    for (final equipment in phoneEquipmentsForSuggestions(
+      header,
+      lookupService,
+    ))
+      equipmentDedupeKey(equipment),
+    if (callerId != null)
+      for (final equipment in lookupService.findEquipmentsForUser(callerId))
+        equipmentDedupeKey(equipment),
+  };
+}
+
 /// Ετικέτα πηγής για εξοπλισμό που προέρχεται από καλούντα / υποψήφιους (όχι τηλέφωνο).
 String callerEquipmentSourceLabel(
   EquipmentModel equipment,

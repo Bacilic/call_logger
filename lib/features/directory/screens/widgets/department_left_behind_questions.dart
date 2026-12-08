@@ -12,13 +12,19 @@ import 'shared_asset_disconnect_dialog.dart';
 /// Επιστρέφει `null` όταν ο χρήστης διέκοψε· κενή λίστα όταν δεν υπήρχε
 /// τίποτα να ρωτηθεί. Ό,τι το κρατά και άλλος δεν ρωτιέται: περνά στο
 /// αποτέλεσμα ως απλή αποσύνδεση.
+///
+/// Την κάνει και η «Ανάθεση σε τμήμα» του Ελέγχου ακεραιότητας, όπου τμήμα-
+/// αφετηρία δεν υπάρχει (ή είναι άκυρο) — γι' αυτό η πηγή είναι προαιρετική.
+/// Πού μπορεί να πάει ένα εσωτερικό το κρίνει ο ίδιος ο επιλογέας μεταφοράς.
+/// [userNames]: υπάλληλος → όνομα, για το κείμενο.
 Future<List<DepartmentEmployeeLeftBehind>?> askDepartmentLeftBehind(
   BuildContext context, {
   required List<LeftBehindCandidate> candidates,
-  required int sourceDepartmentId,
-  required String sourceDepartmentName,
+  required int? sourceDepartmentId,
+  required String? sourceDepartmentName,
   required List<DepartmentModel> availableDepartments,
   required List<String> blockedDepartmentNames,
+  Map<int, String> userNames = const {},
   AssetDisconnectSession? session,
 }) async {
   final result = <DepartmentEmployeeLeftBehind>[];
@@ -34,6 +40,7 @@ Future<List<DepartmentEmployeeLeftBehind>?> askDepartmentLeftBehind(
         availableDepartments: availableDepartments,
         blockedDepartmentNames: blockedDepartmentNames,
         mode: SharedAssetDisconnectMode.personalPhone,
+        personalPhoneUserDisplayName: userNames[candidate.userId],
         allowKeepInDepartment: false,
         session: session,
       );
@@ -52,6 +59,7 @@ Future<List<DepartmentEmployeeLeftBehind>?> askDepartmentLeftBehind(
         availableDepartments: availableDepartments,
         blockedDepartmentNames: blockedDepartmentNames,
         mode: SharedAssetDisconnectMode.personalEquipment,
+        personalPhoneUserDisplayName: userNames[candidate.userId],
         allowKeepInDepartment: false,
         session: session,
       );

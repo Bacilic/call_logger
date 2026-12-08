@@ -450,7 +450,7 @@ class _CalendarOverlay extends StatelessWidget {
   }
 
   Widget _buildMonthNavigation(BuildContext context) {
-    final monthLabel = DateFormat('MMMM yyyy', 'el').format(displayedMonth);
+    final monthLabel = DateFormat('LLLL yyyy', 'el').format(displayedMonth);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

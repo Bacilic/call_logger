@@ -11,6 +11,7 @@ import '../../../../core/widgets/database_persistence_error_snackbar.dart';
 import '../../../../core/providers/flow_anchor.dart';
 import '../../../calls/layout/call_form_clear.dart';
 import '../../services/department_deletion_inventory.dart';
+import '../../services/deletion_undo_window.dart';
 import '../../services/department_deletion_messages.dart';
 import '../../providers/catalog_validation_provider.dart';
 import '../../models/catalog_validation_rules.dart';
@@ -45,6 +46,7 @@ import 'catalog_search_field_sync.dart';
 import 'bulk_department_action_call_guard.dart';
 import '../../services/mass_deletion_guard.dart';
 import '../../services/mass_deletion_settings.dart';
+import '../../../../core/widgets/mixed_script_warning_builder.dart';
 
 /// Καρτέλα τμημάτων: αναζήτηση, πίνακας, επιλογή, διαγραφή με undo, προσθήκη.
 class DepartmentsTab extends ConsumerStatefulWidget {
@@ -103,25 +105,30 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
           child: Row(
             children: [
               Expanded(
-                child: TextField(
+                child: MixedScriptWarningBuilder(
                   controller: _searchController,
-                  focusNode: _searchFocus,
-                  onChanged: notifier.setSearchQuery,
-                  decoration: InputDecoration(
-                    labelText: 'Αναζήτηση',
-                    hintText: 'Όνομα, κτίριο, σημειώσεις...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: state.searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close),
-                            tooltip: 'Καθαρισμός',
-                            onPressed: () => clearCatalogSearchField(
-                              controller: _searchController,
-                              setSearchQuery: notifier.setSearchQuery,
-                            ),
-                          )
-                        : null,
+                  builder: (context, mixedWarning) => TextField(
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    onChanged: notifier.setSearchQuery,
+                    decoration: InputDecoration(
+                      errorText: mixedWarning,
+                      errorMaxLines: 2,
+                      labelText: 'Αναζήτηση',
+                      hintText: 'Όνομα, κτίριο, σημειώσεις...',
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: state.searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close),
+                              tooltip: 'Καθαρισμός',
+                              onPressed: () => clearCatalogSearchField(
+                                controller: _searchController,
+                                setSearchQuery: notifier.setSearchQuery,
+                              ),
+                            )
+                          : null,
+                    ),
                   ),
                 ),
               ),
@@ -702,6 +709,12 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
         headerLabel: departmentQuickTransferHeader(deletingNames),
         availableDepartments: availableDepartments,
         involvesEquipment: quickTransferMovesEquipment,
+        // Ο ίδιος στόχος παραλαμβάνει και τα κοινόχρηστα τηλέφωνα: ένα
+        // εσωτερικό ανάμεσά τους κρατά τη λίστα στα τμήματα του νοσοκομείου.
+        travellingPhones: [
+          for (final d in toDelete)
+            if (d.id != null) ...lookup.getDirectPhonesByDepartment(d.id!),
+        ],
         // Κανένα τμήμα-πηγή: όλα τα διαγραφόμενα λείπουν ήδη από τον κατάλογο
         // και είναι απαγορευμένα και στην πληκτρολόγηση.
         blockedDepartmentNames: deletingNames,
@@ -928,7 +941,7 @@ class _DepartmentsTabState extends ConsumerState<DepartmentsTab>
         content: tooltipAllNames != null
             ? Tooltip(message: tooltipAllNames, child: Text(message))
             : Text(message),
-        duration: const Duration(seconds: 5),
+        duration: deletionUndoWindow,
         // Ρητή διάρκεια ζωής: από το Flutter 3.47 κάθε μήνυμα με κουμπί
         // ενέργειας βαφτίζεται μόνο του «μόνιμο» και δεν φεύγει ποτέ,
         // μπλοκάροντας και την ουρά των επόμενων μηνυμάτων.

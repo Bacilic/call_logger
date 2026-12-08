@@ -6,7 +6,14 @@
 //
 //   flutter test test/features/tasks/task_notifications_listener_test.dart
 
+import 'dart:async';
+
+import 'package:call_logger/core/database/task_notifications_repository.dart';
+import 'package:call_logger/core/models/operator.dart';
 import 'package:call_logger/core/providers/settings_provider.dart';
+import 'package:call_logger/core/services/current_operator.dart';
+import 'package:call_logger/core/services/main_screen_announcements.dart';
+import 'package:call_logger/core/widgets/modal_route_tracker.dart';
 import 'package:call_logger/features/calls/provider/call_entry_provider.dart';
 import 'package:call_logger/features/operators/providers/operator_directory_providers.dart';
 import 'package:call_logger/features/tasks/models/task_notification.dart';
@@ -18,6 +25,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _kDialogTitle = 'Νέα εκκρεμότητα για εσάς';
+
+/// Αποθήκη που δεν καταφέρνει να γράψει — η βάση δεν απαντά τη στιγμή που ο
+/// χρήστης πατά «Εντάξει».
+class _FailingRepository extends TaskNotificationsRepository {
+  @override
+  Future<void> clearFor(int recipientOperatorId) async =>
+      throw StateError('database is locked');
+}
 
 /// Ο διακόπτης «τρέχει κλήση τώρα;» μέσα στο τεστ — ώστε η μετάβαση από
 /// «μιλάω» σε «τελείωσα» να γίνεται όπως στην πράξη, χωρίς πραγματικό
@@ -48,9 +63,17 @@ void main() {
     required List<TaskNotification> pending,
     bool enabled = true,
     bool onCall = false,
+    TaskNotificationsRepository? repository,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    // Ο ακροατής ζει στην κύρια οθόνη, και περνά από την πύλη της.
+    // Δικός του μετρητής διαλόγων ανά τεστ: ένας διάλογος που έμεινε ανοιχτός
+    // στο προηγούμενο δεν πρέπει να κρατά την πύλη κλειστή στο επόμενο.
+    final dialogs = ModalRouteTracker();
+    MainScreenAnnouncements.resetForTest(dialogs: dialogs);
+    MainScreenAnnouncements.open();
+    addTearDown(MainScreenAnnouncements.resetForTest);
 
     final container = ProviderContainer(
       overrides: [
@@ -58,6 +81,8 @@ void main() {
           (ref) async => {11: 'Βασίλης', 22: 'Βλάσης'},
         ),
         taskNotificationsProvider.overrideWith((ref) async => pending),
+        if (repository != null)
+          taskNotificationsRepositoryProvider.overrideWithValue(repository),
         notifyTaskHandoversProvider.overrideWith((ref) async => enabled),
         callEntryHasActiveCallProvider.overrideWith(
           (ref) => ref.watch(_onCall),
@@ -70,8 +95,9 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
-          home: Scaffold(body: TaskNotificationsListener()),
+        child: MaterialApp(
+          navigatorObservers: [dialogs],
+          home: const Scaffold(body: TaskNotificationsListener()),
         ),
       ),
     );
@@ -119,6 +145,45 @@ void main() {
     );
   });
 
+  testWidgets('άλλος διάλογος ανοιχτός: περιμένει να κλείσει, και μετά '
+      'εμφανίζεται', (tester) async {
+    // Ο χρήστης έχει μπροστά του μια επιβεβαίωση όταν φτάνει η ειδοποίηση· το
+    // πάτημα που ετοιμάζει δεν πρέπει να πέσει σε άλλο παράθυρο.
+    final container = await pump(
+      tester,
+      pending: [_notification()],
+      onCall: true,
+    );
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      showDialog<void>(
+        context: navigator.context,
+        builder: (_) => const AlertDialog(title: Text('Επιβεβαίωση')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(_onCall.notifier).set(false);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(_kDialogTitle),
+      findsNothing,
+      reason: 'Δεν ανοίγει πάνω από τον διάλογο του χρήστη.',
+    );
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(_kDialogTitle),
+      findsOneWidget,
+      reason: 'Η ειδοποίηση κρατήθηκε, δεν χάθηκε.',
+    );
+  });
+
   testWidgets('η ρύθμιση είναι κλειστή: σιωπά', (tester) async {
     await pump(tester, pending: [_notification()], enabled: false);
 
@@ -156,6 +221,29 @@ void main() {
     container.invalidate(taskNotificationsProvider);
     await tester.pumpAndSettle();
 
+    expect(find.text(_kDialogTitle), findsNothing);
+  });
+
+  testWidgets('«Εντάξει» χωρίς να γραφτεί η απάντηση: λέει ότι απέτυχε και δεν '
+      'ξαναπετάγεται', (tester) async {
+    CurrentOperator.activate(
+      Operator(id: 11, displayName: 'Βασίλης', createdAt: DateTime(2026)),
+    );
+    addTearDown(CurrentOperator.reset);
+    final container = await pump(
+      tester,
+      pending: [_notification()],
+      repository: _FailingRepository(),
+    );
+
+    await tester.tap(find.text('Εντάξει'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('δεν αποθηκεύτηκε'), findsOneWidget);
+    expect(find.text(_kDialogTitle), findsNothing);
+
+    container.invalidate(taskNotificationsProvider);
+    await tester.pumpAndSettle();
     expect(find.text(_kDialogTitle), findsNothing);
   });
 }

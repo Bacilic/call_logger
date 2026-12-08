@@ -7,6 +7,7 @@ import 'package:call_logger/features/directory/models/catalog_validation_rules.d
 import 'package:call_logger/features/directory/models/department_kind.dart';
 import 'package:call_logger/features/directory/models/department_model.dart';
 import 'package:call_logger/features/directory/services/catalog_validation_service.dart';
+import 'package:call_logger/features/directory/services/reversed_name_detector.dart';
 import 'package:call_logger/core/services/lansweeper_identity_diagnosis.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -574,6 +575,103 @@ void main() {
     });
   });
 
+  group('Όνομα και επώνυμο ανάποδα — Έλεγχος δεδομένων', () {
+    // Μόνο ο κανόνας ονοματολογίας· οι υπόλοιποι θα ήταν θόρυβος.
+    const scanner = CatalogValidationService(
+      CatalogValidationRules(
+        emptyDepartmentEnabled: false,
+        departmentBuildingEnabled: false,
+        departmentGroupEnabled: false,
+        userWithoutDepartmentEnabled: false,
+      ),
+    );
+    final colleagues = [
+      UserModel(id: 1, firstName: 'Ελένη', lastName: 'Παπαδοπούλου'),
+      UserModel(id: 2, firstName: 'Μαρία', lastName: 'Ψαρρά'),
+      UserModel(id: 3, firstName: 'Μαργαρίτα', lastName: 'Κωστή'),
+      UserModel(id: 4, firstName: 'Ελένη', lastName: 'Ράπτη'),
+      UserModel(id: 5, firstName: 'Ελένη', lastName: 'Σούλη'),
+    ];
+
+    List<CatalogValidationFinding> reversed(List<UserModel> users) => [
+      for (final f in scanner.scan(
+        users: users,
+        departments: const [],
+        equipment: const [],
+      ))
+        if (f.type == CatalogFindingType.reversedName) f,
+    ];
+
+    test('κάρτα ανά υπάλληλο, που δέχεται «Σωστό»', () {
+      final findings = reversed([
+        ...colleagues,
+        UserModel(id: 10, firstName: 'Ψαρρά', lastName: 'Ελένη'),
+      ]);
+      final f = findings.single;
+      expect(f.records.single.entityId, 10);
+      expect(f.message, endsWith('(Όνομα: «Ψαρρά», Επώνυμο: «Ελένη»)'));
+      expect(f.acceptKey, isNotNull);
+      expect(f.showsAsCard, isTrue);
+    });
+
+    test('το «Σωστό» δένεται με τον συνδυασμό, όχι με τη λέξη-επώνυμο', () {
+      final findings = reversed([
+        ...colleagues,
+        UserModel(id: 10, firstName: 'Ψαρρά', lastName: 'Ελένη'),
+        UserModel(id: 11, firstName: 'Μαργαρίτα', lastName: 'Ελένη'),
+      ]);
+      expect(findings, hasLength(2));
+      final keys = findings.map((f) => f.acceptKey).toSet();
+      expect(
+        keys,
+        hasLength(2),
+        reason: 'το «Σωστό» της μίας δεν σβήνει την άλλη',
+      );
+    });
+
+    test('αλλαγή ονόματος στον ίδιο υπάλληλο ξαναβγάζει την κάρτα', () {
+      final before = reversed([
+        ...colleagues,
+        UserModel(id: 11, firstName: 'Μαργαρίτα', lastName: 'Ελένη'),
+      ]).single;
+      final after = reversed([
+        ...colleagues,
+        UserModel(id: 11, firstName: 'Κωστή', lastName: 'Ελένη'),
+      ]).single;
+      expect(after.acceptKey, isNot(before.acceptKey));
+    });
+
+    test('ο κλειστός διακόπτης ονοματολογίας τον σωπαίνει', () {
+      const off = CatalogValidationService(
+        CatalogValidationRules(namingIrregularitiesEnabled: false),
+      );
+      final findings = off.scan(
+        users: [
+          ...colleagues,
+          UserModel(id: 10, firstName: 'Ψαρρά', lastName: 'Ελένη'),
+        ],
+        departments: const [],
+        equipment: const [],
+      );
+      expect(
+        findings.where((f) => f.type == CatalogFindingType.reversedName),
+        isEmpty,
+      );
+    });
+
+    test('η γρήγορη καταχώρηση προειδοποιεί για ανάποδο ονοματεπώνυμο', () {
+      final catalog = ReversedNameDetector.fromUsers(colleagues);
+      expect(
+        service.quickAddHints(callerName: 'Ψαρρά Ελένη', catalog: catalog),
+        [startsWith('Ονοματεπώνυμο — Όνομα και επώνυμο μάλλον γράφτηκαν')],
+      );
+      expect(
+        service.quickAddHints(callerName: 'Ελένη Ψαρρά', catalog: catalog),
+        isEmpty,
+      );
+    });
+  });
+
   group('scan — σάρωση υπαρχόντων δεδομένων', () {
     // Ο κανόνας των κενών τμημάτων ελέγχεται στο δικό του group· εδώ θα ήταν
     // θόρυβος, γιατί τα τεστ στήνουν τμήματα χωρίς εξαρτήματα επίτηδες.
@@ -1060,42 +1158,39 @@ void main() {
     }
 
     group('τηλέφωνο που ταυτίζεται με κωδικό εξοπλισμού', () {
-      test(
-        'τηλέφωνο υπαλλήλου ίδιο με κωδικό: ΜΙΑ κάρτα με υπάλληλο και εξοπλισμό',
-        () {
-          final findings = service.scan(
-            users: [
-              user(
-                id: 1,
-                lastName: 'Ψαρρά',
-                firstName: 'Σοφία',
-                phones: ['3685'],
-              ),
-            ],
-            departments: const [],
-            equipment: [EquipmentModel(id: 5, code: '3685')],
-          );
-          // Το 3685 πιάνεται ΚΑΙ από το πρόθεμα (36 ∉ 22–29) — η διένεξη
-          // είναι ξεχωριστή κάρτα.
-          final conflicts = findings.where((f) => f.isConflict).toList();
-          expect(conflicts, hasLength(1));
-          final f = conflicts.single;
-          expect(f.type, CatalogFindingType.phoneEquipmentCode);
-          expect(
-            f.message,
-            'Το 3685 είναι καταχωρημένος κωδικός εξοπλισμού — '
-            'ίσως γράφτηκε σε λάθος πεδίο',
-          );
-          expect(f.records, hasLength(2));
-          expect(f.records[0].kind, CatalogEntityKind.user);
-          expect(f.records[0].entityId, 1);
-          expect(f.records[0].focusedField, 'phone');
-          expect(f.records[1].kind, CatalogEntityKind.equipment);
-          expect(f.records[1].entityId, 5);
-          expect(f.records[1].label, '3685');
-          expect(f.records[1].focusedField, 'code');
-        },
-      );
+      test('τηλέφωνο υπαλλήλου ίδιο με κωδικό: ΜΙΑ κάρτα με υπάλληλο και εξοπλισμό', () {
+        final findings = service.scan(
+          users: [
+            user(
+              id: 1,
+              lastName: 'Ψαρρά',
+              firstName: 'Σοφία',
+              phones: ['3685'],
+            ),
+          ],
+          departments: const [],
+          equipment: [EquipmentModel(id: 5, code: '3685')],
+        );
+        // Το 3685 πιάνεται ΚΑΙ από το πρόθεμα (36 ∉ 22–29) — η διένεξη
+        // είναι ξεχωριστή κάρτα.
+        final conflicts = findings.where((f) => f.isConflict).toList();
+        expect(conflicts, hasLength(1));
+        final f = conflicts.single;
+        expect(f.type, CatalogFindingType.phoneEquipmentCode);
+        expect(
+          f.message,
+          'Το 3685 είναι καταχωρημένος κωδικός εξοπλισμού — '
+          'ίσως γράφτηκε σε λάθος πεδίο',
+        );
+        expect(f.records, hasLength(2));
+        expect(f.records[0].kind, CatalogEntityKind.user);
+        expect(f.records[0].entityId, 1);
+        expect(f.records[0].focusedField, 'phone');
+        expect(f.records[1].kind, CatalogEntityKind.equipment);
+        expect(f.records[1].entityId, 5);
+        expect(f.records[1].label, '3685');
+        expect(f.records[1].focusedField, 'code');
+      });
 
       test(
         'κωδικός με σωστό πρόθεμα τηλεφώνου πιάνεται ΜΟΝΟ από τη διασταύρωση',
@@ -1137,25 +1232,22 @@ void main() {
         },
       );
 
-      test(
-        'κοινόχρηστο τηλέφωνο τμήματος ίδιο με κωδικό: κάρτα με τμήμα και εξοπλισμό',
-        () {
-          final findings = service.scan(
-            users: const [],
-            departments: [DepartmentModel(id: 10, name: 'Γραμματεία ΤΕΠ')],
-            equipment: [EquipmentModel(id: 5, code: '2534')],
-            sharedPhonesByDepartmentId: {
-              10: ['2534'],
-            },
-          );
-          expect(findings, hasLength(1));
-          final f = findings.single;
-          expect(f.records[0].kind, CatalogEntityKind.department);
-          expect(f.records[0].focusedField, 'phones');
-          expect(f.records[0].details, 'κοινόχρηστα τηλ. 2534');
-          expect(f.records[1].kind, CatalogEntityKind.equipment);
-        },
-      );
+      test('κοινόχρηστο τηλέφωνο τμήματος ίδιο με κωδικό: κάρτα με τμήμα και εξοπλισμό', () {
+        final findings = service.scan(
+          users: const [],
+          departments: [DepartmentModel(id: 10, name: 'Γραμματεία ΤΕΠ')],
+          equipment: [EquipmentModel(id: 5, code: '2534')],
+          sharedPhonesByDepartmentId: {
+            10: ['2534'],
+          },
+        );
+        expect(findings, hasLength(1));
+        final f = findings.single;
+        expect(f.records[0].kind, CatalogEntityKind.department);
+        expect(f.records[0].focusedField, 'phones');
+        expect(f.records[0].details, 'κοινόχρηστα τηλ. 2534');
+        expect(f.records[1].kind, CatalogEntityKind.equipment);
+      });
 
       test('διαγραμμένος εξοπλισμός δεν μετρά ως κωδικός', () {
         final findings = service.scan(
@@ -1295,22 +1387,19 @@ void main() {
         expect(findings.single.records.map((r) => r.entityId), [1, 2, 3]);
       });
 
-      test(
-        'ίδιο επώνυμο μόνο (χωρίς όνομα και στους δύο) μετρά ως διπλότυπο',
-        () {
-          // Εταιρείες: επωνυμία στο επώνυμο, χωρίς όνομα — δύο ίδιες = διπλότυπο.
-          final findings = service.scan(
-            users: [
-              user(id: 1, lastName: 'Datamed'),
-              user(id: 2, lastName: 'DATAMED'),
-            ],
-            departments: const [],
-            equipment: const [],
-          );
-          expect(findings, hasLength(1));
-          expect(findings.single.records, hasLength(2));
-        },
-      );
+      test('ίδιο επώνυμο μόνο (χωρίς όνομα και στους δύο) μετρά ως διπλότυπο', () {
+        // Εταιρείες: επωνυμία στο επώνυμο, χωρίς όνομα — δύο ίδιες = διπλότυπο.
+        final findings = service.scan(
+          users: [
+            user(id: 1, lastName: 'Datamed'),
+            user(id: 2, lastName: 'DATAMED'),
+          ],
+          departments: const [],
+          equipment: const [],
+        );
+        expect(findings, hasLength(1));
+        expect(findings.single.records, hasLength(2));
+      });
 
       test('ίδιο επώνυμο με διαφορετικό όνομα ΔΕΝ είναι διπλότυπο', () {
         final findings = service.scan(
@@ -1587,27 +1676,24 @@ void main() {
         expect(findings, isEmpty);
       });
 
-      test(
-        'εξοπλισμός ή κάτοχος χωρίς τμήμα: καθαρό — δεν αποδεικνύεται ασυμφωνία',
-        () {
-          final findings = service.scan(
-            users: [
-              user(id: 1, lastName: 'Ψαρρά', departmentId: 10),
-              user(id: 2, lastName: 'Δρόσος'),
-            ],
-            departments: departments,
-            equipment: [
-              EquipmentModel(id: 5, code: '5067'),
-              EquipmentModel(id: 6, code: '446', departmentId: 20),
-            ],
-            ownerUserIdsByEquipmentId: {
-              5: [1],
-              6: [2],
-            },
-          );
-          expect(findings, isEmpty);
-        },
-      );
+      test('εξοπλισμός ή κάτοχος χωρίς τμήμα: καθαρό — δεν αποδεικνύεται ασυμφωνία', () {
+        final findings = service.scan(
+          users: [
+            user(id: 1, lastName: 'Ψαρρά', departmentId: 10),
+            user(id: 2, lastName: 'Δρόσος'),
+          ],
+          departments: departments,
+          equipment: [
+            EquipmentModel(id: 5, code: '5067'),
+            EquipmentModel(id: 6, code: '446', departmentId: 20),
+          ],
+          ownerUserIdsByEquipmentId: {
+            5: [1],
+            6: [2],
+          },
+        );
+        expect(findings, isEmpty);
+      });
 
       test('ανενεργός κανόνας: τίποτα', () {
         const s = CatalogValidationService(

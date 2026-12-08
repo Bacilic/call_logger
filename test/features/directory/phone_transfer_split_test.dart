@@ -183,4 +183,72 @@ void main() {
       expect(message(result, DepartmentKind.company), isNull);
     });
   });
+
+  // Αλλαγή Είδους τμήματος: ποια εσωτερικά ρωτιούνται (απόφαση 03/12/2026).
+  group('Τμήμα που φεύγει από το νοσοκομείο', () {
+    List<InternalPhoneLeavingHospital> find({
+      DepartmentKind from = DepartmentKind.hospital,
+      DepartmentKind to = DepartmentKind.company,
+      List<String> departmentPhones = const [],
+      List<({int userId, String name, Iterable<String> phones})> users =
+          const [],
+    }) => findInternalPhonesLeavingHospital(
+      fromKind: from,
+      toKind: to,
+      departmentPhones: departmentPhones,
+      departmentUsers: users,
+      rules: rules,
+    );
+
+    test('ρωτιούνται μόνο τα εσωτερικά — του τμήματος και των υπαλλήλων', () {
+      final result = find(
+        to: DepartmentKind.externalUnit,
+        departmentPhones: ['2534', '2741022667'],
+        users: [
+          (userId: 1, name: 'Ψαρρά Μαρία', phones: ['2986', '6971234567']),
+        ],
+      );
+
+      expect([for (final r in result) r.phone], ['2534', '2986']);
+      expect(result.first.sharedByDepartment, isTrue);
+      expect(result.last.sharedByDepartment, isFalse);
+      expect(result.last.holders, {1: 'Ψαρρά Μαρία'});
+    });
+
+    test(
+      'ίδιος αριθμός σε πολλούς: ρωτιέται μία φορά, με όλους τους κατόχους',
+      () {
+        final result = find(
+          departmentPhones: ['2534'],
+          users: [
+            (userId: 1, name: 'Α', phones: ['2534']),
+            (userId: 2, name: 'Β', phones: ['2534']),
+          ],
+        );
+
+        expect(result, hasLength(1));
+        expect(result.single.sharedByDepartment, isTrue);
+        expect(result.single.holders.keys, [1, 2]);
+      },
+    );
+
+    test('τμήμα που μένει στο νοσοκομείο: τίποτα', () {
+      expect(
+        find(to: DepartmentKind.hospital, departmentPhones: ['2534']),
+        isEmpty,
+      );
+    });
+
+    test('τμήμα που δεν ήταν του νοσοκομείου: δεν ξαναρωτά', () {
+      expect(
+        find(
+          from: DepartmentKind.externalUnit,
+          to: DepartmentKind.company,
+          departmentPhones: ['2534'],
+        ),
+        isEmpty,
+        reason: 'το «μένουν» αποφασίζεται μία φορά, τη στιγμή της αλλαγής',
+      );
+    });
+  });
 }

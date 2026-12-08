@@ -10,6 +10,7 @@ import '../models/lansweeper_report_scope.dart';
 import 'call_owner_filter_providers.dart';
 import '../../../core/services/profile_settings.dart';
 import '../../../core/services/scoped_settings.dart';
+import '../../../core/utils/background_task.dart';
 
 /// Το πλαίσιο που δείχνει αυτή τη στιγμή η Αναφορά Lansweeper.
 ///
@@ -26,7 +27,7 @@ class LansweeperReportScopeNotifier extends Notifier<LansweeperReportScope> {
   void set(LansweeperReportScope scope) {
     state = scope;
     if (LansweeperReportScope.presets.contains(scope.range)) {
-      unawaited(_persistRange(scope.range));
+      runBackgroundTask(_persistRange(scope.range));
     }
   }
 
@@ -65,9 +66,8 @@ final lansweeperReportCallsProvider =
           OwnerFilter.everyone;
       final filter = scope.resolveFilter(DateTime.now());
       final db = await DatabaseHelper.instance.database;
-      final calls = await CallsDashboardRepository(
-        db,
-      ).getDashboardCalls(filter);
+      final calls = await CallsDashboardRepository(db)
+          .getDashboardCalls(filter);
       // Το φίλτρο χρήστη εφαρμόζεται στη ρίζα, πριν από κάθε καταναλωτή:
       // λίστα, μετρητής «Εκκρεμούν Ν» και προτάσεις ΤΝ βλέπουν την ΙΔΙΑ
       // εικόνα — δύο σημεία φιλτραρίσματος θα απέκλιναν σιωπηλά.

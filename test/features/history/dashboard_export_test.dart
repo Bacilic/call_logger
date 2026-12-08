@@ -7,8 +7,10 @@
 //
 //   flutter test test/features/history/dashboard_export_test.dart
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:call_logger/features/history/models/dashboard_filter_model.dart';
 import 'package:call_logger/features/history/models/dashboard_summary_model.dart';
 import 'package:call_logger/features/history/services/dashboard_excel_export.dart';
@@ -16,6 +18,7 @@ import 'package:call_logger/features/history/services/dashboard_export_document.
 import 'package:call_logger/features/history/services/dashboard_pdf_export.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:xml/xml.dart';
 
 DashboardSummaryModel buildSummary() {
   return DashboardSummaryModel(
@@ -176,16 +179,29 @@ void main() {
   });
 
   group('Το αρχείο Excel', () {
-    test('παράγεται και δεν είναι άδειο', () {
+    test('ένα φύλλο ανά πίνακα, και το πρώτο ξεκινά με τίτλο και φίλτρα', () {
       final document = buildDashboardExportDocument(
         data: buildSummary(),
         filter: const DashboardFilterModel(category: 'Medico'),
         now: now,
       );
       final bytes = buildDashboardExcel(document);
-      expect(bytes.length, greaterThan(1000));
-      // Κάθε .xlsx είναι αρχείο ZIP: τα δύο πρώτα byte το λένε.
-      expect(bytes.sublist(0, 2), [0x50, 0x4B]);
+      final archive = ZipDecoder().decodeBytes(bytes);
+      String part(String name) =>
+          utf8.decode(archive.findFile(name)!.content as List<int>);
+
+      final sheetNames = XmlDocument.parse(part('xl/workbook.xml'))
+          .findAllElements('sheet')
+          .map((s) => s.getAttribute('name'))
+          .toList();
+      expect(sheetNames, hasLength(document.tables.length));
+      expect(sheetNames.toSet(), hasLength(document.tables.length));
+
+      // Το πρώτο φύλλο λέει μόνο του τι δείχνει: τίτλος και φίλτρα.
+      final firstSheet = part('xl/worksheets/sheet1.xml');
+      expect(firstSheet, contains(document.title));
+      expect(firstSheet, contains('Ενεργά φίλτρα'));
+      expect(firstSheet, contains('Medico'));
     });
 
     test('τα ονόματα φύλλων χωρούν στο όριο του Excel', () {

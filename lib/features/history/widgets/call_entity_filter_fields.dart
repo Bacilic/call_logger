@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/user_facing_error_messages.dart';
 import 'audit_filter_autocomplete.dart';
+import '../../../core/widgets/mixed_script_warning_builder.dart';
 
 /// Επιλογή τμήματος από κλειστή λίστα — «Όλα τα Τμήματα» σημαίνει χωρίς φίλτρο.
 class CallDepartmentFilterField extends StatelessWidget {
@@ -208,6 +209,13 @@ class _CallEntityTextFilterFieldState extends State<CallEntityTextFilterField> {
 
   @override
   Widget build(BuildContext context) {
+    return MixedScriptWarningBuilder(
+      controller: _controller,
+      builder: (context, warning) => _field(warning),
+    );
+  }
+
+  Widget _field(String? warning) {
     return TextField(
       controller: _controller,
       focusNode: _focusNode,
@@ -215,6 +223,8 @@ class _CallEntityTextFilterFieldState extends State<CallEntityTextFilterField> {
       onChanged: _onChanged,
       decoration: InputDecoration(
         labelText: widget.label,
+        errorText: warning,
+        errorMaxLines: 2,
         hintText: widget.hintText,
         hintMaxLines: 1,
         prefixIcon: Icon(widget.icon, size: 18),

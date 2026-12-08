@@ -38,6 +38,9 @@ class _FakeCatalog implements FloorPlanCatalog {
   final List<(int, int)> moves = [];
   final List<int> retired = [];
 
+  /// Όταν οριστεί, ο καθαρισμός του παλιού χάρτη αποτυγχάνει.
+  Object? retireFailure;
+
   @override
   Future<List<DepartmentModel>> departments() async => list;
 
@@ -65,7 +68,20 @@ class _FakeCatalog implements FloorPlanCatalog {
   }
 
   @override
-  Future<void> retireOldMap(int floorId) async => retired.add(floorId);
+  Future<void> retireOldMap(int floorId) async {
+    final failure = retireFailure;
+    if (failure != null) throw failure;
+    retired.add(floorId);
+  }
+}
+
+/// Βάση που δεν δέχεται την ενεργοποίηση — π.χ. ο κοινόχρηστος φάκελος έπεσε.
+class _FailingActivationRepository extends FloorPlanRepository {
+  _FailingActivationRepository(super.db);
+
+  @override
+  Future<void> setActive(int floorId) async =>
+      throw StateError('η βάση δεν απαντά');
 }
 
 void main() {
@@ -94,6 +110,7 @@ void main() {
     FloorPlanObjectsRepository? objects,
     FloorPlanPlacementsRepository? placements,
     String? floorImageHash,
+    VoidCallback? onActivated,
   }) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
@@ -119,6 +136,7 @@ void main() {
               placementsRepository: placements,
               catalog: catalog,
               readFloorPlanImage: () async => null,
+              onActivated: onActivated,
             ),
           ),
         ),
@@ -774,6 +792,60 @@ void main() {
 
       expect(find.text(button), findsNothing);
     });
+  });
+
+  Future<void> confirmActivation(WidgetTester tester) async {
+    await tester.tap(find.text('Ενεργοποίηση νέου χάρτη'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ενεργοποίηση'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+
+  testWidgets('η ενεργοποίηση αποτυγχάνει: μόνο το λάθος, καμία ειδοποίηση '
+      'επιτυχίας', (tester) async {
+    repo = _FailingActivationRepository(db);
+    var activated = 0;
+    await pumpEditor(tester, onActivated: () => activated++);
+
+    await confirmActivation(tester);
+
+    expect(
+      find.textContaining('Η ενεργοποίηση δεν ολοκληρώθηκε'),
+      findsOneWidget,
+    );
+    expect(
+      activated,
+      0,
+      reason: 'Ως τώρα ο κεντρικός χάρτης ειδοποιούνταν σαν να πέτυχε.',
+    );
+    expect(catalog.retired, isEmpty);
+  });
+
+  testWidgets('ο όροφος πέρασε αλλά ο παλιός χάρτης δεν καθάρισε: το μήνυμα '
+      'λέει και τα δύο', (tester) async {
+    catalog.retireFailure = StateError('ο δίσκος δεν απαντά');
+    var activated = 0;
+    await pumpEditor(tester, onActivated: () => activated++);
+
+    await confirmActivation(tester);
+
+    expect(await tester.runAsync(() => repo.activeFloorIds()), {1});
+    expect(
+      activated,
+      1,
+      reason: 'η αλλαγή έγινε — ο χάρτης πρέπει να το μάθει',
+    );
+    expect(find.textContaining('πέρασε στον νέο χάρτη'), findsOneWidget);
+    expect(find.textContaining('δεν καθαρίστηκε'), findsOneWidget);
   });
 
   testWidgets('«Άκυρο» στην ενεργοποίηση: τίποτα δεν αλλάζει', (tester) async {

@@ -542,4 +542,79 @@ void main() {
       await flushCallLoggerSqfliteLockTimers(tester);
     });
   });
+
+  group('«Αποθήκευση» χωρίς καμία αλλαγή', () {
+    // Σενάριο 28/11 (Ιστορικό #4705): η εκκρεμότητα #183 ανοίγει και
+    // αποθηκεύεται χωρίς να αγγιχτεί τίποτα — και γράφεται «ΤΡΟΠΟΠΟΙΗΣΗ».
+    Task task183() => Task(
+      id: 183,
+      title: 'Αίτημα χορήγησης κωδικών πρόσβασης στη ΔΙΑΥΓΕΙΑ',
+      description: 'Αίτημα χορήγησης κωδικών πρόσβασης\r\nΓια το Γραφείο',
+      dueDate: '2026-06-05T17:00:00.000',
+      status: 'open',
+    );
+
+    Future<TaskFormResult> saveUntouched(WidgetTester tester, Task task) async {
+      final holder = await _openTaskFormDialog(tester, task: task);
+      await tester.tap(find.widgetWithText(FilledButton, 'Αποθήκευση'));
+      await pumpUntilSettled(tester, steps: 20);
+      expect(holder.value, isNotNull);
+      return holder.value!;
+    }
+
+    testWidgets('εκκρεμότητα χωρίς προτεραιότητα μένει χωρίς προτεραιότητα', (
+      tester,
+    ) async {
+      final saved = await saveUntouched(tester, task183());
+
+      expect(saved.task.priority, isNull, reason: 'όχι «— → 0»');
+      await flushCallLoggerSqfliteLockTimers(tester);
+    });
+
+    testWidgets('περιγραφή με αλλαγή γραμμής Windows μένει όπως ήταν', (
+      tester,
+    ) async {
+      final saved = await saveUntouched(tester, task183());
+
+      expect(
+        saved.task.description,
+        'Αίτημα χορήγησης κωδικών πρόσβασης\r\nΓια το Γραφείο',
+      );
+      await flushCallLoggerSqfliteLockTimers(tester);
+    });
+
+    testWidgets('γρήγορη καταχώρηση: η αποθηκευμένη περιγραφή δεν αλλάζει', (
+      tester,
+    ) async {
+      final original = Task(
+        id: 184,
+        title: 'Γρήγορη',
+        description: Task.withQuickAddTag('Πρώτη γραμμή\r\nΔεύτερη'),
+        dueDate: '2026-06-05T17:00:00.000',
+        status: 'open',
+        priority: 1,
+      );
+
+      final saved = await saveUntouched(tester, original);
+
+      expect(saved.task.description, original.description);
+      expect(saved.task.priority, 1);
+      await flushCallLoggerSqfliteLockTimers(tester);
+    });
+
+    testWidgets('αλλαγμένη περιγραφή αποθηκεύεται κανονικά', (tester) async {
+      final holder = await _openTaskFormDialog(tester, task: task183());
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Περιγραφή'),
+        'Νέα περιγραφή',
+      );
+      await pumpUntilSettled(tester, steps: 5);
+      await tester.tap(find.widgetWithText(FilledButton, 'Αποθήκευση'));
+      await pumpUntilSettled(tester, steps: 20);
+
+      expect(holder.value!.task.description, 'Νέα περιγραφή');
+      await flushCallLoggerSqfliteLockTimers(tester);
+    });
+  });
 }

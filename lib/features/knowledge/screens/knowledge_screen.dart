@@ -10,6 +10,7 @@ import '../services/knowledge_ai_prompt_store.dart';
 import '../widgets/knowledge_article_dialog.dart';
 import '../widgets/knowledge_export_flow.dart';
 import '../../history/widgets/lansweeper/ai_prompt_template_editor_dialog.dart';
+import '../../../core/widgets/mixed_script_warning_builder.dart';
 
 /// Η οθόνη της Βάσης Γνώσης: οι συνταγές που έχετε κρατήσει από τις κλήσεις.
 class KnowledgeScreen extends ConsumerStatefulWidget {
@@ -67,9 +68,8 @@ class _KnowledgeScreenState extends ConsumerState<KnowledgeScreen> {
     try {
       await ref.read(knowledgeActionsProvider.notifier).delete(id);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Το άρθρο διαγράφηκε.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Το άρθρο διαγράφηκε.')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -111,29 +111,34 @@ class _KnowledgeScreenState extends ConsumerState<KnowledgeScreen> {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: MixedScriptWarningBuilder(
                     controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Αναζήτηση σε σύμπτωμα, λύση, λέξεις-κλειδιά',
-                      prefixIcon: const Icon(Icons.search),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                      suffixIcon: _searchController.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Καθαρισμός',
-                              icon: const Icon(Icons.close),
-                              onPressed: () {
-                                _searchController.clear();
-                                ref
-                                    .read(knowledgeSearchProvider.notifier)
-                                    .setQuery('');
-                              },
-                            ),
+                    builder: (context, mixedWarning) => TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        errorText: mixedWarning,
+                        errorMaxLines: 2,
+                        hintText: 'Αναζήτηση σε σύμπτωμα, λύση, λέξεις-κλειδιά',
+                        prefixIcon: const Icon(Icons.search),
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Καθαρισμός',
+                                icon: const Icon(Icons.close),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  ref
+                                      .read(knowledgeSearchProvider.notifier)
+                                      .setQuery('');
+                                },
+                              ),
+                      ),
+                      onChanged: (value) => ref
+                          .read(knowledgeSearchProvider.notifier)
+                          .setQuery(value),
                     ),
-                    onChanged: (value) => ref
-                        .read(knowledgeSearchProvider.notifier)
-                        .setQuery(value),
                   ),
                 ),
                 const SizedBox(width: 12),

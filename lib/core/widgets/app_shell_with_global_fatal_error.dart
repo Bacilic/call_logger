@@ -69,7 +69,8 @@ class AppShellWithGlobalFatalError extends ConsumerWidget {
 
       void show() {
         if (!context.mounted) return;
-        // Η ερώτηση κλεισίματος άνοιξε στο καρέ που μεσολάβησε: περιμένει.
+        // Στο καρέ που μεσολάβησε άνοιξε διάλογος (του χρήστη ή η ερώτηση
+        // κλεισίματος): ξανά στην αναμονή, ώστε να μη βγει από πάνω του.
         if (MainScreenAnnouncements.isHeld) {
           MainScreenAnnouncements.announce(show);
           return;

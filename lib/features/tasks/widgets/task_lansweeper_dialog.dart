@@ -16,6 +16,7 @@ import '../../../core/services/lansweeper_department_accounts.dart';
 import '../../../core/services/lansweeper_identity_diagnosis.dart';
 import '../../../core/services/lansweeper_link_crosscheck.dart';
 import '../../../core/services/lansweeper_party_requester_resolution.dart';
+import '../../../core/services/lansweeper_requester_directory_search.dart';
 import '../../../core/services/lansweeper_sync_service.dart';
 import '../../../core/services/lansweeper_requester_resolution.dart';
 import '../../../core/services/lookup_service.dart';
@@ -502,6 +503,7 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
                     referenceDomain: _referenceDomain(),
                     onRequesterChanged: (value) =>
                         setState(() => selectedRequesterUsername = value),
+                    requesterSearch: searchLansweeperRequesterInCatalog,
                     config: config,
                     customFieldValues: customFieldValues,
                     onCustomFieldChanged: (id, value) =>

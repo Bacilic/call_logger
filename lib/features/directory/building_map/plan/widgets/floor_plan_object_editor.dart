@@ -7,6 +7,9 @@ import '../../../../../core/widgets/compact_tooltip.dart';
 import '../../../../../core/widgets/lexicon_spell_text_form_field.dart';
 import '../../../../../core/widgets/spell_check_controller.dart';
 import '../../../../calls/utils/vnc_remote_target.dart';
+import '../../../../lansweeper_inventory/services/lansweeper_inventory_hints.dart';
+import '../../../../lansweeper_inventory/widgets/lansweeper_field_hint_line.dart';
+import '../../../screens/widgets/catalog_validation_hint_text.dart';
 import '../../../screens/widgets/lansweeper_asset_page_button.dart';
 import '../floor_plan_object_fields.dart';
 import '../floor_plan_ports.dart';
@@ -64,6 +67,8 @@ class FloorPlanObjectEditor extends StatefulWidget {
     this.cabinetName,
     this.cabinetUnits,
     this.footer,
+    this.lansweeper,
+    this.ipClashOf,
   });
 
   /// Το είδος του αντικειμένου, π.χ. «Εκτυπωτής».
@@ -102,6 +107,16 @@ class FloorPlanObjectEditor extends StatefulWidget {
 
   /// Κάτω από τα πεδία — π.χ. η πρόσοψη με τις θύρες.
   final Widget? footer;
+
+  /// Η πιο πρόσφατη αναφορά του Lansweeper: με αυτήν, κάτω από την IP, το
+  /// όνομα και τη σελίδα Lansweeper φαίνεται τι γράφει εκείνη — υπόδειξη,
+  /// ποτέ εμπόδιο. `null` = καμία υπόδειξη.
+  final LansweeperInventorySnapshot? lansweeper;
+
+  /// Ποιο άλλο μηχάνημα (του χάρτη ή του Καταλόγου) έχει ήδη την IP που
+  /// γράφεται — η προειδοποίηση κάτω από το πεδίο, ή `null`. Υπόδειξη, ποτέ
+  /// εμπόδιο. `null` = κανένας έλεγχος.
+  final String? Function(String ip)? ipClashOf;
 
   @override
   State<FloorPlanObjectEditor> createState() => FloorPlanObjectEditorState();
@@ -293,10 +308,37 @@ class FloorPlanObjectEditorState extends State<FloorPlanObjectEditor> {
     );
   }
 
+  /// Τι λέει η αναφορά του Lansweeper για ό,τι γράφει τώρα το πλαίσιο.
+  LansweeperFormHints get _lansweeperHints => switch (widget.lansweeper) {
+    final snapshot? => lansweeperFormHints(
+      snapshot: snapshot,
+      lookupName: _lansweeper.text,
+      assetIdText: _assetId.text,
+      ip: _ip.text,
+    ),
+    null => kNoLansweeperHints,
+  };
+
+  /// Γράφει την τιμή του Lansweeper στο πεδίο και ξανακρίνει τις υποδείξεις.
+  void _fillFromLansweeper(TextEditingController controller, String value) {
+    setState(() => controller.text = value);
+  }
+
+  /// Οι υποδείξεις ακολουθούν κάθε πλήκτρο — μόνο όταν υπάρχει αναφορά.
+  ValueChanged<String>? get _rehint =>
+      widget.lansweeper == null && widget.ipClashOf == null
+      ? null
+      : (_) => setState(() {});
+
   /// Η σελίδα στο Lansweeper: δέχεται τον αριθμό ή ολόκληρη τη διεύθυνση, και
   /// μόλις βγει αριθμός δείχνει το κουμπί που την ανοίγει.
-  Widget _assetIdField() {
-    final id = parseLansweeperAssetId(_assetId.text).id;
+  ///
+  /// Με κενό πεδίο, αν η αναφορά του Lansweeper ξέρει τη συσκευή, το κουμπί
+  /// ανοίγει εκείνη τη σελίδα.
+  Widget _assetIdField({int? reportAssetId}) {
+    final id =
+        parseLansweeperAssetId(_assetId.text).id ??
+        (_assetId.text.trim().isEmpty ? reportAssetId : null);
     return _field(
       _assetId,
       'Σελίδα Lansweeper (AssetID)',
@@ -509,21 +551,48 @@ class FloorPlanObjectEditorState extends State<FloorPlanObjectEditor> {
                       if (widget._isDevice) _field(_model, 'Μοντέλο'),
                       if (widget.portSeparator) _separatorField(),
                       if (widget.network) ...[
-                        _field(
-                          _ip,
-                          'IP',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          // Η «τελεία» του αριθμητικού πληκτρολογίου έρχεται
-                          // ως κόμμα στο ελληνικό· στην IP γίνεται τελεία.
-                          inputFormatters: [
-                            CommaToDotDecimalSeparatorFormatter(),
-                          ],
-                          error: _ipError,
-                        ),
-                        _field(_lansweeper, 'Όνομα Lansweeper'),
-                        _assetIdField(),
+                        // Οι υποδείξεις υπολογίζονται μία φορά ανά χτίσιμο.
+                        ...() {
+                          final hints = _lansweeperHints;
+                          return [
+                            _field(
+                              _ip,
+                              'IP',
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              // Η «τελεία» του αριθμητικού πληκτρολογίου έρχεται
+                              // ως κόμμα στο ελληνικό· στην IP γίνεται τελεία.
+                              inputFormatters: [
+                                CommaToDotDecimalSeparatorFormatter(),
+                              ],
+                              error: _ipError,
+                              onChanged: _rehint,
+                            ),
+                            CatalogValidationHintText(
+                              hint: widget.ipClashOf?.call(_ip.text),
+                            ),
+                            LansweeperFieldHintLine(
+                              hint: hints.ip,
+                              onFill: (v) => _fillFromLansweeper(_ip, v),
+                            ),
+                            _field(
+                              _lansweeper,
+                              'Όνομα Lansweeper',
+                              onChanged: _rehint,
+                            ),
+                            LansweeperFieldHintLine(
+                              hint: hints.name,
+                              onFill: (_) {},
+                            ),
+                            _assetIdField(reportAssetId: hints.device?.assetId),
+                            LansweeperFieldHintLine(
+                              hint: hints.assetId,
+                              onFill: (v) => _fillFromLansweeper(_assetId, v),
+                            ),
+                          ];
+                        }(),
                       ],
                       if (widget.portCount) ..._portGroupsSection(theme),
                       if (widget.cabinetUnits != null)
