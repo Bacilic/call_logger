@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/owner_filter.dart';
 import '../providers/task_owner_filter_provider.dart';
 import '../providers/tasks_provider.dart';
+import '../widgets/tasks_idle_artwork.dart';
 
 /// Αντίστροφη μέτρηση πριν την οριστική διαγραφή· «Αναίρεση» κλείνει το SnackBar.
 class TaskDeleteCountdownSnackContent extends StatefulWidget {
@@ -77,7 +79,7 @@ class _TaskDeleteCountdownSnackContentState
       children: [
         Expanded(
           child: Text(
-            'Η εκκρεμότητα: ${widget.taskTitle} θα διαγραφεί σε: $_remaining δευτ.',
+            'Η εκκρεμότητα «${widget.taskTitle}» θα διαγραφεί σε $_remaining δευτ.',
             style:
                 Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Colors.white,
@@ -126,9 +128,8 @@ class OrphanCallsBanner extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     return Material(
-      color: Theme.of(
-        context,
-      ).colorScheme.primaryContainer.withValues(alpha: 0.6),
+      color: Theme.of(context).colorScheme.primaryContainer
+          .withValues(alpha: 0.6),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -143,7 +144,9 @@ class OrphanCallsBanner extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Υπάρχουν $count κλήσεις χωρίς εκκρεμότητα.',
+                  count == 1
+                      ? 'Υπάρχει 1 κλήση χωρίς εκκρεμότητα'
+                      : 'Υπάρχουν $count κλήσεις χωρίς εκκρεμότητα',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onPrimaryContainer,
                   ),
@@ -151,7 +154,7 @@ class OrphanCallsBanner extends ConsumerWidget {
               ),
               FilledButton.tonal(
                 onPressed: onCreateTasks,
-                child: const Text('Δημιουργία εκκρεμοτήτων'),
+                child: const Text('Δημιουργία Εκκρεμοτήτων'),
               ),
             ],
           ),
@@ -164,7 +167,7 @@ class OrphanCallsBanner extends ConsumerWidget {
 /// Η άδεια οθόνη των Εκκρεμοτήτων, με τα λόγια που ταιριάζουν στην αιτία.
 ///
 /// Τρεις διαφορετικές καταστάσεις μοιάζουν ίδιες όταν η λίστα είναι άδεια:
-/// δεν υπάρχει τίποτα, δεν ταιριάζει τίποτα, ή **υπάρχουν αλλά τις κρύβει το
+/// δεν μένει δουλειά, δεν ταιριάζει τίποτα, ή **υπάρχουν αλλά τις κρύβει το
 /// φίλτρο χρήστη**. Η τρίτη είναι η επικίνδυνη: ο μετρητής της πλοήγησης
 /// εξακολουθεί να λέει «1» και ο χρήστης βλέπει άδεια οθόνη — αντιφατικό
 /// μήνυμα που μοιάζει με σφάλμα της εφαρμογής.
@@ -185,13 +188,12 @@ class TasksEmptyState extends ConsumerWidget {
     final owner =
         ref.watch(taskOwnerFilterProvider).value ?? OwnerFilter.everyone;
 
-    if (totalTaskCount == 0) {
-      return _message(
-        theme,
-        icon: Icons.task_alt_outlined,
-        title: 'Δεν υπάρχουν εκκρεμότητες αυτή τη στιγμή',
-      );
-    }
+    // «Δεν μένει δουλειά» = καμία ανοιχτή ή αναβληθείσα, όσες ολοκληρωμένες
+    // κι αν υπάρχουν. Το ίδιο νούμερο με το σήμα του μενού, ώστε σήμα και
+    // οθόνη να μη διαφωνούν ποτέ. Όσο το νούμερο δεν έχει έρθει, δεν
+    // υποθέτουμε τίποτα — αλλιώς η εικόνα θα αναβόσβηνε πάνω σε δουλειά.
+    final pending = ref.watch(globalPendingTasksCountProvider).value;
+    if (totalTaskCount == 0 || pending == 0) return const _NoWorkLeft();
 
     if (hidden == 0 || owner.isEveryone) {
       return _message(
@@ -214,17 +216,17 @@ class TasksEmptyState extends ConsumerWidget {
       theme,
       icon: Icons.person_search_outlined,
       title: ownerLabel.isEmpty
-          ? 'Καμία εκκρεμότητα για την επιλογή σας'
-          : 'Καμία εκκρεμότητα για «$ownerLabel»',
+          ? 'Δεν υπάρχει εκκρεμότητα για την επιλογή σου'
+          : 'Δεν υπάρχει εκκρεμότητα για «$ownerLabel»',
       subtitle: hidden == 1
-          ? 'Υπάρχει 1 ακόμη με άλλον χρήστη.'
-          : 'Υπάρχουν $hidden ακόμη με άλλον χρήστη.',
+          ? 'Υπάρχει ακόμη 1, με άλλον χρήστη'
+          : 'Υπάρχουν ακόμη $hidden, με άλλον χρήστη',
       action: FilledButton.tonalIcon(
         onPressed: () => ref
             .read(taskOwnerFilterProvider.notifier)
             .select(OwnerFilter.everyone),
         icon: const Icon(Icons.groups_outlined),
-        label: const Text('Δείξε όλες'),
+        label: const Text('Εμφάνιση Όλων'),
       ),
     );
   }
@@ -255,6 +257,40 @@ class TasksEmptyState extends ConsumerWidget {
           if (action != null) ...[const SizedBox(height: 20), action],
         ],
       ),
+    );
+  }
+}
+
+/// Δεν μένει δουλειά: ένας ικανοποιημένος τεχνικός και το μήνυμα από κάτω.
+class _NoWorkLeft extends StatelessWidget {
+  const _NoWorkLeft();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Η εικόνα γεμίζει σχεδόν όλη την περιοχή κάτω από τα φίλτρα και
+        // ακολουθεί το παράθυρο: όσο εκείνο μεγαλώνει ή μικραίνει, το ίδιο
+        // και η εικόνα, χωρίς ποτέ να χρειαστεί κύλιση για το κείμενο.
+        final width = math.min(
+          constraints.maxWidth * 0.96,
+          (constraints.maxHeight - 48) * 1.5,
+        );
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (width >= 120) TasksIdleArtwork(width: width),
+              const SizedBox(height: 4),
+              Text(
+                'Δεν υπάρχουν εκκρεμότητες αυτή τη στιγμή',
+                style: theme.textTheme.bodyLarge,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

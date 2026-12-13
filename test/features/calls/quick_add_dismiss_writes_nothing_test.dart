@@ -371,7 +371,7 @@ void main() {
         },
       );
 
-      expect(message, contains('Δημιουργήθηκε νέος χρήστης'));
+      expect(message, contains('Δημιουργήθηκε νέος υπάλληλος'));
       expect(
         message,
         isNot(contains('2858')),
@@ -414,7 +414,7 @@ void main() {
         seeded,
         answer: (tester) async {
           expect(find.textContaining('Πλακογιάννη'), findsOneWidget);
-          await tester.tap(find.text('Ναι, μεταφορά'));
+          await tester.tap(find.text('Ναι, Μεταφορά'));
         },
       );
 
@@ -455,7 +455,7 @@ void main() {
       message = await notifier.associateCurrentIfNeeded();
     });
 
-    expect(message, contains('Δημιουργήθηκε νέος χρήστης'));
+    expect(message, contains('Δημιουργήθηκε νέος υπάλληλος'));
     await tester.runAsync(() async {
       final db = await DatabaseHelper.instance.database;
       final user = (await db.query(
@@ -640,7 +640,7 @@ void main() {
         tester,
         seeded,
         answer: (tester) =>
-            tester.tap(find.widgetWithText(FilledButton, 'Ναι, μεταφορά')),
+            tester.tap(find.widgetWithText(FilledButton, 'Ναι, Μεταφορά')),
       );
       expect(message, isNotNull, reason: 'η καταχώρηση έγινε');
 

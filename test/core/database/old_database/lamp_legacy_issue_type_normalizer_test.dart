@@ -47,37 +47,34 @@ void main() {
 
   Future<Database> openDb() => openDatabase(dbPath, singleInstance: false);
 
-  test(
-    'unmatched_office → non_numeric_fk/office· row_number/raw_value/message ανέπαφα',
-    () async {
-      final db = await openDb();
-      try {
-        await db.insert('data_issues', <String, Object?>{
-          'sheet': 'equipment',
-          'row_number': 126,
-          'column_name': 'office_original_text',
-          'raw_value': 'ΤΕΠ γραμματια',
-          'issue_type': 'unmatched_office',
-          'message': 'Παλιό μήνυμα ETL για το γραφείο.',
-          'created_at': '2023-05-01T00:00:00',
-        });
+  test('unmatched_office → non_numeric_fk/office· row_number/raw_value/message ανέπαφα', () async {
+    final db = await openDb();
+    try {
+      await db.insert('data_issues', <String, Object?>{
+        'sheet': 'equipment',
+        'row_number': 126,
+        'column_name': 'office_original_text',
+        'raw_value': 'ΤΕΠ γραμματια',
+        'issue_type': 'unmatched_office',
+        'message': 'Παλιό μήνυμα ETL για το γραφείο.',
+        'created_at': '2023-05-01T00:00:00',
+      });
 
-        final changed = await normalizeLegacyDataIssueTypes(db);
-        expect(changed, 1);
+      final changed = await normalizeLegacyDataIssueTypes(db);
+      expect(changed, 1);
 
-        final rows = await db.query('data_issues');
-        expect(rows, hasLength(1));
-        final row = rows.single;
-        expect(row['issue_type'], 'non_numeric_fk');
-        expect(row['column_name'], 'office');
-        expect(row['row_number'], 126);
-        expect(row['raw_value'], 'ΤΕΠ γραμματια');
-        expect(row['message'], 'Παλιό μήνυμα ETL για το γραφείο.');
-      } finally {
-        await db.close();
-      }
-    },
-  );
+      final rows = await db.query('data_issues');
+      expect(rows, hasLength(1));
+      final row = rows.single;
+      expect(row['issue_type'], 'non_numeric_fk');
+      expect(row['column_name'], 'office');
+      expect(row['row_number'], 126);
+      expect(row['raw_value'], 'ΤΕΠ γραμματια');
+      expect(row['message'], 'Παλιό μήνυμα ETL για το γραφείο.');
+    } finally {
+      await db.close();
+    }
+  });
 
   test('δεύτερη εκτέλεση επιστρέφει μηδέν αλλαγές (idempotent)', () async {
     final db = await openDb();

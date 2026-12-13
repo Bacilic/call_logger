@@ -304,7 +304,7 @@ class SmartEntityDepartmentFieldState
                             suffixIcon:
                                 showInlineFieldClearButton(textController.text)
                                 ? Semantics(
-                                    label: 'Καθαρισμός Τμήματος',
+                                    label: 'Καθαρισμός τμήματος',
                                     child: IconButton(
                                       icon: const Icon(Icons.close, size: 20),
                                       onPressed: () {
@@ -314,7 +314,7 @@ class SmartEntityDepartmentFieldState
                                         notifier.updateDepartmentText('');
                                         onContentChecked();
                                       },
-                                      tooltip: 'Καθαρισμός Τμήματος',
+                                      tooltip: 'Καθαρισμός τμήματος',
                                     ),
                                   )
                                 : null,

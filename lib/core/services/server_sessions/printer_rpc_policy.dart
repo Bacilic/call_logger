@@ -25,41 +25,37 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
-typedef _RegOpenKeyExNative =
-    Int32 Function(
-      IntPtr key,
-      Pointer<Utf16> subKey,
-      Uint32 options,
-      Uint32 desired,
-      Pointer<IntPtr> result,
-    );
-typedef _RegOpenKeyExDart =
-    int Function(
-      int key,
-      Pointer<Utf16> subKey,
-      int options,
-      int desired,
-      Pointer<IntPtr> result,
-    );
+typedef _RegOpenKeyExNative = Int32 Function(
+  IntPtr key,
+  Pointer<Utf16> subKey,
+  Uint32 options,
+  Uint32 desired,
+  Pointer<IntPtr> result,
+);
+typedef _RegOpenKeyExDart = int Function(
+  int key,
+  Pointer<Utf16> subKey,
+  int options,
+  int desired,
+  Pointer<IntPtr> result,
+);
 
-typedef _RegQueryValueExNative =
-    Int32 Function(
-      IntPtr key,
-      Pointer<Utf16> valueName,
-      Pointer<Uint32> reserved,
-      Pointer<Uint32> type,
-      Pointer<Uint8> data,
-      Pointer<Uint32> dataLen,
-    );
-typedef _RegQueryValueExDart =
-    int Function(
-      int key,
-      Pointer<Utf16> valueName,
-      Pointer<Uint32> reserved,
-      Pointer<Uint32> type,
-      Pointer<Uint8> data,
-      Pointer<Uint32> dataLen,
-    );
+typedef _RegQueryValueExNative = Int32 Function(
+  IntPtr key,
+  Pointer<Utf16> valueName,
+  Pointer<Uint32> reserved,
+  Pointer<Uint32> type,
+  Pointer<Uint8> data,
+  Pointer<Uint32> dataLen,
+);
+typedef _RegQueryValueExDart = int Function(
+  int key,
+  Pointer<Utf16> valueName,
+  Pointer<Uint32> reserved,
+  Pointer<Uint32> type,
+  Pointer<Uint8> data,
+  Pointer<Uint32> dataLen,
+);
 
 typedef _RegCloseKeyNative = Int32 Function(IntPtr key);
 typedef _RegCloseKeyDart = int Function(int key);
@@ -67,12 +63,16 @@ typedef _RegCloseKeyDart = int Function(int key);
 typedef _ShellExecuteExNative = Int32 Function(Pointer<_ShellExecuteInfo> info);
 typedef _ShellExecuteExDart = int Function(Pointer<_ShellExecuteInfo> info);
 
-typedef _WaitForSingleObjectNative =
-    Uint32 Function(IntPtr handle, Uint32 millis);
+typedef _WaitForSingleObjectNative = Uint32 Function(
+  IntPtr handle,
+  Uint32 millis,
+);
 typedef _WaitForSingleObjectDart = int Function(int handle, int millis);
 
-typedef _GetExitCodeProcessNative =
-    Int32 Function(IntPtr process, Pointer<Uint32> exitCode);
+typedef _GetExitCodeProcessNative = Int32 Function(
+  IntPtr process,
+  Pointer<Uint32> exitCode,
+);
 typedef _GetExitCodeProcessDart = int Function(int process, Pointer<Uint32> ec);
 
 typedef _CloseHandleNative = Int32 Function(IntPtr handle);

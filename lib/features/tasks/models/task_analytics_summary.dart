@@ -15,6 +15,21 @@ class TaskAnalyticsOriginSlice {
   final double percent;
 }
 
+/// Μία γραμμή της κατανομής ανά κατηγορία: πόσες εκκρεμότητες της
+/// κατηγορίας δημιουργήθηκαν στο εύρος, και πόσες από αυτές είναι ακόμη
+/// ανοιχτές. [name] `null` = «Χωρίς κατηγορία».
+class TaskAnalyticsCategorySlice {
+  const TaskAnalyticsCategorySlice({
+    required this.name,
+    required this.count,
+    required this.openCount,
+  });
+
+  final String? name;
+  final int count;
+  final int openCount;
+}
+
 class TaskAnalyticsBacklogPoint {
   const TaskAnalyticsBacklogPoint({
     required this.date,
@@ -49,6 +64,7 @@ class TaskAnalyticsSummary {
     required this.avgCompletionSeconds,
     required this.avgSnoozesPerTask,
     required this.originDistribution,
+    this.categoryDistribution = const [],
     required this.backlogGrowth,
     required this.sparklineActive,
     required this.sparklineClosed,
@@ -73,6 +89,10 @@ class TaskAnalyticsSummary {
   final double avgCompletionSeconds;
   final double avgSnoozesPerTask;
   final List<TaskAnalyticsOriginSlice> originDistribution;
+
+  /// Οι εκκρεμότητες του εύρους ανά κατηγορία, από τη μεγαλύτερη· οι χωρίς
+  /// κατηγορία στο τέλος.
+  final List<TaskAnalyticsCategorySlice> categoryDistribution;
   final List<TaskAnalyticsBacklogPoint> backlogGrowth;
   final List<double> sparklineActive;
   final List<double> sparklineClosed;

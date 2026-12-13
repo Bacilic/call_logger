@@ -71,9 +71,8 @@ void main() {
           'is_deleted': 0,
         });
 
-        await EquipmentRepository(
-          db,
-        ).clearEquipmentSharedDepartment(code, deptId);
+        await EquipmentRepository(db)
+            .clearEquipmentSharedDepartment(code, deptId);
         final afterClear = (await db.query(
           'equipment',
           where: 'id = ?',
@@ -183,59 +182,56 @@ void main() {
       expect(row['is_deleted'], 1);
     });
 
-    test(
-      '(δ) με κάτοχο: όχι «σε κίνδυνο» — αφαίρεση χωρίς ερώτηση, πέφτει στον κάτοχο',
-      () async {
-        final deptId = await _insertDepartment('Τμήμα Με Κάτοχο');
-        final ownerDeptId = await _insertDepartment('Τμήμα Κατόχου');
-        const code = 'EQ-OWNED-SHARED';
-        final db = await DatabaseHelper.instance.database;
-        final equipmentId = await db.insert('equipment', {
-          'code_equipment': code,
-          'department_id': deptId,
-          'is_deleted': 0,
-        });
-        final userId = await db.insert('users', {
-          'first_name': 'Κάτοχος',
-          'last_name': 'Εξοπλισμού',
-          'department_id': ownerDeptId,
-          'is_deleted': 0,
-        });
-        await db.insert('user_equipment', {
-          'user_id': userId,
-          'equipment_id': equipmentId,
-        });
+    test('(δ) με κάτοχο: όχι «σε κίνδυνο» — αφαίρεση χωρίς ερώτηση, πέφτει στον κάτοχο', () async {
+      final deptId = await _insertDepartment('Τμήμα Με Κάτοχο');
+      final ownerDeptId = await _insertDepartment('Τμήμα Κατόχου');
+      const code = 'EQ-OWNED-SHARED';
+      final db = await DatabaseHelper.instance.database;
+      final equipmentId = await db.insert('equipment', {
+        'code_equipment': code,
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      final userId = await db.insert('users', {
+        'first_name': 'Κάτοχος',
+        'last_name': 'Εξοπλισμού',
+        'department_id': ownerDeptId,
+        'is_deleted': 0,
+      });
+      await db.insert('user_equipment', {
+        'user_id': userId,
+        'equipment_id': equipmentId,
+      });
 
-        await _reloadLookup(container);
-        await container
-            .read(departmentDirectoryProvider.notifier)
-            .loadDepartments();
+      await _reloadLookup(container);
+      await container
+          .read(departmentDirectoryProvider.notifier)
+          .loadDepartments();
 
-        final usage = LookupService.instance.checkEquipmentUsage(code);
-        expect(usage.hasUserOwners, isTrue);
+      final usage = LookupService.instance.checkEquipmentUsage(code);
+      expect(usage.hasUserOwners, isTrue);
 
-        await container
-            .read(departmentDirectoryProvider.notifier)
-            .updateDepartmentSharedAssets(
-              deptId,
-              sharedPhones: const [],
-              sharedEquipmentCodes: const [],
-            );
+      await container
+          .read(departmentDirectoryProvider.notifier)
+          .updateDepartmentSharedAssets(
+            deptId,
+            sharedPhones: const [],
+            sharedEquipmentCodes: const [],
+          );
 
-        final row = (await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [equipmentId],
-        )).single;
-        expect(row['department_id'], isNull);
-        final links = await db.query(
-          'user_equipment',
-          where: 'equipment_id = ?',
-          whereArgs: [equipmentId],
-        );
-        expect(links, hasLength(1));
-        expect(links.single['user_id'], userId);
-      },
-    );
+      final row = (await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [equipmentId],
+      )).single;
+      expect(row['department_id'], isNull);
+      final links = await db.query(
+        'user_equipment',
+        where: 'equipment_id = ?',
+        whereArgs: [equipmentId],
+      );
+      expect(links, hasLength(1));
+      expect(links.single['user_id'], userId);
+    });
   });
 }

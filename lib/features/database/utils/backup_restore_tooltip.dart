@@ -84,9 +84,8 @@ class BackupRestoreTooltipBuilder {
 
     final stamp = survey.latestModified == null
         ? ''
-        : DateFormat(
-            'dd/MM/yyyy HH:mm',
-          ).format(survey.latestModified!.toLocal());
+        : DateFormat('dd/MM/yyyy HH:mm')
+              .format(survey.latestModified!.toLocal());
     buffer.writeln(
       stamp.isEmpty
           ? 'Πιο πρόσφατο: ${p.basename(latest.path)}'

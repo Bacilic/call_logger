@@ -58,21 +58,17 @@ class LansweeperReportSettings {
 
   Future<void> openAiPromptTemplateEditorDialog() async {
     final savedTemplate = host.ref.read(geminiPromptTemplateProvider);
-    await showDialog<void>(
-      context: host.context,
-      // Σημερινή συμπεριφορά, δηλωμένη: το κλικ έξω δεν κλείνει.
-      barrierDismissible: false,
-      builder: (ctx) => AiPromptTemplateEditorDialog(
-        savedTemplate: savedTemplate,
-        onSave: (text) async {
-          await host.ref
-              .read(geminiPromptTemplateProvider.notifier)
-              .setPromptTemplate(text);
-          if (host.aiPromptTemplateController.text != text) {
-            host.aiPromptTemplateController.text = text;
-          }
-        },
-      ),
+    await AiPromptTemplateEditorDialog.show(
+      host.context,
+      savedTemplate: savedTemplate,
+      onSave: (text) async {
+        await host.ref
+            .read(geminiPromptTemplateProvider.notifier)
+            .setPromptTemplate(text);
+        if (host.aiPromptTemplateController.text != text) {
+          host.aiPromptTemplateController.text = text;
+        }
+      },
     );
   }
 

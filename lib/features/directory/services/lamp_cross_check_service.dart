@@ -370,7 +370,10 @@ class LampCrossCheckService {
     required String focusedField,
   }) {
     if (!onlyInLampEnabled && !onlyInCatalogEnabled) return;
-    final catalog = catalogPhones.map(_digits).where((p) => p.isNotEmpty).toSet();
+    final catalog = catalogPhones
+        .map(_digits)
+        .where((p) => p.isNotEmpty)
+        .toSet();
     final lamp = lampPhones.map(_digits).where((p) => p.isNotEmpty).toSet();
 
     if (onlyInLampEnabled) {

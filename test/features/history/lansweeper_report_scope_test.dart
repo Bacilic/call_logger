@@ -3,7 +3,10 @@
 //   flutter test test/features/history/lansweeper_report_scope_test.dart
 
 import 'package:call_logger/features/history/models/dashboard_filter_model.dart';
+import 'package:call_logger/core/models/owner_filter.dart';
+import 'package:call_logger/features/calls/models/call_model.dart';
 import 'package:call_logger/features/history/models/lansweeper_report_scope.dart';
+import 'package:call_logger/features/history/providers/lansweeper_report_scope_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -161,5 +164,77 @@ void main() {
         isNull,
       );
     });
+  });
+
+  group('συμβουλή άδειας λίστας', () {
+    LansweeperEmptyListAdvice advice(
+      LansweeperReportRange range, {
+      required bool everyone,
+      bool othersHaveQueued = false,
+    }) => lansweeperEmptyListAdvice(
+      range: range,
+      everyone: everyone,
+      othersHaveQueued: othersHaveQueued,
+    );
+
+    test('άλλοι χρήστες έχουν ακαταχώρητες: φταίει ο χρήστης, όχι το '
+        'διάστημα', () {
+      expect(
+        advice(
+          LansweeperReportRange.allTime,
+          everyone: false,
+          othersHaveQueued: true,
+        ),
+        LansweeperEmptyListAdvice.otherUsers,
+      );
+      expect(
+        advice(
+          LansweeperReportRange.today,
+          everyone: false,
+          othersHaveQueued: true,
+        ),
+        LansweeperEmptyListAdvice.otherUsers,
+      );
+    });
+
+    test('κανείς άλλος δεν έχει: προτείνεται μεγαλύτερο διάστημα, αν δεν '
+        'είναι ήδη επιλεγμένο', () {
+      expect(
+        advice(LansweeperReportRange.today, everyone: false),
+        LansweeperEmptyListAdvice.allTime,
+      );
+      expect(
+        advice(LansweeperReportRange.today, everyone: true),
+        LansweeperEmptyListAdvice.allTime,
+      );
+      expect(
+        advice(LansweeperReportRange.allTime, everyone: true),
+        LansweeperEmptyListAdvice.nothing,
+      );
+      expect(
+        advice(LansweeperReportRange.allTime, everyone: false),
+        LansweeperEmptyListAdvice.nothing,
+      );
+    });
+  });
+
+  test('«άλλοι έχουν ακαταχώρητες»: μετρά μόνο τις ακαταχώρητες των άλλων', () {
+    final mine = CallModel(lansweeperState: 'unsent', createdByOperatorId: 1);
+    final othersSent = CallModel(
+      lansweeperState: 'sent',
+      createdByOperatorId: 2,
+    );
+    final othersFailed = CallModel(
+      lansweeperState: 'failed',
+      createdByOperatorId: 2,
+    );
+    const me = OwnerFilter.byOperator(1);
+
+    expect(othersHaveQueuedCalls([mine, othersSent], me), isFalse);
+    expect(othersHaveQueuedCalls([mine, othersFailed], me), isTrue);
+    expect(
+      othersHaveQueuedCalls([othersFailed], OwnerFilter.everyone),
+      isFalse,
+    );
   });
 }

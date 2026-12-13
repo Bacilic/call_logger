@@ -25,7 +25,7 @@ class TaskAppearanceSettings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Χρώματα εκκρεμοτήτων', style: theme.textTheme.titleMedium),
+        Text('Χρώματα Εκκρεμοτήτων', style: theme.textTheme.titleMedium),
         RadioGroup<TaskColorPalette>(
           groupValue: palette,
           onChanged: (value) {
@@ -47,7 +47,7 @@ class TaskAppearanceSettings extends StatelessWidget {
         const SizedBox(height: 8),
         Row(
           children: [
-            Text('Κοντά στη λήξη', style: theme.textTheme.titleMedium),
+            Text('Κοντά στη Λήξη', style: theme.textTheme.titleMedium),
             const SizedBox(width: 6),
             _StateSwatch(palette: palette, state: TaskDueState.dueSoon),
           ],
@@ -55,8 +55,8 @@ class TaskAppearanceSettings extends StatelessWidget {
         const SizedBox(height: 8),
         if (palette == TaskColorPalette.classic)
           Text(
-            'Στην «${TaskColorPalette.classic.label}» η κάρτα αλλάζει χρώμα '
-            'την τελευταία ώρα πριν από τη λήξη.',
+            'Με την παλέτα «${TaskColorPalette.classic.label}» η κάρτα αλλάζει '
+            'χρώμα την τελευταία ώρα πριν από τη λήξη',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -69,6 +69,7 @@ class TaskAppearanceSettings extends StatelessWidget {
               for (final option in TaskDueSoonThreshold.values)
                 ChoiceChip(
                   label: Text(option.label),
+                  tooltip: option.hint,
                   selected: option == dueSoon,
                   onSelected: (_) => onDueSoonChanged(option),
                 ),

@@ -129,7 +129,7 @@ class TaskAnalyticsBottomSheet extends ConsumerWidget {
                             ),
                     ),
                     _TaskAnalyticsDatePresetButton(
-                      label: '7 ημέρες',
+                      label: '7 Ημέρες',
                       selected: selectedPresetDays == 7,
                       onPressed: asyncDates.isLoading
                           ? null
@@ -139,7 +139,7 @@ class TaskAnalyticsBottomSheet extends ConsumerWidget {
                             ),
                     ),
                     _TaskAnalyticsDatePresetButton(
-                      label: '30 ημέρες',
+                      label: '30 Ημέρες',
                       selected: selectedPresetDays == 30,
                       onPressed: asyncDates.isLoading
                           ? null
@@ -170,7 +170,7 @@ class TaskAnalyticsBottomSheet extends ConsumerWidget {
                         const Center(child: CircularProgressIndicator()),
                     error: (e, _) => Center(
                       child: Text(
-                        'Σφάλμα φόρτωσης αναφορών: ${humanizeUserFacingError(e)}',
+                        'Αποτυχία φόρτωσης αναφορών: ${humanizeUserFacingError(e)}',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
@@ -261,10 +261,10 @@ class _TaskAnalyticsBody extends StatelessWidget {
                 columns: layout.kpiColumns,
                 children: [
                   _KpiCard(
-                    title: 'Ανοικτές τώρα',
+                    title: 'Ανοιχτές Τώρα',
                     value: '${summary.activeNowCount}',
                     subtitle:
-                        'Ανοικτές στο εύρος: ${summary.activeCreatedInRangeCount}',
+                        'Ανοιχτές στο εύρος: ${summary.activeCreatedInRangeCount}',
                     color: _palette.indigo,
                     icon: Icons.inventory_2_outlined,
                     sparkline: summary.sparklineActive,
@@ -288,19 +288,19 @@ class _TaskAnalyticsBody extends StatelessWidget {
                     sparkline: summary.sparklineCancelled,
                   ),
                   _KpiCard(
-                    title: 'Ποσοστό καθυστερήσεων',
+                    title: 'Ποσοστό Καθυστερήσεων',
                     value: '${formatDecimalEl(summary.overdueRateActive, 1)}%',
                     subtitle:
-                        'Ενεργές: ${formatDecimalEl(summary.overdueRateActive, 1)}% | Εύρος: ${formatDecimalEl(summary.overdueRateRange, 1)}%',
+                        'Ενεργές: ${formatDecimalEl(summary.overdueRateActive, 1)}% · Εύρος: ${formatDecimalEl(summary.overdueRateRange, 1)}%',
                     color: _palette.criticalRed,
                     icon: Icons.warning_amber_rounded,
                     sparkline: summary.sparklineOverdue,
                   ),
                   _KpiCard(
-                    title: 'Δείκτης αναβολών',
+                    title: 'Δείκτης Αναβολών',
                     value: formatDecimalEl(summary.avgSnoozesPerTask, 2),
                     subtitle:
-                        'Μ. χρόνος ολοκλήρωσης: ${formatTaskAnalyticsDuration(summary.avgCompletionSeconds)}',
+                        'Μέσος χρόνος ολοκλήρωσης: ${formatTaskAnalyticsDuration(summary.avgCompletionSeconds)}',
                     color: _palette.softAmber,
                     icon: Icons.snooze_outlined,
                     sparkline: summary.sparklineSnoozes,
@@ -315,7 +315,7 @@ class _TaskAnalyticsBody extends StatelessWidget {
                     Expanded(
                       flex: layout.backlogFlex,
                       child: _SectionCard(
-                        title: 'Μεταβολή υπολοίπου εκκρεμοτήτων',
+                        title: 'Μεταβολή Υπολοίπου Εκκρεμοτήτων',
                         child: _BacklogAreaChart(points: summary.backlogGrowth),
                       ),
                     ),
@@ -323,7 +323,7 @@ class _TaskAnalyticsBody extends StatelessWidget {
                     Expanded(
                       flex: layout.originFlex,
                       child: _SectionCard(
-                        title: 'Κατανομή προέλευσης',
+                        title: 'Κατανομή Προέλευσης',
                         child: _OriginDonutChart(
                           data: summary.originDistribution,
                         ),
@@ -333,15 +333,20 @@ class _TaskAnalyticsBody extends StatelessWidget {
                 )
               else ...[
                 _SectionCard(
-                  title: 'Μεταβολή υπολοίπου εκκρεμοτήτων',
+                  title: 'Μεταβολή Υπολοίπου Εκκρεμοτήτων',
                   child: _BacklogAreaChart(points: summary.backlogGrowth),
                 ),
                 const SizedBox(height: 10),
                 _SectionCard(
-                  title: 'Κατανομή προέλευσης',
+                  title: 'Κατανομή Προέλευσης',
                   child: _OriginDonutChart(data: summary.originDistribution),
                 ),
               ],
+              const SizedBox(height: 10),
+              _SectionCard(
+                title: 'Κατανομή ανά Κατηγορία',
+                child: _CategoryBars(data: summary.categoryDistribution),
+              ),
               const SizedBox(height: 10),
               _InsightsCard(
                 text: buildTaskAnalyticsInsight(
@@ -356,6 +361,73 @@ class _TaskAnalyticsBody extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Οι εκκρεμότητες του εύρους ανά κατηγορία — μία γραμμή η καθεμία, με το
+/// πλήθος και πόσες μένουν ανοιχτές.
+class _CategoryBars extends StatelessWidget {
+  const _CategoryBars({required this.data});
+
+  final List<TaskAnalyticsCategorySlice> data;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (data.isEmpty) {
+      return Text(
+        'Δεν υπάρχει εκκρεμότητα στο εύρος',
+        style: theme.textTheme.bodyMedium,
+      );
+    }
+    final max = data.fold<int>(0, (m, s) => s.count > m ? s.count : m);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final slice in data)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 160,
+                  child: Text(
+                    slice.name ?? 'Χωρίς κατηγορία',
+                    overflow: TextOverflow.ellipsis,
+                    style: slice.name == null
+                        ? theme.textTheme.bodyMedium?.copyWith(
+                            fontStyle: FontStyle.italic,
+                          )
+                        : theme.textTheme.bodyMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: max == 0 ? 0 : slice.count / max,
+                      minHeight: 10,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 150,
+                  child: Text(
+                    slice.openCount == 0
+                        ? '${slice.count}'
+                        : '${slice.count} · ${slice.openCount} '
+                              '${slice.openCount == 1 ? 'ανοιχτή' : 'ανοιχτές'}',
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -536,7 +608,7 @@ class _BacklogAreaChart extends StatelessWidget {
     if (points.isEmpty) {
       return const SizedBox(
         height: 220,
-        child: Center(child: Text('Δεν υπάρχουν δεδομένα στο εύρος.')),
+        child: Center(child: Text('Δεν υπάρχουν δεδομένα στο εύρος')),
       );
     }
     final maxAbs = points
@@ -650,7 +722,7 @@ class _OriginDonutChart extends StatelessWidget {
     if (data.isEmpty) {
       return const SizedBox(
         height: 220,
-        child: Center(child: Text('Δεν υπάρχουν δεδομένα προέλευσης.')),
+        child: Center(child: Text('Δεν υπάρχουν δεδομένα προέλευσης')),
       );
     }
     final colors = <String, Color>{

@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../helpers/schema_version_test_stamps.dart';
+
 const _coreTables = <String>[
   'calls',
   'users',
@@ -65,7 +67,7 @@ void main() {
       batch.insert('equipment', {'note': 'μηχάνημα $i — ${'ε' * 120}'});
     }
     await batch.commit(noResult: true);
-    await db.execute('PRAGMA user_version = 60');
+    await stampCurrentGeneration(db);
     await db.close();
 
     if (corrupt) {

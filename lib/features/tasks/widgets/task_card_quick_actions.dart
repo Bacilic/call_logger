@@ -10,11 +10,11 @@ import 'task_card_callbacks.dart';
 /// Γράφονται εδώ μία φορά ώστε το κείμενο που βλέπει ο χρήστης και το κείμενο
 /// που φυλάνε τα τεστ να είναι το ίδιο.
 const String kTaskActionCallerMissingHint =
-    'Ο υπάλληλος δεν υπάρχει πια στον κατάλογο.';
+    'Ο υπάλληλος δεν υπάρχει πλέον στον Κατάλογο';
 const String kTaskActionDepartmentMissingHint =
-    'Το τμήμα δεν υπάρχει πια στον κατάλογο.';
+    'Το τμήμα δεν υπάρχει πλέον στον Κατάλογο';
 const String kTaskActionEquipmentMissingHint =
-    'Ο εξοπλισμός δεν υπάρχει πια στον κατάλογο.';
+    'Ο εξοπλισμός δεν υπάρχει πλέον στον Κατάλογο';
 
 /// Οι συντομεύσεις επεξεργασίας οντοτήτων μιας γρήγορης καταχώρησης.
 ///
@@ -44,7 +44,7 @@ class TaskCardQuickActions extends StatelessWidget {
       if (task.callerId != null && callbacks.onEditCaller != null)
         _button(
           icon: Icons.person_outline,
-          label: 'Επεξεργασία Χρήστη',
+          label: 'Επεξεργασία Υπαλλήλου',
           linkedDeleted: task.callerLinkedDeleted,
           missingHint: kTaskActionCallerMissingHint,
           onEdit: callbacks.onEditCaller!,

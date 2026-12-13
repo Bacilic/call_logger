@@ -53,53 +53,47 @@ void main() {
       return rows.map((r) => r['user_id'] as int).toSet();
     }
 
-    test(
-      'αποτυχία στη μέση (ανεπίλυτη σύγκρουση κατόχου) → καμία μερική ενημέρωση εξοπλισμού',
-      () async {
-        const equipmentCode = 'PC-K';
-        final db = await DatabaseHelper.instance.database;
-        final equipmentId = await db.insert('equipment', {
-          'code_equipment': equipmentCode,
-          'type': 'Desktop',
-          'is_deleted': 0,
-        });
-        await db.insert('user_equipment', {
-          'user_id': userXId,
-          'equipment_id': equipmentId,
-        });
+    test('αποτυχία στη μέση (ανεπίλυτη σύγκρουση κατόχου) → καμία μερική ενημέρωση εξοπλισμού', () async {
+      const equipmentCode = 'PC-K';
+      final db = await DatabaseHelper.instance.database;
+      final equipmentId = await db.insert('equipment', {
+        'code_equipment': equipmentCode,
+        'is_deleted': 0,
+      });
+      await db.insert('user_equipment', {
+        'user_id': userXId,
+        'equipment_id': equipmentId,
+      });
 
-        await db.insert('users', {
-          'first_name': 'Μαρία',
-          'last_name': 'Γεωργίου',
-          'is_deleted': 0,
-        });
+      await db.insert('users', {
+        'first_name': 'Μαρία',
+        'last_name': 'Γεωργίου',
+        'is_deleted': 0,
+      });
 
-        await expectLater(
-          service.save(
-            target: LampTransferTarget.equipment,
-            formValues: {
-              'code_equipment': equipmentCode,
-              'owner_name': 'Μαρία Γεωργίου',
-              'type': 'Laptop',
-              'department_name': '',
-              'location': '',
-              'notes': 'νέα σημείωση',
-            },
-            selectedCandidateId: equipmentId,
-          ),
-          throwsA(isA<StateError>()),
-        );
+      await expectLater(
+        service.save(
+          target: LampTransferTarget.equipment,
+          formValues: {
+            'code_equipment': equipmentCode,
+            'owner_name': 'Μαρία Γεωργίου',
+            'department_name': '',
+            'location': '',
+            'notes': 'νέα σημείωση',
+          },
+          selectedCandidateId: equipmentId,
+        ),
+        throwsA(isA<StateError>()),
+      );
 
-        final row = await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [equipmentId],
-        );
-        expect(row.single['type'], 'Desktop');
-        expect(row.single['notes'], isNot('νέα σημείωση'));
-        expect(await ownerIdsForEquipment(equipmentId), {userXId});
-      },
-    );
+      final row = await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [equipmentId],
+      );
+      expect(row.single['notes'], isNot('νέα σημείωση'));
+      expect(await ownerIdsForEquipment(equipmentId), {userXId});
+    });
 
     test(
       'επιτυχής αποθήκευση νέου εξοπλισμού με κάτοχο παραμένει ατομική (smoke)',
@@ -109,7 +103,6 @@ void main() {
           formValues: {
             'code_equipment': 'PC-NEW-ATOMIC',
             'owner_name': 'Γιάννης Χριστού',
-            'type': 'Desktop',
             'department_name': '',
             'location': '',
             'notes': '',

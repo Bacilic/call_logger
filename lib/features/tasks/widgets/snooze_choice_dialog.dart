@@ -107,7 +107,7 @@ class _SnoozeChoiceDialogState extends State<SnoozeChoiceDialog> {
     return [
       TaskDueQuickChoice(
         option: TaskSettingsConfig.kOneHour,
-        label: '+1 ώρα',
+        label: '+1 Ώρα',
         due: widget.calculateDue(TaskSettingsConfig.kOneHour, _now),
         message: TaskDueOptionTooltips.plusOneHour(),
       ),
@@ -122,7 +122,7 @@ class _SnoozeChoiceDialogState extends State<SnoozeChoiceDialog> {
       ),
       TaskDueQuickChoice(
         option: TaskSettingsConfig.kNextBusiness,
-        label: 'Επόμενη εργάσιμη',
+        label: 'Επόμενη Εργάσιμη',
         due: widget.calculateDue(TaskSettingsConfig.kNextBusiness, _now),
         message: TaskDueOptionTooltips.nextBusiness(config.nextBusinessHour),
       ),
@@ -164,7 +164,7 @@ class _SnoozeChoiceDialogState extends State<SnoozeChoiceDialog> {
                   minLines: 2,
                   autoGrowMaxLines: 8,
                   decoration: const InputDecoration(
-                    labelText: 'Λόγος αναβολής (προαιρετικό)',
+                    labelText: 'Λόγος Αναβολής (προαιρετικό)',
                     border: OutlineInputBorder(),
                     alignLabelWithHint: true,
                   ),
@@ -172,7 +172,7 @@ class _SnoozeChoiceDialogState extends State<SnoozeChoiceDialog> {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Text('Νέα λήξη', style: theme.textTheme.titleSmall),
+                    Text('Νέα Λήξη', style: theme.textTheme.titleSmall),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -246,7 +246,7 @@ class _SnoozeChoiceDialogState extends State<SnoozeChoiceDialog> {
     return CompactTooltip(
       message:
           'Ανοίγει επιλογέα ημερομηνίας και ώρας, περιορισμένο στο μέγιστο '
-          'εύρος αναβολής των ρυθμίσεων.',
+          'εύρος αναβολής των ρυθμίσεων',
       child: OutlinedButton(
         onPressed: () => _pop(SnoozeChoiceDialog.customChoice, null),
         style: OutlinedButton.styleFrom(
@@ -259,7 +259,7 @@ class _SnoozeChoiceDialogState extends State<SnoozeChoiceDialog> {
             const SizedBox(width: 8),
             const Expanded(
               child: Text(
-                'Άλλη ημερομηνία…',
+                'Άλλη Ημερομηνία…',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

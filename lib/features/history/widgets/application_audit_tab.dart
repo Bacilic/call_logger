@@ -980,6 +980,10 @@ class _ApplicationAuditTabState extends ConsumerState<ApplicationAuditTab> {
       AuditEntityTypes.task,
       AuditEntityTypes.call,
       AuditEntityTypes.knowledge,
+      AuditEntityTypes.buildingMap,
+      AuditEntityTypes.remoteTool,
+      AuditEntityTypes.server,
+      AuditEntityTypes.setting,
       AuditEntityTypes.maintenance,
       AuditEntityTypes.backup,
     ];

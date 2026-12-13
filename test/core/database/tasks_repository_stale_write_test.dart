@@ -65,8 +65,7 @@ void main() {
       expect(
         afterOther.updatedAt,
         isNot(stale.updatedAt),
-        reason:
-            'Χωρίς αλλαγή σφραγίδας το σενάριο δεν στήθηκε — το τεστ θα ήταν κενό',
+        reason: 'Χωρίς αλλαγή σφραγίδας το σενάριο δεν στήθηκε — το τεστ θα ήταν κενό',
       );
       return (stale: stale, id: id);
     }

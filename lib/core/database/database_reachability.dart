@@ -430,6 +430,7 @@ class DatabaseReachabilityNotifier extends Notifier<DatabaseReachability> {
     _timer?.cancel();
     DatabaseStallReports.listen(_onRealStall);
     _liveSilentStreak = 0;
+    _lastStaleRecheck = null;
     _tracker.record(probeSucceeded: true);
     _publish(DatabaseReachability.ok);
 
@@ -475,6 +476,21 @@ class DatabaseReachabilityNotifier extends Notifier<DatabaseReachability> {
   /// προλαβαίνει να λυθεί και να μη χαρακτηριστεί ποτέ νεκρό.
   static const int silentBeatsBeforeStale = 3;
 
+  /// Κάθε πόσο ξαναρωτιέται μια σύνδεση που έχει κριθεί νεκρή.
+  ///
+  /// Το κλείδωμα ενός λεπτού μοιάζει με νεκρή σύνδεση (σιωπή που επιμένει)·
+  /// μόνο η επιστροφή της απάντησης τα ξεχωρίζει. Αραιά, όχι στον ρυθμό
+  /// συναγερμού: σε πραγματικά νεκρή σύνδεση κάθε ερώτημα στοιβάζεται πίσω
+  /// από την πράξη που κρέμεται.
+  static const Duration staleRecheckInterval = Duration(seconds: 30);
+
+  /// Πότε ξαναρωτήθηκε τελευταία η σύνδεση που κρίθηκε νεκρή.
+  DateTime? _lastStaleRecheck;
+
+  /// Ένας έλεγχος τώρα, από την ίδια διαδρομή με το χρονόμετρο.
+  @visibleForTesting
+  Future<void> runCheckForTest() => _runCheck();
+
   /// **Ο κριτής είναι η ΕΠΙΜΟΝΗ, όχι το κλείδωμα** — μάθημα της δοκιμής
   /// πεδίου 24/09, δεύτερος γύρος.
   ///
@@ -491,8 +507,9 @@ class DatabaseReachabilityNotifier extends Notifier<DatabaseReachability> {
   ///
   /// Η σειρά:
   /// 1. **Απαντά το αρχείο;** Όχι ⇒ χάθηκε ο φάκελος.
-  /// 2. **Έχει ήδη κριθεί νεκρή;** Τότε δεν την ξαναρωτάμε — κάθε ερώτημα
-  ///    στοιβάζεται πίσω από τη λειτουργία που κρέμεται.
+  /// 2. **Έχει ήδη κριθεί νεκρή;** Τότε την ξαναρωτάμε μόνο αραιά — κάθε
+  ///    ερώτημα στοιβάζεται πίσω από τη λειτουργία που κρέμεται — και αν
+  ///    απαντήσει, η λωρίδα σβήνει (δες [_recheckStaleConnection]).
   /// 3. **Ζει η δική μας σύνδεση;** Ναι ⇒ όλα καλά. Όχι ⇒ μετρά η σιωπή.
   /// 4. **Επέμεινε η σιωπή;** Ναι ⇒ νεκρή σύνδεση, ό,τι κι αν λέει το
   ///    κλείδωμα. Όχι ⇒ ρωτάμε το κλείδωμα, που ίσως εξηγεί την καθυστέρηση.
@@ -506,7 +523,7 @@ class DatabaseReachabilityNotifier extends Notifier<DatabaseReachability> {
     }
 
     if (state == DatabaseReachability.staleConnection) {
-      recordSample(DatabaseProbeSample.staleConnection);
+      await _recheckStaleConnection();
       return;
     }
 
@@ -525,6 +542,7 @@ class DatabaseReachabilityNotifier extends Notifier<DatabaseReachability> {
 
     _liveSilentStreak++;
     if (_liveSilentStreak >= silentBeatsBeforeStale) {
+      _lastStaleRecheck = now();
       recordSample(DatabaseProbeSample.staleConnection);
       return;
     }
@@ -533,6 +551,41 @@ class DatabaseReachabilityNotifier extends Notifier<DatabaseReachability> {
     // έχει τη δική του, ηπιότερη λωρίδα.
     final lock = await probeDatabaseLock(path);
     recordSample(lock != DatabaseProbeSample.ok ? lock : live);
+  }
+
+  /// Η σύνδεση έχει κριθεί νεκρή: ξαναρωτιέται αραιά, κάθε
+  /// [staleRecheckInterval] — ενδιάμεσα η κρίση απλώς επαναλαμβάνεται.
+  ///
+  /// Αν απαντήσει, η σιωπή ήταν κλείδωμα που κράτησε πολύ και η λωρίδα σβήνει·
+  /// η «επανεκκινήστε» δεν ζητιέται από σύνδεση που δουλεύει. Αν δεν απαντήσει,
+  /// τίποτα δεν αλλάζει.
+  Future<void> _recheckStaleConnection() async {
+    final at = now();
+    final last = _lastStaleRecheck;
+    if (last != null && at.difference(last) < staleRecheckInterval) {
+      recordSample(DatabaseProbeSample.staleConnection);
+      return;
+    }
+    _lastStaleRecheck = at;
+    final live = await probeLiveConnection(liveConnection());
+    if (live == DatabaseProbeSample.ok) {
+      _liveSilentStreak = 0;
+      _lastStaleRecheck = null;
+      recordSample(DatabaseProbeSample.ok);
+      return;
+    }
+    recordSample(DatabaseProbeSample.staleConnection);
+  }
+
+  /// Η εφαρμογή άλλαξε σύνδεση στην ίδια βάση και η νέα μόλις έγραψε.
+  ///
+  /// Η λωρίδα σβήνει αμέσως: η απόδειξη είναι ισχυρότερη από ό,τι θα έφερνε
+  /// ο επόμενος έλεγχος, που για νεκρή σύνδεση έρχεται αραιά. Η σιωπή που
+  /// μετρήθηκε αφορούσε την παλιά σύνδεση και ξεχνιέται.
+  void connectionReplaced() {
+    _liveSilentStreak = 0;
+    _lastStaleRecheck = null;
+    recordSample(DatabaseProbeSample.ok);
   }
 
   /// Καταγράφει το αποτέλεσμα ενός ελέγχου.

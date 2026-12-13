@@ -59,12 +59,32 @@ List<SessionLivenessMark> freshMarksFromOtherStations({
   ];
 }
 
+/// Μόνο όσοι **ακόμη διαβάζουν** ένα αρχείο έκδοσης [fileSchemaVersion].
+///
+/// Η αναβάθμιση απαγορεύεται για να μη μείνει έξω ο συνάδελφος με την
+/// παλαιότερη εφαρμογή. Όποιος όμως δεν διαβάζει ούτε την τωρινή έκδοση του
+/// αρχείου είναι **ήδη** έξω — συνήθως κάθεται στην οθόνη σφάλματος — και η
+/// αναβάθμιση δεν του στερεί τίποτα. Μετρημένος, κλείδωνε την πόρτα στη
+/// νεότερη εφαρμογή που θα τον ξεμπλόκαρε (περιστατικό 09/12/2026: η 0.59
+/// κράτησε έξω τη 0.74 που είχε ξεκινήσει η ίδια).
+List<SessionLivenessMark> holdersStillReadingFile(
+  List<SessionLivenessMark> holders, {
+  required int fileSchemaVersion,
+}) => [
+  for (final holder in holders)
+    if (!holder.isAlreadyLockedOutOf(fileSchemaVersion)) holder,
+];
+
 /// Ρωτά τον φάκελο των ιχνών: κρατά κάποιος άλλος τη βάση τώρα;
 ///
 /// Η βάση **δεν** είναι ανοιχτή όταν καλείται αυτό — ο φρουρός τρέχει πριν από
 /// το άνοιγμα — οπότε η μόνη πηγή είναι τα ίχνη δίπλα της. Φάκελος που δεν
 /// απαντά δίνει κενή λίστα: η άγνοια δεν κλειδώνει την πόρτα.
+///
+/// Με [fileSchemaVersion] μένουν έξω όσοι είναι ήδη αποκλεισμένοι από το
+/// αρχείο ([holdersStillReadingFile]).
 Future<List<SessionLivenessMark>> otherStationsHoldingDatabase({
+  int? fileSchemaVersion,
   DateTime? now,
   String? logsDirectory,
   String? myStation,
@@ -74,13 +94,15 @@ Future<List<SessionLivenessMark>> otherStationsHoldingDatabase({
   final log = CrashLogService.instanceOrNull;
   final directory = (logsDirectory ?? _defaultLogsDirectory())?.trim();
   if (directory == null || directory.isEmpty) return const [];
-  return freshMarksFromOtherStations(
+  final holders = freshMarksFromOtherStations(
     marks: await readSessionLivenessMarks(directory),
     now: now ?? DateTime.now(),
     myStation: myStation ?? StationName.current,
     myDatabase: myDatabase ?? log?.databaseFileName,
     myInstance: myInstance ?? log?.instanceId,
   );
+  if (fileSchemaVersion == null) return holders;
+  return holdersStillReadingFile(holders, fileSchemaVersion: fileSchemaVersion);
 }
 
 /// Ο φάκελος των ιχνών — αν το ημερολόγιο έχει ήδη διαπιστώσει ότι ο δίσκος δεν

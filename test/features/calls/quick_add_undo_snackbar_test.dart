@@ -13,7 +13,7 @@ void main() {
     WidgetTester tester, {
     required VoidCallback onUndo,
     required VoidCallback onDismiss,
-    String message = 'Δημιουργήθηκε νέος χρήστης Μαρία Δαμανάκη',
+    String message = 'Δημιουργήθηκε νέος υπάλληλος Μαρία Δαμανάκη',
   }) {
     return tester.pumpWidget(
       MaterialApp(
@@ -32,7 +32,7 @@ void main() {
     await pumpContent(tester, onUndo: () {}, onDismiss: () {});
 
     expect(
-      find.text('Δημιουργήθηκε νέος χρήστης Μαρία Δαμανάκη'),
+      find.text('Δημιουργήθηκε νέος υπάλληλος Μαρία Δαμανάκη'),
       findsOneWidget,
     );
     expect(find.text('Αναίρεση'), findsOneWidget);
@@ -110,7 +110,7 @@ void main() {
       onUndo: () {},
       onDismiss: () {},
       message:
-          'Δημιουργήθηκε νέος χρήστης Μαρία Δαμανάκη στο τμήμα: Άδειες\n'
+          'Δημιουργήθηκε νέος υπάλληλος Μαρία Δαμανάκη στο τμήμα Άδειες\n'
           'Προσθήκη νέου καλούντα: Μαρία Δαμανάκη στο τμήμα: Άδειες',
     );
 

@@ -450,9 +450,9 @@ class BulkUserTransferPlan {
 
   bool get hasWork => usersToMove.isNotEmpty;
 
-  int get releasedPhoneCount => [
-    for (final list in phonesToRelease.values) list.length,
-  ].fold(0, (a, b) => a + b);
+  int get releasedPhoneCount =>
+      [for (final list in phonesToRelease.values) list.length]
+          .fold(0, (a, b) => a + b);
 
   /// Τα μετρητά αφορούν τα **μη κοινά** μηχανήματα· τα κοινά έχουν δική
   /// τους γραμμή στο κείμενο, με δική τους απάντηση.
@@ -758,9 +758,8 @@ String bulkTransferConfirmationText(BulkUserTransferPlan plan) {
     final numbers = sharedPhoneNumbersText(plan.sharedPhones);
     final one = plan.sharedPhones.length == 1;
     if (plan.phonesTakenFromCoOwners.isNotEmpty) {
-      final others = {
-        for (final s in plan.sharedPhones) ...s.otherOwnerNames,
-      }.toList();
+      final others = {for (final s in plan.sharedPhones) ...s.otherOwnerNames}
+          .toList();
       buf.write(
         one
             ? '\nΤο κοινό τηλέφωνο ($numbers) μεταφέρεται και φεύγει από: '
@@ -1009,9 +1008,8 @@ String bulkClearConfirmationText(BulkUserClearPlan plan) {
         '${bulkUserNamesPreview(withNotes)}.',
       );
     case BulkClearField.phones:
-      final count = [
-        for (final l in plan.phonesByUser.values) l.length,
-      ].fold(0, (a, b) => a + b);
+      final count = [for (final l in plan.phonesByUser.values) l.length]
+          .fold(0, (a, b) => a + b);
       buf.write(
         'Θα αποδεσμευτούν $count τηλέφωνα από '
         '${plan.phonesByUser.length} υπαλλήλους και ${_clearFateLabel(plan)}.',
@@ -1041,9 +1039,8 @@ String bulkClearResultMessage(BulkUserClearPlan plan) {
     case BulkClearField.notes:
       buf.write('Διαγράφηκαν οι σημειώσεις ${plan.users.length} υπαλλήλων');
     case BulkClearField.phones:
-      final count = [
-        for (final l in plan.phonesByUser.values) l.length,
-      ].fold(0, (a, b) => a + b);
+      final count = [for (final l in plan.phonesByUser.values) l.length]
+          .fold(0, (a, b) => a + b);
       buf.write('Αποδεσμεύτηκαν $count τηλέφωνα');
     case BulkClearField.equipment:
       final seen = <int>{};

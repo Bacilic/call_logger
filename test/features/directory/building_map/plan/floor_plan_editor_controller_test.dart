@@ -9,10 +9,11 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:call_logger/features/directory/building_map/plan/services/floor_plan_audit_recorder.dart';
 import 'package:call_logger/features/directory/building_map/plan/services/floor_plan_pattern_cache.dart';
 import 'package:call_logger/features/directory/building_map/plan/services/floor_plan_tool_preference.dart';
-import 'package:call_logger/core/database/database_foreign_keys.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
+import 'package:call_logger/core/database/floor_plan_audit_repository.dart';
 import 'package:call_logger/core/database/floor_plan_objects_repository.dart';
 import 'package:call_logger/core/database/floor_plan_placements_repository.dart';
 import 'package:call_logger/core/database/floor_plan_ports_repository.dart';
@@ -26,6 +27,8 @@ import 'package:flutter/painting.dart' show Size;
 import 'package:call_logger/features/directory/building_map/plan/floor_plan_cabinet.dart';
 import 'package:call_logger/features/directory/building_map/plan/floor_plan_editor_controller.dart';
 import 'package:call_logger/features/directory/building_map/plan/floor_plan_ports.dart';
+import 'package:call_logger/features/directory/building_map/plan/floor_plan_select_interaction.dart';
+import 'package:call_logger/features/directory/building_map/plan/floor_plan_view_transform.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -41,17 +44,7 @@ void main() {
   setUp(() async {
     initSqfliteFfiForTests();
     db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-    await migrateDatabaseToV69(db);
-    await migrateDatabaseToV82(db);
-    // Ο πίνακας των ορόφων υπάρχει πάντα στην πραγματική βάση (v20)· εδώ
-    // χρειάζεται για το «πού βρίσκεται» των γραμμένων ονομάτων θυρών.
-    await db.execute(
-      'CREATE TABLE IF NOT EXISTS building_map_floors ('
-      'id INTEGER PRIMARY KEY AUTOINCREMENT, '
-      'sort_order INTEGER NOT NULL DEFAULT 0, label TEXT NOT NULL, '
-      'floor_group TEXT, image_path TEXT NOT NULL, '
-      'rotation_degrees REAL NOT NULL DEFAULT 0)',
-    );
+    await applyDatabaseV1Schema(db);
     repo = FloorPlanRepository(db);
     errors = [];
     controller = FloorPlanEditorController(
@@ -74,6 +67,34 @@ void main() {
     await controller.addWall(Offset.zero, const Offset(400, 0));
     await controller.addWall(const Offset(400, 0), const Offset(400, 300));
     expect(await stored(FloorPlanElementKind.wall), 2);
+    expect(errors, isEmpty);
+  });
+
+  test('η σχεδίαση γράφει μία σύνοψη στο Ιστορικό, και η αναίρεση αφαιρεί '
+      'από τα νούμερά της', () async {
+    final recorder = FloorPlanAuditRecorder(
+      repository: FloorPlanAuditRepository(db),
+      floorId: 1,
+      floorLabel: 'Ισόγειο',
+      onError: errors.add,
+    );
+    final audited = FloorPlanEditorController(
+      floorId: 1,
+      repository: repo,
+      onError: errors.add,
+      auditRecorder: recorder,
+    );
+    addTearDown(audited.dispose);
+    await audited.load();
+
+    await audited.addWall(Offset.zero, const Offset(400, 0));
+    await audited.addWall(const Offset(400, 0), const Offset(400, 300));
+    await audited.undo();
+    await recorder.idle;
+
+    final rows = await db.query('audit_log');
+    expect(rows, hasLength(1));
+    expect(rows.single['details'], endsWith('Προστέθηκαν: 1 τοίχος.'));
     expect(errors, isEmpty);
   });
 
@@ -106,6 +127,282 @@ void main() {
       expect(await repo.listElements(1), isEmpty);
     },
   );
+
+  List<({double start, double end})> storedOpenings(
+    List<FloorPlanElement> elements,
+  ) => [
+    for (final e in elements)
+      if (e.kind == FloorPlanElementKind.opening)
+        (start: e.points[0].dx, end: e.points[1].dx),
+  ]..sort((a, b) => a.start.compareTo(b.start));
+
+  test('πόρτα πάνω σε πόρτα: γίνεται μία, και μία αναίρεση επαναφέρει την '
+      'πρώτη', () async {
+    await controller.addWall(Offset.zero, const Offset(500, 0));
+    final wallId = controller.wallSegments.single.id!;
+    await controller.addOpening(wallId, 100, 190);
+    await controller.addOpening(wallId, 150, 250);
+
+    expect(storedOpenings(await repo.listElements(1)), [
+      (start: 100.0, end: 250.0),
+    ]);
+
+    await controller.undo();
+    expect(storedOpenings(await repo.listElements(1)), [
+      (start: 100.0, end: 190.0),
+    ]);
+    expect(errors, isEmpty);
+  });
+
+  test('πόρτα που γεφυρώνει δύο ή ακουμπά άκρη με άκρη γίνεται μία· η '
+      'μακρινή μένει χωριστή', () async {
+    await controller.addWall(Offset.zero, const Offset(800, 0));
+    final wallId = controller.wallSegments.single.id!;
+    await controller.addOpening(wallId, 100, 150);
+    await controller.addOpening(wallId, 300, 350);
+    await controller.addOpening(wallId, 600, 650);
+    await controller.addOpening(wallId, 150, 300);
+
+    expect(storedOpenings(await repo.listElements(1)), [
+      (start: 100.0, end: 350.0),
+      (start: 600.0, end: 650.0),
+    ]);
+  });
+
+  group('Πόρτα σε διπλό τοίχο', () {
+    late int thinId;
+    late int thickId;
+
+    setUp(() async {
+      await controller.addWall(Offset.zero, const Offset(1000, 0));
+      await controller.addWall(const Offset(300, 8), const Offset(600, 8));
+      final walls = controller.wallSegments;
+      thinId = walls.firstWhere((w) => w.length == 1000).id!;
+      thickId = walls.firstWhere((w) => w.length == 300).id!;
+      controller.setTool(FloorPlanTool.select);
+      controller.select(thickId);
+      await controller.setSelectedWallThickness(40);
+      controller.select(null);
+    });
+
+    test('ανοίγει και στους δύο τοίχους, και μία αναίρεση τα κλείνει και τα '
+        'δύο', () async {
+      await controller.addOpenings([
+        (wallId: thinId, start: 400, end: 480),
+        (wallId: thickId, start: 100, end: 180),
+      ]);
+      expect(controller.openingsByWall.keys.toSet(), {thinId, thickId});
+
+      await controller.undo();
+      expect(await stored(FloorPlanElementKind.opening), 0);
+      expect(errors, isEmpty);
+    });
+
+    test('η διαγραφή της πόρτας σβήνει και τη δίδυμή της στον άλλο τοίχο· η '
+        'μακρινή πόρτα μένει', () async {
+      await controller.addOpenings([
+        (wallId: thinId, start: 400, end: 480),
+        (wallId: thickId, start: 100, end: 180),
+      ]);
+      await controller.addOpening(thinId, 800, 880);
+      final thickDoor = (await repo.listElements(1)).firstWhere(
+        (e) => e.kind == FloorPlanElementKind.opening && e.parentId == thickId,
+      );
+
+      controller.setTool(FloorPlanTool.select);
+      controller.select(thickDoor.id);
+      await controller.deleteSelected();
+
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 800.0, end: 880.0),
+      ]);
+      await controller.undo();
+      expect(await stored(FloorPlanElementKind.opening), 3);
+    });
+
+    test('αλλαγή μεγέθους: αλλάζουν και οι δύο· όταν μικρύνει έξω από τον '
+        'παχύ, η πόρτα του παχιού φεύγει', () async {
+      await controller.addOpenings([
+        (wallId: thinId, start: 400, end: 480),
+        (wallId: thickId, start: 100, end: 180),
+      ]);
+      int thickDoorId() => controller.elements
+          .firstWhere(
+            (e) =>
+                e.kind == FloorPlanElementKind.opening && e.parentId == thickId,
+          )
+          .id;
+
+      controller.previewOpeningEnd(thickDoorId(), 1, const Offset(700, 0));
+      await controller.commitOpeningResize();
+      List<({double start, double end})> onWall(int wall) => storedOpenings([
+        for (final e in controller.elements)
+          if (e.parentId == wall) e,
+      ]);
+      expect(onWall(thinId), [(start: 400.0, end: 700.0)]);
+      expect(onWall(thickId), [(start: 100.0, end: 300.0)]);
+
+      final thinDoorId = controller.elements
+          .firstWhere(
+            (e) =>
+                e.kind == FloorPlanElementKind.opening && e.parentId == thinId,
+          )
+          .id;
+      controller.previewOpeningEnd(thinDoorId, 0, const Offset(640, 0));
+      await controller.commitOpeningResize();
+      // Το ελάχιστο πλάτος (90) κρατά την πόρτα στα 610–700: έξω από τον παχύ.
+      expect(onWall(thinId), [(start: 610.0, end: 700.0)]);
+      expect(onWall(thickId), isEmpty);
+
+      await controller.undo();
+      expect(onWall(thickId), [(start: 100.0, end: 300.0)]);
+      expect(errors, isEmpty);
+    });
+  });
+
+  group('Αλλαγή μεγέθους πόρτας', () {
+    late int wallId;
+
+    setUp(() async {
+      await controller.addWall(Offset.zero, const Offset(500, 0));
+      wallId = controller.wallSegments.single.id!;
+    });
+
+    int doorAt(double start) => controller.elements
+        .firstWhere(
+          (e) =>
+              e.kind == FloorPlanElementKind.opening && e.points[0].dx == start,
+        )
+        .id;
+
+    test('κινείται μόνο η άκρη που σύρθηκε, και μία αναίρεση την '
+        'επαναφέρει', () async {
+      await controller.addOpening(wallId, 100, 190);
+      controller.previewOpeningEnd(doorAt(100), 1, const Offset(250, 30));
+      await controller.commitOpeningResize();
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 100.0, end: 250.0),
+      ]);
+
+      await controller.undo();
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 100.0, end: 190.0),
+      ]);
+    });
+
+    test('ούτε κάτω από το ελάχιστο πλάτος ούτε έξω από τον τοίχο', () async {
+      controller.minDoorWidthCm = 80;
+      await controller.addOpening(wallId, 100, 250);
+      controller.previewOpeningEnd(doorAt(100), 1, const Offset(101, 0));
+      await controller.commitOpeningResize();
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 100.0, end: 180.0),
+      ]);
+
+      controller.previewOpeningEnd(doorAt(100), 0, const Offset(-300, 0));
+      await controller.commitOpeningResize();
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 0.0, end: 180.0),
+      ]);
+    });
+
+    test('δεν περνά μέσα από κάθετο τοίχο: σταματά στην παρειά του', () async {
+      await controller.addWall(const Offset(300, -100), const Offset(300, 100));
+      await controller.addOpening(wallId, 100, 190);
+      controller.previewOpeningEnd(doorAt(100), 1, const Offset(450, 0));
+      await controller.commitOpeningResize();
+      // Τοίχος 15 εκ. στο 300: η παρειά του στο 292,5.
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 100.0, end: 292.5),
+      ]);
+    });
+
+    test('πόρτα που μεγαλώνει ως τη διπλανή γίνεται μία μαζί της', () async {
+      await controller.addOpening(wallId, 100, 150);
+      await controller.addOpening(wallId, 300, 350);
+      controller.previewOpeningEnd(doorAt(100), 1, const Offset(320, 0));
+      await controller.commitOpeningResize();
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 100.0, end: 350.0),
+      ]);
+      expect(errors, isEmpty);
+    });
+
+    test('με το ποντίκι: η επιλεγμένη πόρτα δείχνει λαβές στις άκρες της, και '
+        'το σύρσιμο μιας λαβής αλλάζει το μέγεθος', () async {
+      await controller.addOpening(wallId, 100, 190);
+      const view = FloorPlanViewTransform(
+        pixelsPerCm: 1,
+        rotationRadians: 0,
+        origin: Offset.zero,
+      );
+      final select = FloorPlanSelectInteraction(controller);
+      controller.setTool(FloorPlanTool.select);
+      controller.select(doorAt(100));
+      expect(select.openingEndHandles(view), [
+        const Offset(100, 0),
+        const Offset(190, 0),
+      ]);
+
+      select.down(const Offset(190, 2), view);
+      select.move(const Offset(260, 2), view, dragged: true, freeAngle: false);
+      await select.up(
+        const Offset(260, 2),
+        view,
+        dragged: true,
+        additive: false,
+      );
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 100.0, end: 260.0),
+      ]);
+    });
+
+    test('η προεπισκόπηση που ακυρώνεται δεν γράφει τίποτα', () async {
+      await controller.addOpening(wallId, 100, 190);
+      controller.previewOpeningEnd(doorAt(100), 1, const Offset(400, 0));
+      controller.cancelPreview();
+      await controller.commitOpeningResize();
+      expect(storedOpenings(await repo.listElements(1)), [
+        (start: 100.0, end: 190.0),
+      ]);
+    });
+  });
+
+  test('στοιβαγμένες πόρτες από παλιότερη σχεδίαση ενώνονται μόλις ανοίξει '
+      'ο όροφος', () async {
+    await controller.addWall(Offset.zero, const Offset(500, 0));
+    final wallId = controller.wallSegments.single.id!;
+    for (final range in const [
+      (100.0, 190.0),
+      (100.0, 190.0),
+      (180.0, 220.0),
+    ]) {
+      await repo.insertElement(
+        FloorPlanElement(
+          id: 0,
+          floorId: 1,
+          kind: FloorPlanElementKind.opening,
+          points: [Offset(range.$1, 0), Offset(range.$2, 0)],
+          parentId: wallId,
+        ),
+      );
+    }
+
+    final reopened = FloorPlanEditorController(
+      floorId: 1,
+      repository: repo,
+      onError: errors.add,
+    );
+    addTearDown(reopened.dispose);
+    await reopened.load();
+
+    expect(storedOpenings(await repo.listElements(1)), [
+      (start: 100.0, end: 220.0),
+    ]);
+    expect(reopened.openingsByWall[wallId], hasLength(1));
+    expect(reopened.canUndo, isFalse);
+    expect(errors, isEmpty);
+  });
 
   test(
     'αλλαγή χώρου σε άλλο τμήμα: η αναίρεση επαναφέρει το προηγούμενο',
@@ -384,7 +681,6 @@ void main() {
     late int deskKind;
 
     setUp(() async {
-      await migrateDatabaseToV71(db);
       objects = FloorPlanObjectsRepository(db);
       await objects.addKind(
         name: 'Εκτυπωτής',
@@ -727,18 +1023,6 @@ void main() {
         editor.catalog[(type, id)]!;
 
     setUp(() async {
-      for (final table in [
-        kCreateDepartmentsTable,
-        kCreateUsersTable,
-        kCreatePhonesTable,
-        kCreateDepartmentPhonesTable,
-        kCreateEquipmentTable,
-        kCreateUserPhonesTable,
-        kCreateUserEquipmentTable,
-      ]) {
-        await db.execute(table);
-      }
-      await migrateDatabaseToV71(db);
       await db.insert('users', {
         'id': 10,
         'last_name': 'Παπαδόπουλος',
@@ -901,7 +1185,6 @@ void main() {
     late int upsKind;
 
     setUp(() async {
-      await migrateDatabaseToV74(db);
       objects = FloorPlanObjectsRepository(db);
       for (final (name, symbol) in const [
         ('Καμπίνα', FloorPlanSymbol.cabinet),
@@ -1104,7 +1387,6 @@ void main() {
     late int switchKind;
 
     setUp(() async {
-      await migrateDatabaseToV74(db);
       objects = FloorPlanObjectsRepository(db);
       ports = FloorPlanPortsRepository(db);
       await objects.addKind(
@@ -1347,7 +1629,6 @@ void main() {
     late int panelKind;
 
     setUp(() async {
-      await migrateDatabaseToV75(db);
       objects = FloorPlanObjectsRepository(db);
       ports = FloorPlanPortsRepository(db);
       Future<int> kind(String name, FloorPlanSymbol symbol) async {
@@ -1537,7 +1818,6 @@ void main() {
     late int printerKind;
 
     setUp(() async {
-      await migrateDatabaseToV74(db);
       objects = FloorPlanObjectsRepository(db);
       ports = FloorPlanPortsRepository(db);
       Future<int> kind(String name, FloorPlanSymbol symbol) async {
@@ -1689,7 +1969,6 @@ void main() {
     late int cabinetKind;
 
     setUp(() async {
-      await migrateDatabaseToV74(db);
       objects = FloorPlanObjectsRepository(db);
       ports = FloorPlanPortsRepository(db);
       Future<int> kind(String name, FloorPlanSymbol symbol) async {

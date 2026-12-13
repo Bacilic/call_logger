@@ -63,29 +63,26 @@ void main() {
   });
 
   group('φρουρός σύνδεσης Lansweeper', () {
-    test(
-      'μια οθόνη που απλώς παρακολουθεί την κατάσταση παίρνει απάντηση, χωρίς να ζητήσει έλεγχο',
-      () async {
-        final container = makeContainer();
+    test('μια οθόνη που απλώς παρακολουθεί την κατάσταση παίρνει απάντηση, χωρίς να ζητήσει έλεγχο', () async {
+      final container = makeContainer();
 
-        // Ό,τι ακριβώς κάνει κάθε οθόνη που κρίνει από τη σύνδεση: ένα watch.
-        // Πριν από τη διόρθωση, αυτό γεννούσε φρουρό στο «ελέγχω» που δεν τον
-        // ξυπνούσε ποτέ κανείς — και η Άμεση Καταχώρηση έμενε κλειδωμένη.
-        container.listen(
-          lansweeperConnectionProbeProvider,
-          (_, _) {},
-          fireImmediately: true,
-        );
+      // Ό,τι ακριβώς κάνει κάθε οθόνη που κρίνει από τη σύνδεση: ένα watch.
+      // Πριν από τη διόρθωση, αυτό γεννούσε φρουρό στο «ελέγχω» που δεν τον
+      // ξυπνούσε ποτέ κανείς — και η Άμεση Καταχώρηση έμενε κλειδωμένη.
+      container.listen(
+        lansweeperConnectionProbeProvider,
+        (_, _) {},
+        fireImmediately: true,
+      );
 
-        await Future<void>.delayed(const Duration(milliseconds: 150));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
 
-        expect(
-          container.read(lansweeperConnectionProbeProvider),
-          isA<LansweeperConnectionAvailable>(),
-        );
-        expect(_SlowProbeNotifier.runs, 1);
-      },
-    );
+      expect(
+        container.read(lansweeperConnectionProbeProvider),
+        isA<LansweeperConnectionAvailable>(),
+      );
+      expect(_SlowProbeNotifier.runs, 1);
+    });
 
     test('δεύτερος ακροατής δεν ξεκινά δεύτερο έλεγχο', () async {
       final container = makeContainer();

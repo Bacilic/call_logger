@@ -155,9 +155,8 @@ void main() {
         createCoordinator: () => coordinator,
         createTrace: () async => ShutdownTraceService(
           workingDirectory: logsDir.path,
-          appendRecord: CrashLogService(
-            logsDirectory: logsDir.path,
-          ).appendRecord,
+          appendRecord: CrashLogService(logsDirectory: logsDir.path)
+              .appendRecord,
         ),
         presenter: _RecordingPresenter(log),
       ).run();

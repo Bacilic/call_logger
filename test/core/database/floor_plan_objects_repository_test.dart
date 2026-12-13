@@ -3,7 +3,7 @@
 //
 //   flutter test test/core/database/floor_plan_objects_repository_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/floor_plan_objects_repository.dart';
 import 'package:call_logger/core/database/floor_plan_repository.dart';
 import 'package:call_logger/core/models/floor_plan_object.dart';
@@ -21,10 +21,7 @@ void main() {
   setUp(() async {
     initSqfliteFfiForTests();
     db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-    await migrateDatabaseToV69(db);
-    // Η τρέχουσα μορφή: η διαγραφή ορόφου αγγίζει και τους πίνακες δικτύου και
-    // τις εικόνες πατρόν.
-    await migrateDatabaseToV82(db);
+    await applyDatabaseV1Schema(db);
     repo = FloorPlanObjectsRepository(db);
   });
 
@@ -45,17 +42,7 @@ void main() {
     return kinds.firstWhere((k) => k.kind.name == name).kind.id;
   }
 
-  group('Αναβάθμιση v71', () {
-    test('ξανατρέχει χωρίς να σβήσει όσα ορίστηκαν', () async {
-      await repo.addKind(
-        name: 'Εκτυπωτής',
-        symbol: FloorPlanSymbol.printer,
-        hasPorts: true,
-      );
-      await migrateDatabaseToV71(db);
-      expect(await repo.listKinds(), hasLength(1));
-    });
-
+  group('Θέσεις και όροφοι', () {
     test(
       'τηλέφωνο και εξοπλισμός παίρνουν μία θέση, ο υπάλληλος πολλές',
       () async {
@@ -354,36 +341,6 @@ void main() {
       );
       expect((await repo.listKinds()).single.kind.showInfo, isTrue);
     });
-
-    test('αναβάθμιση v73: τα υπάρχοντα είδη συνεχίζουν να δείχνουν '
-        'πληροφορίες', () async {
-      final old = await openDatabase(
-        inMemoryDatabasePath,
-        singleInstance: false,
-      );
-      addTearDown(old.close);
-      await old.execute('''
-        CREATE TABLE building_map_object_kinds (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          name_key TEXT NOT NULL UNIQUE,
-          symbol TEXT NOT NULL,
-          has_ports INTEGER NOT NULL DEFAULT 0
-        )
-      ''');
-      await old.insert('building_map_object_kinds', {
-        'name': 'Εκτυπωτής',
-        'name_key': 'εκτυπωτησ',
-        'symbol': 'printer',
-      });
-
-      await migrateDatabaseToV73(old);
-      await migrateDatabaseToV73(old);
-
-      // Σκέτη ανάγνωση: το αποθετήριο ζητά και τις στήλες νεότερων εκδόσεων.
-      final kinds = await old.query('building_map_object_kinds');
-      expect(kinds.single['show_info'], 1);
-    });
   });
 
   group('Τα σύμβολα της καμπίνας διακομιστών (13/11)', () {
@@ -453,160 +410,10 @@ void main() {
         expect(kinds['UPS δικτύου']!.hasNetwork, isTrue);
       },
     );
-
-    test('αναβάθμιση: τα παθητικά είδη χάνουν τα πεδία, εκτός αν κάποια '
-        'συσκευή τους έχει ήδη γραμμένη IP', () async {
-      // Η βάση όπως ήταν πριν από τη v78.
-      await db.execute(
-        'ALTER TABLE building_map_object_kinds DROP COLUMN has_network',
-      );
-      await db.execute(
-        'ALTER TABLE building_map_objects DROP COLUMN port_separator',
-      );
-      Future<int> kind(String name, String symbol) => db.insert(
-        'building_map_object_kinds',
-        {'name': name, 'name_key': name, 'symbol': symbol},
-      );
-      final empty = await kind('Patch', 'patch_panel');
-      final withIp = await kind('Patch με IP', 'patch_panel');
-      final sw = await kind('Switch', 'switch');
-      await db.update(
-        'building_map_object_kinds',
-        {'has_ports': 1},
-        where: 'id = ?',
-        whereArgs: [sw],
-      );
-      final printer = await kind('Εκτυπωτής', 'printer');
-      await db.insert('building_map_objects', {
-        'kind_id': withIp,
-        'floor_id': 1,
-        'x': 0,
-        'y': 0,
-        'ip': '10.10.1.5',
-      });
-
-      await migrateDatabaseToV82(db);
-      await migrateDatabaseToV82(db);
-
-      final kinds = await repo.kinds();
-      expect(kinds[empty]!.hasNetwork, isFalse);
-      expect(kinds[withIp]!.hasNetwork, isTrue);
-      expect(kinds[sw]!.hasNetwork, isTrue);
-      // Χωρίς θύρες και χωρίς γραμμένη IP: «καμία σύνδεση», όχι «ασύρματο».
-      expect(kinds[printer]!.hasNetwork, isFalse);
-      // Το διαχωριστικό ξεκινά κενό: η εφαρμογή διαλέγει μόνη της.
-      final object = (await repo.listObjects(1)).single;
-      expect(object.portSeparator, isNull);
-      // v79: ό,τι υπήρχε κρατά την αρίθμηση από πάνω.
-      expect(object.rackFromBottom, isFalse);
-      // v82: μοντέλο και σελίδα Lansweeper ξεκινούν κενά.
-      expect(object.model, isNull);
-      expect(object.lansweeperAssetId, isNull);
-    });
   });
 
   group('Δίκτυο (v74)', () {
-    test(
-      'αναβάθμιση ως τη v75: τα υπάρχοντα αντικείμενα μένουν εκτός καμπίνας, '
-      'και ξανατρέχει χωρίς παρενέργειες',
-      () async {
-        final old = await openDatabase(
-          inMemoryDatabasePath,
-          singleInstance: false,
-        );
-        addTearDown(old.close);
-        await old.execute('''
-        CREATE TABLE building_map_objects (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          floor_id INTEGER NOT NULL,
-          kind_id INTEGER NOT NULL,
-          x REAL NOT NULL,
-          y REAL NOT NULL,
-          width REAL,
-          height REAL,
-          rotation_degrees REAL NOT NULL DEFAULT 0,
-          name TEXT,
-          ip TEXT,
-          lansweeper_name TEXT,
-          notes TEXT,
-          cabinet_id INTEGER
-        )
-      ''');
-        await old.insert('building_map_objects', {
-          'floor_id': 1,
-          'kind_id': 1,
-          'x': 10,
-          'y': 20,
-          'name': 'ΕΚΤ-01',
-        });
-
-        await migrateDatabaseToV75(old);
-        await migrateDatabaseToV75(old);
-        // Η ανάγνωση ζητά τις σημερινές στήλες του πίνακα.
-        await migrateDatabaseToV82(old);
-
-        final object = (await FloorPlanObjectsRepository(old).listObjects(1))
-            .single;
-        expect(object.name, 'ΕΚΤ-01');
-        expect((object.inCabinet, object.rackU), (false, null));
-      },
-    );
-
-    test('αναβάθμιση v80: οι υπάρχουσες θύρες μένουν στην πρώτη ομάδα, και ο '
-        'αριθμός γίνεται μοναδικός μέσα στην ομάδα', () async {
-      final old = await openDatabase(
-        inMemoryDatabasePath,
-        singleInstance: false,
-      );
-      addTearDown(old.close);
-      await migrateDatabaseToV69(old);
-      await migrateDatabaseToV79(old);
-      await old.insert('building_map_ports', {'object_id': 7, 'number': 1});
-
-      await migrateDatabaseToV80(old);
-      await migrateDatabaseToV80(old);
-
-      final port = (await old.query('building_map_ports')).single;
-      expect(port['group_index'], 0);
-      // Η ομάδα των uplink ξαναμετρά από το 1…
-      await old.insert('building_map_ports', {
-        'object_id': 7,
-        'group_index': 1,
-        'number': 1,
-      });
-      // …αλλά μέσα στην ίδια ομάδα ο αριθμός μένει μοναδικός.
-      expect(
-        () => old.insert('building_map_ports', {
-          'object_id': 7,
-          'group_index': 0,
-          'number': 1,
-        }),
-        throwsA(isA<DatabaseException>()),
-      );
-    });
-
-    test(
-      'αναβάθμιση v81: τα υπάρχοντα καλώδια μένουν χωρίς τύπο, δηλαδή Cat 5e',
-      () async {
-        final old = await openDatabase(
-          inMemoryDatabasePath,
-          singleInstance: false,
-        );
-        addTearDown(old.close);
-        await migrateDatabaseToV69(old);
-        await migrateDatabaseToV80(old);
-        await old.insert('building_map_cables', {'id': 3});
-
-        await migrateDatabaseToV82(old);
-        await migrateDatabaseToV82(old);
-
-        final cable = (await old.query('building_map_cables')).single;
-        expect(cable['cable_type'], isNull);
-      },
-    );
-
     test('κάθε πλευρά θύρας δέχεται ένα μόνο καλώδιο', () async {
-      await migrateDatabaseToV74(db);
       await db.insert('building_map_cable_ends', {
         'cable_id': 1,
         'port_id': 5,
@@ -628,7 +435,6 @@ void main() {
     });
 
     test('η θέση και το ύψος σε U γράφονται και διαβάζονται', () async {
-      await migrateDatabaseToV74(db);
       final id = await repo.insertObject(
         const FloorPlanObject(
           id: 0,
@@ -646,7 +452,6 @@ void main() {
 
     test('διαγραφή καμπίνας παίρνει μαζί ό,τι έχει μέσα, και τα επιστρέφει '
         'για την αναίρεση', () async {
-      await migrateDatabaseToV74(db);
       final cabinet = await insertObject(kindId: 1, floorId: 1);
       final inside = await db.insert('building_map_objects', {
         'kind_id': 2,
@@ -666,7 +471,6 @@ void main() {
 
     test('η διαγραφή ορόφου σβήνει τις θύρες και τα καλώδιά του, όχι των '
         'άλλων ορόφων', () async {
-      await migrateDatabaseToV74(db);
       final here = await insertObject(kindId: 1, floorId: 1);
       final there = await insertObject(kindId: 1, floorId: 2);
       final portHere = await db.insert('building_map_ports', {

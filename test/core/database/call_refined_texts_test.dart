@@ -10,7 +10,6 @@ import 'dart:io';
 import 'package:call_logger/core/database/calls_lansweeper_repository.dart';
 import 'package:call_logger/core/database/calls_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/utils/search_text_normalizer.dart';
 import 'package:call_logger/features/calls/models/call_refined_source.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -314,55 +313,6 @@ void main() {
         ),
         isTrue,
       );
-    });
-  });
-
-  group('μετάπτωση v43', () {
-    Future<void> simulateV42Column() async {
-      final info = await db.rawQuery('PRAGMA table_info(calls)');
-      final names = info.map((r) => r['name'] as String).toSet();
-      if (!names.contains('issue_refined')) {
-        await db.execute('ALTER TABLE calls ADD COLUMN issue_refined TEXT');
-      }
-    }
-
-    Future<Set<String>> callColumns() async {
-      final info = await db.rawQuery('PRAGMA table_info(calls)');
-      return info.map((r) => r['name'] as String).toSet();
-    }
-
-    test('το καθαρό κείμενο κερδίζει, η στήλη πέφτει, το ευρετήριο '
-        'ξαναχτίζεται', () async {
-      await simulateV42Column();
-      final refined = await insertCall();
-      final plain = await insertCall(issue: 'Δεν στέλνει email');
-      await db.update(
-        'calls',
-        {'issue_refined': _kRefinedProblem},
-        where: 'id = ?',
-        whereArgs: [refined],
-      );
-
-      await migrateDatabaseToV43(db);
-
-      expect(await callColumns(), isNot(contains('issue_refined')));
-      expect((await readCall(refined))['issue'], _kRefinedProblem);
-      // Κλήση χωρίς καθαρό κείμενο: η Περιγραφή της μένει όπως ήταν.
-      expect((await readCall(plain))['issue'], 'Δεν στέλνει email');
-      // Το ευρετήριο δείχνει το νέο κείμενο, όχι το πρόχειρο.
-      final found = await calls.getHistoryCalls(keyword: 'ετικετων');
-      expect(found, hasLength(1));
-      expect(found.single['id'], refined);
-      expect(await calls.getHistoryCalls(keyword: 'μπαρκοτιερα'), isEmpty);
-    });
-
-    test('ξανατρέχει αζήμια σε βάση που έχει ήδη μεταφερθεί', () async {
-      await simulateV42Column();
-      await migrateDatabaseToV43(db);
-
-      await migrateDatabaseToV43(db);
-
-      expect(await callColumns(), isNot(contains('issue_refined')));
     });
   });
 }

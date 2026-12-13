@@ -8,11 +8,11 @@ import 'user_delete_equipment_policy.dart';
 import 'user_delete_phone_policy.dart';
 import 'audit_service.dart';
 import 'calls_search_index.dart';
-import 'database_helper.dart';
 import 'directory_audit_helpers.dart';
 import 'department_repository.dart';
 import 'directory_support.dart';
 import '../utils/display_text_sort.dart';
+import 'audit_action_labels.dart';
 
 /// Persistence χρηστών (`users`, `user_phones`, `user_equipment`).
 ///
@@ -815,7 +815,7 @@ class UserRepository {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionDelete,
+        action: kAuditActionDelete,
         userPerforming: user,
         details: DirectorySupport.mergeAuditDetailLines(
           'users id=$id',
@@ -888,7 +888,7 @@ class UserRepository {
         );
         await AuditService.log(
           txn,
-          action: DatabaseHelper.auditActionRestore,
+          action: kAuditActionRestore,
           userPerforming: user,
           details: 'users id=$id',
           entityType: AuditEntityTypes.user,

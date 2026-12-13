@@ -69,92 +69,86 @@ Future<ProviderContainer> _containerWithSharedPhoneOwners({
 
 void main() {
   group('κοινόχρηστο τηλέφωνο · διατήρηση δεμένου καλούντα', () {
-    test(
-      'α) προ-επιλεγμένος κάτοχος + lookup τηλεφώνου → διατήρηση, χωρίς ασάφεια/προειδοποίηση',
-      () async {
-        final container = await _containerWithSharedPhoneOwners();
-        addTearDown(container.dispose);
-        final n = container.read(callSmartEntityProvider.notifier);
-        final owner = LookupService.instance.findUsersByPhone(_kPhone).first;
+    test('α) προ-επιλεγμένος κάτοχος + lookup τηλεφώνου → διατήρηση, χωρίς ασάφεια/προειδοποίηση', () async {
+      final container = await _containerWithSharedPhoneOwners();
+      addTearDown(container.dispose);
+      final n = container.read(callSmartEntityProvider.notifier);
+      final owner = LookupService.instance.findUsersByPhone(_kPhone).first;
 
-        n.setCaller(owner);
-        expect(
-          container.read(callSmartEntityProvider).selectedCaller?.id,
-          owner.id,
-        );
+      n.setCaller(owner);
+      expect(
+        container.read(callSmartEntityProvider).selectedCaller?.id,
+        owner.id,
+      );
 
-        // setPhone (όχι updatePhone): όπως όταν το τηλέφωνο έχει ήδη οριστεί
-        // από autofill εξοπλισμού και μετά τρέχει μόνο το lookup.
-        n.setPhone(_kPhone);
-        n.performPhoneLookup(_kPhone);
-        final s = container.read(callSmartEntityProvider);
+      // setPhone (όχι updatePhone): όπως όταν το τηλέφωνο έχει ήδη οριστεί
+      // από autofill εξοπλισμού και μετά τρέχει μόνο το lookup.
+      n.setPhone(_kPhone);
+      n.performPhoneLookup(_kPhone);
+      final s = container.read(callSmartEntityProvider);
 
-        expect(
-          s.selectedCaller?.id,
-          owner.id,
-          reason: greekExpectMsg(
-            'Ο ήδη δεμένος κάτοχος πρέπει να διατηρείται μετά το lookup τηλεφώνου',
-          ),
-        );
-        expect(
-          s.isPhoneAmbiguous,
-          isFalse,
-          reason: greekExpectMsg(
-            'Δεν πρέπει να εμφανίζεται ασάφεια τηλεφώνου όταν ο δεμένος είναι κάτοχος',
-          ),
-        );
-        expect(s.callerCandidates, isEmpty);
-        expect(
-          _hasCallerNotFoundWarning(s),
-          isFalse,
-          reason: greekExpectMsg(
-            'Δεν πρέπει να εμφανίζεται «Ο καλούντας δεν βρέθηκε στη βάση»',
-          ),
-        );
-      },
-    );
+      expect(
+        s.selectedCaller?.id,
+        owner.id,
+        reason: greekExpectMsg(
+          'Ο ήδη δεμένος κάτοχος πρέπει να διατηρείται μετά το lookup τηλεφώνου',
+        ),
+      );
+      expect(
+        s.isPhoneAmbiguous,
+        isFalse,
+        reason: greekExpectMsg(
+          'Δεν πρέπει να εμφανίζεται ασάφεια τηλεφώνου όταν ο δεμένος είναι κάτοχος',
+        ),
+      );
+      expect(s.callerCandidates, isEmpty);
+      expect(
+        _hasCallerNotFoundWarning(s),
+        isFalse,
+        reason: greekExpectMsg(
+          'Δεν πρέπει να εμφανίζεται «Ο καλούντας δεν βρέθηκε στη βάση»',
+        ),
+      );
+    });
 
-    test(
-      'β) τμήμα → εξοπλισμός (δεσμός καλούντα) → lookup τηλεφώνου → καμία προειδοποίηση',
-      () async {
-        final eq = EquipmentModel(id: 100, code: _kEqCode);
-        final container = await _containerWithSharedPhoneOwners(
-          equipment: [eq],
-          userToEquipmentIds: {
-            10: [100],
-          },
-        );
-        addTearDown(container.dispose);
-        final n = container.read(callSmartEntityProvider.notifier);
+    test('β) τμήμα → εξοπλισμός (δεσμός καλούντα) → lookup τηλεφώνου → καμία προειδοποίηση', () async {
+      final eq = EquipmentModel(id: 100, code: _kEqCode);
+      final container = await _containerWithSharedPhoneOwners(
+        equipment: [eq],
+        userToEquipmentIds: {
+          10: [100],
+        },
+      );
+      addTearDown(container.dispose);
+      final n = container.read(callSmartEntityProvider.notifier);
 
-        n.updateDepartmentText(_kDeptAName);
-        n.performEquipmentLookupByCode(_kEqCode);
-        final afterEq = container.read(callSmartEntityProvider);
-        expect(
-          afterEq.selectedCaller?.id,
-          10,
-          reason: greekExpectMsg(
-            'Ο εξοπλισμός πρέπει να δεσμεύει τον μοναδικό κάτοχο',
-          ),
-        );
-        expect(afterEq.selectedEquipment?.id, 100);
+      n.updateDepartmentText(_kDeptAName);
+      n.performEquipmentLookupByCode(_kEqCode);
+      final afterEq = container.read(callSmartEntityProvider);
+      expect(
+        afterEq.selectedCaller?.id,
+        10,
+        reason: greekExpectMsg(
+          'Ο εξοπλισμός πρέπει να δεσμεύει τον μοναδικό κάτοχο',
+        ),
+      );
+      expect(afterEq.selectedEquipment?.id, 100);
 
-        n.setPhone(_kPhone);
-        n.performPhoneLookup(_kPhone);
-        final s = container.read(callSmartEntityProvider);
+      n.setPhone(_kPhone);
+      n.performPhoneLookup(_kPhone);
+      final s = container.read(callSmartEntityProvider);
 
-        expect(s.selectedCaller?.id, 10);
-        expect(s.selectedEquipment?.id, 100);
-        expect(s.isPhoneAmbiguous, isFalse);
-        expect(
-          _hasCallerNotFoundWarning(s),
-          isFalse,
-          reason: greekExpectMsg(
-            'Μετά εξοπλισμό + κοινόχρηστο τηλέφωνο δεν πρέπει να υπάρχει προειδοποίηση',
-          ),
-        );
-      },
-    );
+      expect(s.selectedCaller?.id, 10);
+      expect(s.selectedEquipment?.id, 100);
+      expect(s.isPhoneAmbiguous, isFalse);
+      expect(
+        _hasCallerNotFoundWarning(s),
+        isFalse,
+        reason: greekExpectMsg(
+          'Μετά εξοπλισμό + κοινόχρηστο τηλέφωνο δεν πρέπει να υπάρχει προειδοποίηση',
+        ),
+      );
+    });
 
     test(
       'γ) κενή φόρμα + lookup κοινόχρηστου → υποψήφιοι και isPhoneAmbiguous',

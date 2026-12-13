@@ -29,7 +29,7 @@ String _recentCallsHistorySearchKeyword(UserModel user) {
 
 String _recentCallsListClipboardText(UserModel user, List<CallModel> calls) {
   final name = (user.name ?? '').trim().isEmpty ? '—' : user.name!.trim();
-  final buf = StringBuffer()..writeln('Πρόσφατο ιστορικό Υπαλλήλου: $name');
+  final buf = StringBuffer()..writeln('Πρόσφατο Ιστορικό Υπαλλήλου: $name');
   for (final c in calls) {
     // Ό,τι αντιγράφεται είναι ό,τι διαβάζεται: η ίδια συνάρτηση κρίνει και τα
     // δύο, ώστε η επικόλληση να μη δείχνει άλλο κείμενο από την οθόνη.
@@ -135,7 +135,7 @@ class RecentCallsList extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                'Πρόσφατο ιστορικό Υπαλλήλου',
+                                'Πρόσφατο Ιστορικό Υπαλλήλου',
                                 style: theme.textTheme.titleSmall,
                               ),
                             ),
@@ -159,15 +159,14 @@ class RecentCallsList extends ConsumerWidget {
                                       ),
                                     );
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Το κείμενο αντιγράφηκε στο πρόχειρο.',
-                                          ),
-                                        ),
-                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Το κείμενο αντιγράφηκε στο πρόχειρο',
+                                              ),
+                                            ),
+                                          );
                                     }
                                   case _RecentCallsTitleMenu.openHistory:
                                     final messenger = ScaffoldMessenger.of(
@@ -197,7 +196,7 @@ class RecentCallsList extends ConsumerWidget {
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                     leading: Icon(Icons.copy),
-                                    title: Text('Αντιγραφή κειμένου'),
+                                    title: Text('Αντιγραφή Κειμένου'),
                                     subtitle: Text(
                                       'Αντιγράφει τις γραμμές της λίστας για επικόλληση',
                                       style: TextStyle(fontSize: 12),
@@ -210,7 +209,7 @@ class RecentCallsList extends ConsumerWidget {
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                     leading: Icon(Icons.history),
-                                    title: Text('Μετάβαση στο ιστορικό'),
+                                    title: Text('Μετάβαση στο Ιστορικό'),
                                     subtitle: Text(
                                       'Φίλτρο αναζήτησης με όνομα ή τηλέφωνο',
                                       style: TextStyle(fontSize: 12),

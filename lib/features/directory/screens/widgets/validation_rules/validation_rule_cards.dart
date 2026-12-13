@@ -16,8 +16,9 @@ import 'validation_rule_widgets.dart';
 
 /// Πώς περιγράφεται μια αλλαγή κανόνα: τι άγγιξε ο χρήστης, πάνω σε ό,τι
 /// είναι αποθηκευμένο εκείνη τη στιγμή.
-typedef ValidationRuleChange =
-    CatalogValidationRules Function(CatalogValidationRules current);
+typedef ValidationRuleChange = CatalogValidationRules Function(
+  CatalogValidationRules current,
+);
 
 /// Τα όρια των ρυθμιζόμενων αριθμών.
 ///

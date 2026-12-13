@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../calls/screens/widgets/category_autocomplete_field.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -109,6 +112,10 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
   /// Ο υπεύθυνος της εκκρεμότητας· `null` = «Χωρίς ανάθεση» (μένει σε όποιον
   /// την άνοιξε).
   int? _assignedOperatorId;
+
+  /// Η κατηγορία της εκκρεμότητας — από την κοινή λίστα των κλήσεων.
+  int? _categoryId;
+  String? _categoryText;
   late DateTime _dueDate;
   bool _userPickedDue = false;
 
@@ -161,6 +168,8 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
     _snoozeReasonController = SpellCheckController();
     _priority = t == null ? 0 : t.priority;
     _assignedOperatorId = t?.assignedOperatorId;
+    _categoryId = t?.categoryId;
+    _categoryText = t?.categoryLabel;
     _userPickedDue = t != null;
     _dueDate =
         t?.dueDateTime ??
@@ -315,6 +324,8 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
           phoneText: phoneText,
           departmentText: trimOrNull(entityState.departmentText),
           equipmentText: trimOrNull(entityState.equipmentText),
+          categoryId: _categoryId,
+          categoryText: _categoryText,
         ) ??
         Task(
           title: title,
@@ -328,6 +339,8 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
           phoneText: phoneText,
           departmentText: trimOrNull(entityState.departmentText),
           equipmentText: trimOrNull(entityState.equipmentText),
+          categoryId: _categoryId,
+          categoryText: _categoryText,
           origin: Task.originManualFab,
         );
 
@@ -357,8 +370,8 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
     if (!_isClosedTask) return 'Αποθήκευση';
     return switch (_closedMode) {
       ClosedTaskSaveMode.stayClosed => 'Αποθήκευση',
-      ClosedTaskSaveMode.reopen => 'Αποθήκευση και άνοιγμα',
-      ClosedTaskSaveMode.snoozeAgain => 'Αποθήκευση και αναβολή',
+      ClosedTaskSaveMode.reopen => 'Αποθήκευση και Άνοιγμα',
+      ClosedTaskSaveMode.snoozeAgain => 'Αποθήκευση και Αναβολή',
       ClosedTaskSaveMode.recreate => 'Δημιουργία νέας εκκρεμότητας',
     };
   }
@@ -431,7 +444,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
         border: OutlineInputBorder(),
       ),
       items: [
-        const DropdownMenuItem<int?>(value: null, child: Text('Χωρίς ανάθεση')),
+        const DropdownMenuItem<int?>(value: null, child: Text('Χωρίς Ανάθεση')),
         for (final operator in operators)
           DropdownMenuItem<int?>(
             value: operator.id,
@@ -537,8 +550,8 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
     if (_priorityEnabled) return field;
     return CompactTooltip(
       message:
-          'Η προτεραιότητα αφορά εκκρεμότητα που θα ξανανοίξει — σε '
-          '«Παραμένει ολοκληρωμένη» δεν αλλάζει.',
+          'Η προτεραιότητα αφορά εκκρεμότητα που θα ανοίξει ξανά — με την '
+          'επιλογή «Παραμένει Ολοκληρωμένη» δεν αλλάζει',
       waitDuration: const Duration(milliseconds: 400),
       child: field,
     );
@@ -590,8 +603,8 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
         children: [
           Text(
             widget.task == null
-                ? 'Νέα εκκρεμότητα'
-                : 'Επεξεργασία εκκρεμότητας',
+                ? 'Νέα Εκκρεμότητα'
+                : 'Επεξεργασία Εκκρεμότητας',
           ),
           if (statusChip != null) ...[const SizedBox(width: 10), statusChip],
         ],
@@ -664,7 +677,8 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                                         Icons.clear,
                                         color: theme.colorScheme.error,
                                       ),
-                                      tooltip: 'Καθαρισμός πεδίων καλούντα',
+                                      tooltip:
+                                          'Καθαρισμός των πεδίων του καλούντος',
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(
                                         minWidth: 40,
@@ -717,6 +731,16 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  CategoryAutocompleteField(
+                    initialText: _categoryText ?? '',
+                    followsCallEntry: false,
+                    onCategoryChanged: (text, categoryId) {
+                      final trimmed = text.trim();
+                      _categoryText = trimmed.isEmpty ? null : trimmed;
+                      _categoryId = categoryId;
+                    },
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(child: _buildPriorityField()),
@@ -740,27 +764,27 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                         children: [
                           _closedModeTile(
                             ClosedTaskSaveMode.stayClosed,
-                            'Παραμένει ολοκληρωμένη',
+                            'Παραμένει Ολοκληρωμένη',
                             'Μόνο διόρθωση κειμένου — η στιγμή και η λύση '
-                                'δεν αλλάζουν.',
+                                'δεν αλλάζουν',
                           ),
                           _closedModeTile(
                             ClosedTaskSaveMode.reopen,
-                            'Ξανανοίγει',
-                            'Αναίρεση ολοκλήρωσης — κρατά λύση, δημιουργία '
-                                'και ιστορικό αναβολών.',
+                            'Ανοίγει Ξανά',
+                            'Η «Αναίρεση Ολοκλήρωσης» διατηρεί τη λύση, τη '
+                                'δημιουργία και το ιστορικό αναβολών',
                           ),
                           _closedModeTile(
                             ClosedTaskSaveMode.snoozeAgain,
-                            'Ξανανοίγει με αναβολή',
-                            'Ανοιχτή, αλλά όχι τώρα — ορίστε παρακάτω τη νέα '
-                                'λήξη και τον λόγο.',
+                            'Ανοίγει Ξανά με Αναβολή',
+                            'Ανοιχτή, αλλά όχι τώρα — όρισε παρακάτω τη νέα '
+                                'λήξη και τον λόγο ανοίγματος',
                           ),
                           _closedModeTile(
                             ClosedTaskSaveMode.recreate,
                             'Εκ νέου',
                             'Νέα ανοιχτή εκκρεμότητα χωρίς λύση — η τωρινή '
-                                'μένει ολοκληρωμένη στο αρχείο.',
+                                'μένει ολοκληρωμένη στο αρχείο',
                           ),
                         ],
                       ),
@@ -775,7 +799,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                         key: const ValueKey('snooze_reason'),
                         controller: _snoozeReasonController,
                         decoration: const InputDecoration(
-                          labelText: 'Λόγος αναβολής (προαιρετικό)',
+                          labelText: 'Λόγος Αναβολής (προαιρετικό)',
                           border: OutlineInputBorder(),
                           alignLabelWithHint: true,
                         ),
@@ -785,7 +809,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                       const SizedBox(height: 12),
                     ],
                     Text(
-                      _isSnoozing ? 'Γρήγορη νέα λήξη' : 'Γρήγορη προθεσμία',
+                      _isSnoozing ? 'Γρήγορη Νέα Λήξη' : 'Γρήγορη Προθεσμία',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 8),
@@ -794,7 +818,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                       choices: [
                         TaskDueQuickChoice(
                           option: TaskSettingsConfig.kOneHour,
-                          label: '+1 ώρα',
+                          label: '+1 Ώρα',
                           due: _quickDue(
                             TaskSettingsConfig.kOneHour,
                             quickDueNow,
@@ -815,7 +839,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                         ),
                         TaskDueQuickChoice(
                           option: TaskSettingsConfig.kNextBusiness,
-                          label: 'Επόμενη εργάσιμη',
+                          label: 'Επόμενη Εργάσιμη',
                           due: _quickDue(
                             TaskSettingsConfig.kNextBusiness,
                             quickDueNow,
@@ -826,11 +850,11 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                         ),
                         TaskDueQuickChoice(
                           option: _kSettingsDefaultOption,
-                          label: 'Προεπιλογή ρυθμίσεων',
+                          label: 'Προεπιλογή Ρυθμίσεων',
                           due: suggestedDefault,
                           message:
                               'Η λήξη ορίζεται από την προεπιλεγμένη επιλογή των '
-                              'ρυθμίσεων εκκρεμοτήτων.',
+                              'ρυθμίσεων εκκρεμοτήτων',
                         ),
                       ],
                       onSelected: (choice) => setState(() {
@@ -842,7 +866,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        _isSnoozing ? 'Νέα λήξη' : 'Ημερομηνία / ώρα λήξης',
+                        _isSnoozing ? 'Νέα Λήξη' : 'Ημερομηνία / Ώρα Λήξης',
                       ),
                       subtitle: Text(
                         '${_dueDate.day}/${_dueDate.month}/${_dueDate.year} ${_dueDate.hour.toString().padLeft(2, '0')}:${_dueDate.minute.toString().padLeft(2, '0')}'
@@ -879,7 +903,7 @@ class _TaskFormDialogState extends ConsumerState<_TaskFormDialog> {
                         key: ValueKey('snooze_note_$i'),
                         controller: _snoozeNoteControllers[i],
                         decoration: const InputDecoration(
-                          labelText: 'Σημείωση αναβολής',
+                          labelText: 'Σημείωση Αναβολής',
                           hintText: 'Σημείωση αναβολής',
                           border: OutlineInputBorder(),
                           alignLabelWithHint: true,
@@ -947,12 +971,15 @@ class _CompletionSummaryBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          row('Ολοκληρώθηκε', summary.completedAtLabel ?? 'άγνωστη στιγμή'),
+          row(
+            'Ολοκληρώθηκε',
+            summary.completedAtLabel ?? 'Άγνωστος χρόνος ολοκλήρωσης',
+          ),
           if (summary.durationLabel != null)
             row('Διάρκεια', '${summary.durationLabel} (από τη δημιουργία)'),
           if (summary.sinceLastSnoozeLabel != null)
-            row('Από τελευταία αναβολή', summary.sinceLastSnoozeLabel!),
-          row('Λύση', summary.solution ?? 'Καθόλου λύση'),
+            row('Από την τελευταία αναβολή', summary.sinceLastSnoozeLabel!),
+          row('Λύση', summary.solution ?? 'Δεν σημειώθηκε λύση'),
         ],
       ),
     );

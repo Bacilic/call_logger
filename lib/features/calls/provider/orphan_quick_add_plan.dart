@@ -87,18 +87,22 @@ class OrphanQuickAddPlan {
 String? orphanQuickAddConflictMessage(OrphanQuickAddPlan plan) {
   if (!plan.hasConflict) return null;
 
-  final lines = <String>['Εντοπίστηκαν πιθανές συγκρούσεις για Shared Policy.'];
+  final lines = <String>[
+    'Εντοπίστηκαν πιθανές συγκρούσεις με την πολιτική κοινής χρήσης.',
+  ];
 
   if (plan.phoneConflicts) {
     final usage = plan.phoneUsage!;
     if (usage.hasUserOwners) {
       lines.add(
-        'Το τηλέφωνο ${usage.phone} ανήκει ήδη στους: ${usage.userNames.join(', ')}.',
+        'Το τηλέφωνο ${usage.phone} έχει ήδη αντιστοιχιστεί στα εξής πρόσωπα: '
+        '${usage.userNames.join(', ')}.',
       );
     }
     if (usage.departmentId != null && usage.departmentName != null) {
       lines.add(
-        'Το τηλέφωνο ${usage.phone} έχει ήδη τοποθεσία τμήμα: ${usage.departmentName}.',
+        'Το τηλέφωνο ${usage.phone} έχει ήδη αντιστοιχιστεί στο τμήμα '
+        '${usage.departmentName}.',
       );
     }
   }
@@ -107,18 +111,29 @@ String? orphanQuickAddConflictMessage(OrphanQuickAddPlan plan) {
     final usage = plan.equipmentUsage!;
     if (usage.hasUserOwners) {
       lines.add(
-        'Ο εξοπλισμός ${usage.code} ανήκει ήδη στους: ${usage.userNames.join(', ')}.',
+        'Ο εξοπλισμός ${usage.code} έχει ήδη αντιστοιχιστεί στα εξής πρόσωπα: '
+        '${usage.userNames.join(', ')}.',
       );
     }
     if (usage.departmentId != null && usage.departmentName != null) {
       lines.add(
-        'Ο εξοπλισμός ${usage.code} έχει ήδη τοποθεσία τμήμα: ${usage.departmentName}.',
+        'Ο εξοπλισμός ${usage.code} έχει ήδη δηλωθεί στο τμήμα '
+        '${usage.departmentName}.',
       );
     }
   }
 
   final where = plan.departmentText.isEmpty ? '—' : plan.departmentText;
-  lines.add('Θέλετε να καταχωρηθούν ΚΑΙ ως κοινόχρηστα στο τμήμα $where;');
+  // Ρωτά μόνο για ό,τι πράγματι συγκρούεται· το «επιπλέον» λέει ότι ο
+  // σημερινός κάτοχος μένει.
+  final both = plan.phoneConflicts && plan.equipmentConflicts;
+  final what = both
+      ? 'να καταχωριστούν επιπλέον το τηλέφωνο και ο εξοπλισμός ως '
+            'κοινόχρηστα'
+      : plan.phoneConflicts
+      ? 'να καταχωριστεί επιπλέον το τηλέφωνο ως κοινόχρηστο'
+      : 'να καταχωριστεί επιπλέον ο εξοπλισμός ως κοινόχρηστος';
+  lines.add('Θέλεις $what στο τμήμα $where;');
   return lines.join('\n');
 }
 
@@ -131,11 +146,17 @@ String orphanQuickAddSuccessMessage({
   required bool equipmentWritten,
   required String departmentName,
 }) {
-  final added = <String>[
-    if (phoneWritten) 'τηλέφωνο',
-    if (equipmentWritten) 'εξοπλισμός',
-  ];
-  if (added.isEmpty) return 'Δεν υπήρχε στοιχείο προς καταχώρηση.';
-  return 'Καταχωρήθηκε ${added.join(' και ')} ως κοινόχρηστο '
-      'στο τμήμα $departmentName.';
+  if (phoneWritten && equipmentWritten) {
+    return 'Το τηλέφωνο και ο εξοπλισμός καταχωρίστηκαν ως κοινόχρηστα '
+        'στο τμήμα $departmentName';
+  }
+  if (phoneWritten) {
+    return 'Το τηλέφωνο καταχωρίστηκε ως κοινόχρηστο '
+        'στο τμήμα $departmentName';
+  }
+  if (equipmentWritten) {
+    return 'Ο εξοπλισμός καταχωρίστηκε ως κοινόχρηστος '
+        'στο τμήμα $departmentName';
+  }
+  return 'Δεν υπήρχε στοιχείο προς καταχώριση';
 }

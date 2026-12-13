@@ -4,20 +4,34 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
+import '../init/startup_splash_artwork.dart';
 import '../services/shutdown_coordinator.dart';
+import 'splash_backdrop.dart';
+
+/// Ο επιλογέας εικόνας του κλεισίματος: δικός του φάκελος, χωρίς μνήμη της
+/// προηγούμενης (δες [SplashArtworkPicker.remembersChoice]).
+const SplashArtworkPicker kShutdownArtworkPicker = SplashArtworkPicker(
+  folder: kShutdownAssetFolder,
+  remembersChoice: false,
+);
 
 /// Πλήρους οθόνης πρόοδος κλεισίματος — χωρίς κουμπιά.
+///
+/// Στο ύφος της οθόνης εκκίνησης: μια εικόνα από το [kShutdownAssetFolder]
+/// στο φόντο, και τα βήματα πάνω στη σκοτεινή αριστερή πλευρά της.
 class ShutdownProgressScreen extends StatefulWidget {
   const ShutdownProgressScreen({
     super.key,
     required this.events,
     this.stepLabels = ShutdownCoordinator.stepLabels,
     this.now,
+    this.artworkPicker = kShutdownArtworkPicker,
   });
 
   final Stream<ShutdownStepEvent> events;
   final List<String> stepLabels;
   final DateTime Function()? now;
+  final SplashArtworkPicker artworkPicker;
 
   @override
   State<ShutdownProgressScreen> createState() => _ShutdownProgressScreenState();
@@ -29,6 +43,7 @@ class _ShutdownProgressScreenState extends State<ShutdownProgressScreen> {
   Timer? _ticker;
   int? _runningIndex;
   DateTime? _runningStartedAt;
+  SplashArtwork? _artwork;
 
   @override
   void initState() {
@@ -37,6 +52,7 @@ class _ShutdownProgressScreenState extends State<ShutdownProgressScreen> {
       for (final label in widget.stepLabels) _StepUiState(label: label),
     ];
     _subscription = widget.events.listen(_onEvent);
+    _loadArtwork();
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (_runningIndex != null && mounted) setState(() {});
     });
@@ -47,6 +63,14 @@ class _ShutdownProgressScreenState extends State<ShutdownProgressScreen> {
     _subscription?.cancel();
     _ticker?.cancel();
     super.dispose();
+  }
+
+  /// Η οθόνη στήνεται αόρατη από την αρχή του κλεισίματος, οπότε η εικόνα
+  /// έχει συνήθως φορτώσει πριν φανεί. Ό,τι κι αν πάει στραβά, ο επιλογέας
+  /// επιστρέφει χρωματική εφεδρεία — το κλείσιμο δεν περιμένει ποτέ εικόνα.
+  Future<void> _loadArtwork() async {
+    final artwork = await widget.artworkPicker.pick();
+    if (mounted) setState(() => _artwork = artwork);
   }
 
   void _onEvent(ShutdownStepEvent event) {
@@ -97,48 +121,74 @@ class _ShutdownProgressScreenState extends State<ShutdownProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Material(
-      color: theme.colorScheme.surface,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Κλείσιμο εφαρμογής',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+      color: kSplashBaseColor,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          SplashBackdrop(artwork: _artwork),
+          const Align(
+            alignment: Alignment(-0.94, -0.62),
+            child: _ShutdownHeading(),
+          ),
+          Align(
+            alignment: const Alignment(-0.94, 0.92),
+            child: FractionallySizedBox(
+              widthFactor: 0.44,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < _steps.length; i++)
+                    _ShutdownStepLine(
+                      label: _steps[i].label,
+                      status: _steps[i].status,
+                      elapsedMs: _liveElapsedMs(i),
+                    ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Ολοκληρώνονται τα βήματα τερματισμού…',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: _steps.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final step = _steps[index];
-                    final elapsedMs = _liveElapsedMs(index);
-                    return _ShutdownStepTile(
-                      label: step.label,
-                      status: step.status,
-                      elapsedMs: elapsedMs,
-                    );
-                  },
-                ),
-              ),
-            ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Σκιά που κρατά τα λευκά γράμματα ευανάγνωστα πάνω σε κάθε εικόνα.
+const List<Shadow> _textShadows = [
+  Shadow(color: Color(0xD9000000), blurRadius: 6),
+  Shadow(color: Color(0x80000000), blurRadius: 22),
+];
+
+class _ShutdownHeading extends StatelessWidget {
+  const _ShutdownHeading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Κλείσιμο εφαρμογής',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 23,
+            fontWeight: FontWeight.w600,
+            shadows: _textShadows,
           ),
         ),
-      ),
+        SizedBox(height: 4),
+        Text(
+          'Ολοκληρώνονται τα βήματα τερματισμού…',
+          style: TextStyle(
+            color: Color(0xCCFFFFFF),
+            fontSize: 13,
+            shadows: _textShadows,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -153,8 +203,10 @@ class _StepUiState {
   int? elapsedMs;
 }
 
-class _ShutdownStepTile extends StatelessWidget {
-  const _ShutdownStepTile({
+/// Μία γραμμή βήματος: εικονίδιο, διατύπωση, και **αμέσως δίπλα** ο χρόνος
+/// του — όχι στην άκρη της οθόνης, όπου το μάτι έπρεπε να τον ψάξει.
+class _ShutdownStepLine extends StatelessWidget {
+  const _ShutdownStepLine({
     required this.label,
     required this.status,
     required this.elapsedMs,
@@ -166,62 +218,68 @@ class _ShutdownStepTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final (icon, color, trailing) = switch (status) {
-      _StepStatus.pending => (
-        Icons.circle_outlined,
-        theme.colorScheme.outline,
-        null,
-      ),
-      _StepStatus.running => (
-        Icons.hourglass_top,
-        theme.colorScheme.primary,
-        Text(
-          _formatElapsed(elapsedMs),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.primary,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ),
-      _StepStatus.completed => (
-        Icons.check_circle,
-        theme.colorScheme.primary,
-        elapsedMs > 0
-            ? Text(
-                _formatElapsed(elapsedMs),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              )
-            : null,
-      ),
-      _StepStatus.failed || _StepStatus.interrupted => (
-        Icons.cancel,
-        theme.colorScheme.error,
-        Text(
-          'διακόπηκε',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.error,
-          ),
-        ),
-      ),
+    final color = _colorFor(status);
+    final icon = switch (status) {
+      _StepStatus.pending => Icons.circle_outlined,
+      _StepStatus.running => Icons.hourglass_top,
+      _StepStatus.completed => Icons.check_circle,
+      _StepStatus.failed || _StepStatus.interrupted => Icons.cancel,
     };
+    final note = switch (status) {
+      _StepStatus.pending => null,
+      _StepStatus.running => _formatElapsed(elapsedMs),
+      _StepStatus.completed => elapsedMs > 0 ? _formatElapsed(elapsedMs) : null,
+      _StepStatus.failed || _StepStatus.interrupted => 'διακόπηκε',
+    };
+    final running = status == _StepStatus.running;
 
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: color),
-      title: Text(
-        label,
-        style: theme.textTheme.bodyLarge?.copyWith(
-          fontWeight: status == _StepStatus.running
-              ? FontWeight.w600
-              : FontWeight.w400,
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color, shadows: _textShadows),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 14,
+                height: 1.35,
+                fontWeight: running ? FontWeight.w600 : FontWeight.w400,
+                shadows: _textShadows,
+              ),
+            ),
+          ),
+          if (note != null) ...[
+            const SizedBox(width: 10),
+            Text(
+              note,
+              style: TextStyle(
+                color: status == _StepStatus.completed
+                    ? const Color(0x99FFFFFF)
+                    : color,
+                fontSize: 13,
+                height: 1.35,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                shadows: _textShadows,
+              ),
+            ),
+          ],
+        ],
       ),
-      trailing: trailing,
     );
   }
+
+  static Color _colorFor(_StepStatus status) => switch (status) {
+    _StepStatus.pending => const Color(0x75FFFFFF),
+    _StepStatus.running => Colors.white,
+    _StepStatus.completed => const Color(0xD9FFFFFF),
+    _StepStatus.failed || _StepStatus.interrupted => const Color(0xFFFFB4AB),
+  };
 
   static String _formatElapsed(int ms) {
     final totalSeconds = ms ~/ 1000;

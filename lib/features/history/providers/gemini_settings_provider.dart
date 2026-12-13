@@ -52,9 +52,8 @@ class GeminiApiKeyNotifier extends Notifier<String> {
 
   Future<String> _sharedApiKey() async {
     final db = await DatabaseHelper.instance.database;
-    return (await SettingsRepository(
-          db,
-        ).getSetting(kGeminiApiKeySettingKey))?.trim() ??
+    return (await SettingsRepository(db).getSetting(kGeminiApiKeySettingKey))
+            ?.trim() ??
         '';
   }
 
@@ -62,9 +61,8 @@ class GeminiApiKeyNotifier extends Notifier<String> {
   Future<void> setSharedApiKey(String value) async {
     final normalized = value.trim();
     final db = await DatabaseHelper.instance.database;
-    await SettingsRepository(
-      db,
-    ).saveSetting(kGeminiApiKeySettingKey, normalized);
+    await SettingsRepository(db)
+        .saveSetting(kGeminiApiKeySettingKey, normalized);
     await _hydrateFromDb();
   }
 
@@ -195,9 +193,8 @@ class GeminiEndpointNotifier extends Notifier<String> {
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
     final raw =
-        (await SettingsRepository(
-          db,
-        ).getSetting(kGeminiEndpointSettingKey))?.trim() ??
+        (await SettingsRepository(db).getSetting(kGeminiEndpointSettingKey))
+            ?.trim() ??
         '';
     if (!ref.mounted) return;
     state = GeminiTicketService.normalizeEndpointTemplate(
@@ -258,9 +255,8 @@ class GeminiPrimaryModelNotifier extends Notifier<String> {
     state = next;
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    await SettingsRepository(
-      db,
-    ).saveSetting(kGeminiPrimaryModelSettingKey, next);
+    await SettingsRepository(db)
+        .saveSetting(kGeminiPrimaryModelSettingKey, next);
   }
 }
 
@@ -285,9 +281,8 @@ class GeminiFallbackEnabledNotifier extends Notifier<bool> {
   Future<void> _hydrateFromDb() async {
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    final raw = await SettingsRepository(
-      db,
-    ).getSetting(kGeminiFallbackEnabledSettingKey);
+    final raw = await SettingsRepository(db)
+        .getSetting(kGeminiFallbackEnabledSettingKey);
     if (!ref.mounted) return;
     state = raw == null ? true : parseBoolAppSetting(raw);
   }
@@ -296,9 +291,8 @@ class GeminiFallbackEnabledNotifier extends Notifier<bool> {
     state = value;
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    await SettingsRepository(
-      db,
-    ).saveSetting(kGeminiFallbackEnabledSettingKey, value ? '1' : '0');
+    await SettingsRepository(db)
+        .saveSetting(kGeminiFallbackEnabledSettingKey, value ? '1' : '0');
   }
 }
 
@@ -324,9 +318,9 @@ class GeminiFallbackModelNotifier extends Notifier<String> {
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
     final raw =
-        (await SettingsRepository(
-          db,
-        ).getSetting(kGeminiFallbackModelSettingKey))?.trim() ??
+        (await SettingsRepository(db)
+                .getSetting(kGeminiFallbackModelSettingKey))
+            ?.trim() ??
         '';
     if (!ref.mounted) return;
     state = raw.isEmpty ? kDefaultGeminiFallbackModel : raw;
@@ -338,9 +332,8 @@ class GeminiFallbackModelNotifier extends Notifier<String> {
     state = next;
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    await SettingsRepository(
-      db,
-    ).saveSetting(kGeminiFallbackModelSettingKey, next);
+    await SettingsRepository(db)
+        .saveSetting(kGeminiFallbackModelSettingKey, next);
   }
 }
 
@@ -399,9 +392,8 @@ class GeminiModelsProbeCacheNotifier extends Notifier<GeminiModelsProbeCache?> {
   Future<void> _hydrateFromDb() async {
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    final raw = await SettingsRepository(
-      db,
-    ).getSetting(kGeminiModelsProbeCacheSettingKey);
+    final raw = await SettingsRepository(db)
+        .getSetting(kGeminiModelsProbeCacheSettingKey);
     if (!ref.mounted) return;
     state = GeminiModelsProbeCache.decode(raw);
   }
@@ -414,9 +406,8 @@ class GeminiModelsProbeCacheNotifier extends Notifier<GeminiModelsProbeCache?> {
     state = cache;
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    await SettingsRepository(
-      db,
-    ).saveSetting(kGeminiModelsProbeCacheSettingKey, cache.encode());
+    await SettingsRepository(db)
+        .saveSetting(kGeminiModelsProbeCacheSettingKey, cache.encode());
   }
 }
 

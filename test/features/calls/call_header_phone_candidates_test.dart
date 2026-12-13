@@ -81,9 +81,9 @@ void main() {
         );
         addTearDown(container.dispose);
 
-        final n =
-            container.read(callHeaderProvider.notifier)
-                as _TestCallHeaderNotifier;
+        final n = container.read(
+          callHeaderProvider.notifier,
+        ) as _TestCallHeaderNotifier;
         n.selectPhoneFromCandidates('2551');
         final state = container.read(callHeaderProvider);
         expect(state.selectedPhone, '2551');
@@ -96,35 +96,32 @@ void main() {
 
     // Χειροκίνητη ενημέρωση τηλεφώνου: καθαρίζει selectedCaller (διαφορετικό path από selectPhoneFromCandidates).
     //   flutter test test/features/calls/call_header_phone_candidates_test.dart --plain-name "updatePhone καθαρίζει caller context (αιτία του regression όταν καλείται λάθος path)"
-    test(
-      'updatePhone καθαρίζει caller context (αιτία του regression όταν καλείται λάθος path)',
-      () {
-        final notifier = _TestCallHeaderNotifier(
-          CallHeaderState(
-            selectedCaller: UserModel(
-              id: 10,
-              firstName: 'Σταματίνα',
-              lastName: 'Γεωργάκη',
-            ),
-            phoneCandidates: const ['2551'],
-            callerDisplayText: 'Σταματίνα Γεωργάκη',
+    test('updatePhone καθαρίζει caller context (αιτία του regression όταν καλείται λάθος path)', () {
+      final notifier = _TestCallHeaderNotifier(
+        CallHeaderState(
+          selectedCaller: UserModel(
+            id: 10,
+            firstName: 'Σταματίνα',
+            lastName: 'Γεωργάκη',
           ),
-        );
-        final container = ProviderContainer(
-          overrides: [
-            callHeaderProvider.overrideWith(() => notifier),
-            lookupServiceProvider.overrideWith(
-              (ref) async => LookupLoadResult(service: _FakeLookupService()),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
+          phoneCandidates: const ['2551'],
+          callerDisplayText: 'Σταματίνα Γεωργάκη',
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          callHeaderProvider.overrideWith(() => notifier),
+          lookupServiceProvider.overrideWith(
+            (ref) async => LookupLoadResult(service: _FakeLookupService()),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        final n = container.read(callHeaderProvider.notifier);
-        n.updatePhone('2551');
-        final state = container.read(callHeaderProvider);
-        expect(state.selectedCaller, isNull);
-      },
-    );
+      final n = container.read(callHeaderProvider.notifier);
+      n.updatePhone('2551');
+      final state = container.read(callHeaderProvider);
+      expect(state.selectedCaller, isNull);
+    });
   });
 }

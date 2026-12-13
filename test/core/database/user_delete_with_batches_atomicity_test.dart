@@ -55,9 +55,8 @@ void main() {
 
         await expectLater(
           db.transaction((txn) async {
-            await UserRepository(
-              db,
-            ).deleteUsers([seeded.userId], executor: txn);
+            await UserRepository(db)
+                .deleteUsers([seeded.userId], executor: txn);
             await applyPersonalPhoneDisconnectBatch(
               db,
               batch,

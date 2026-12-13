@@ -16,6 +16,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../helpers/schema_version_test_stamps.dart';
 import '../../test_setup.dart';
 
 void main() {
@@ -51,7 +52,7 @@ void main() {
       final source = p.join(dir.path, 'παλιά_βάση_2023.db');
       await DatabaseHelper.instance.createNewDatabaseFile(source);
       final writer = await openDatabase(source, singleInstance: false);
-      await writer.rawQuery('PRAGMA user_version = 30');
+      await writer.rawQuery('PRAGMA user_version = $kPreviousSchemaVersion');
       await writer.close();
 
       final copy = await createUpgradeCopy(source);
@@ -78,5 +79,6 @@ void main() {
       final rows = await db.rawQuery('PRAGMA user_version');
       expect(rows.first['user_version'], kDatabaseSchemaVersion);
     },
+    skip: kSkipUntilPreviousSchemaVersionExists,
   );
 }

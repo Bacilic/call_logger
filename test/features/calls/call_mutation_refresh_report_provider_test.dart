@@ -33,33 +33,29 @@ void main() {
       await bindCallLoggerIsolatedTestDatabase();
     });
 
-    test(
-      'refreshAfterCallMutation ακυρώνει lansweeperReportCallsProvider όταν invalidateHistory=true',
-      () async {
-        final container = await _reportRefreshTestContainer();
+    test('refreshAfterCallMutation ακυρώνει lansweeperReportCallsProvider όταν invalidateHistory=true', () async {
+      final container = await _reportRefreshTestContainer();
 
-        // Κρατάμε ζωντανό τον autoDispose provider με listener (όπως ο διάλογος Lansweeper).
-        container.listen(lansweeperReportCallsProvider, (_, _) {});
+      // Κρατάμε ζωντανό τον autoDispose provider με listener (όπως ο διάλογος Lansweeper).
+      container.listen(lansweeperReportCallsProvider, (_, _) {});
 
-        await container.read(lansweeperReportCallsProvider.future);
-        expect(
-          container.read(lansweeperReportCallsProvider).hasValue,
-          isTrue,
-          reason:
-              'Προϋπόθεση: ο provider έχει φορτώσει δεδομένα πριν τη mutation',
-        );
+      await container.read(lansweeperReportCallsProvider.future);
+      expect(
+        container.read(lansweeperReportCallsProvider).hasValue,
+        isTrue,
+        reason:
+            'Προϋπόθεση: ο provider έχει φορτώσει δεδομένα πριν τη mutation',
+      );
 
-        refreshAfterCallMutation(_capturedRef!, invalidateHistory: true);
+      refreshAfterCallMutation(_capturedRef!, invalidateHistory: true);
 
-        expect(
-          container.read(lansweeperReportCallsProvider).isLoading,
-          isTrue,
-          reason:
-              'lansweeperReportCallsProvider πρέπει να ακυρωθεί μαζί με historyCallsProvider/dashboardStatsProvider',
-        );
+      expect(
+        container.read(lansweeperReportCallsProvider).isLoading,
+        isTrue,
+        reason: 'lansweeperReportCallsProvider πρέπει να ακυρωθεί μαζί με historyCallsProvider/dashboardStatsProvider',
+      );
 
-        container.dispose();
-      },
-    );
+      container.dispose();
+    });
   });
 }

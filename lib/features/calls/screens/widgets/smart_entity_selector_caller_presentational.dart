@@ -49,7 +49,7 @@ class CallerNameParseHint extends ConsumerWidget {
             style: style.copyWith(color: theme.colorScheme.primary),
           ),
           TextSpan(
-            text: '- Επώνυμο: ${parsed.lastName}',
+            text: '– Επώνυμο: ${parsed.lastName}',
             style: style.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ],
@@ -66,7 +66,7 @@ class CallerNameParseHint extends ConsumerWidget {
               key: const ValueKey('caller_reversed_name_warning'),
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                '⚠ ${reversed.message}. Γράψτε πρώτα το όνομα και μετά το '
+                '⚠ ${reversed.message}. Γράψε πρώτα το όνομα και μετά το '
                 'επώνυμο.',
                 style: style.copyWith(color: Colors.orange.shade800),
               ),

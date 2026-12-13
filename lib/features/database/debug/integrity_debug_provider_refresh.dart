@@ -27,9 +27,8 @@ final activeDatabaseHasDebugScenariosProvider = FutureProvider<bool>((
 ) async {
   try {
     final db = await DatabaseHelper.instance.database;
-    final signature = await SettingsRepository(
-      db,
-    ).getSetting(kDebugScenarioSignatureSettingKey);
+    final signature = await SettingsRepository(db)
+        .getSetting(kDebugScenarioSignatureSettingKey);
     return (signature?.trim().isNotEmpty ?? false);
   } catch (_) {
     // Βάση που δεν ανοίγει δεν είναι δοκιμαστική· το σφάλμα το αναφέρει ήδη η

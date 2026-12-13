@@ -87,6 +87,10 @@ String databaseEntityTypeLabelEl(String? entityType) {
     'import_data' => 'Δεδομένα εισαγωγής',
     'maintenance' => 'Βάση Δεδομένων',
     'backup' => 'Αντίγραφο ασφαλείας',
+    'building_map' => 'Χάρτης',
+    'setting' => 'Ρύθμιση',
+    'remote_tool' => 'Εργαλείο σύνδεσης',
+    'server' => 'Διακομιστής',
     _ => type,
   };
 }

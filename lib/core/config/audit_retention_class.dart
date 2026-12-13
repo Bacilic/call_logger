@@ -62,6 +62,13 @@ const List<String> kLifecycleActionPrefixes = [
   'ΕΠΙΔΙΟΡΘΩΣΗ',
 ];
 
+/// Ο Χάρτης κτιρίου: όλες του οι γραμμές είναι αναλώσιμες, **εκτός** από τη
+/// διαγραφή ορόφου — μόλις σβηστεί, τίποτα άλλο δεν θυμάται ότι υπήρξε
+/// (απόφαση 10/12/2026). Η δημιουργία δεν είναι μόνιμη: ο όροφος ζει και τη
+/// λέει ο ίδιος.
+const String kBuildingMapEntityType = 'building_map';
+const String kFloorDeletionAction = 'ΔΙΑΓΡΑΦΗ ΟΡΟΦΟΥ';
+
 /// Τα είδη που είναι εξ ορισμού ημερήσια κίνηση.
 const Set<String> kVolatileEntityTypes = {'call', 'task', 'backup'};
 
@@ -78,6 +85,10 @@ AuditRetentionClass classifyAuditRow({
   // Η επιδιόρθωση ακεραιότητας είναι μαρτυρία επέμβασης όποιο κι αν είναι το
   // είδος — ακόμη και σε κλήση. Μπαίνει πριν από κάθε άλλο κριτήριο.
   if (act.startsWith('ΕΠΙΔΙΟΡΘΩΣΗ')) return AuditRetentionClass.permanent;
+
+  if (type == kBuildingMapEntityType && act == kFloorDeletionAction) {
+    return AuditRetentionClass.permanent;
+  }
 
   if (kCatalogEntityTypes.contains(type) && isLifecycle) {
     return AuditRetentionClass.permanent;
@@ -135,8 +146,17 @@ String auditRetentionClassDescription(AuditRetentionClass value) {
   final inCatalog = "TRIM(COALESCE(entity_type,'')) IN ($catalogMarks)";
   final inVolatile = "TRIM(COALESCE(entity_type,'')) IN ($volatileMarks)";
 
-  final permanentSql = '($repair OR ($inCatalog AND $lifecycle))';
-  final permanentArgs = <Object?>[...catalog];
+  final floorDeletion =
+      "(TRIM(COALESCE(entity_type,'')) = ? "
+      "AND TRIM(COALESCE(action,'')) = ?)";
+
+  final permanentSql =
+      '($repair OR ($inCatalog AND $lifecycle) OR $floorDeletion)';
+  final permanentArgs = <Object?>[
+    ...catalog,
+    kBuildingMapEntityType,
+    kFloorDeletionAction,
+  ];
 
   switch (value) {
     case AuditRetentionClass.permanent:

@@ -59,47 +59,44 @@ void main() {
       return id;
     }
 
-    test(
-      'αποτυχία στη μέση (_applyDepartmentDirectPhones) → καμία μερική εγγραφή τμήματος',
-      () async {
-        const existingDept = 'Υπάρχον Τμήμα';
-        const newDept = 'Νέο Τμήμα Μεταφοράς';
-        const sharedPhone = '2310501000';
+    test('αποτυχία στη μέση (_applyDepartmentDirectPhones) → καμία μερική εγγραφή τμήματος', () async {
+      const existingDept = 'Υπάρχον Τμήμα';
+      const newDept = 'Νέο Τμήμα Μεταφοράς';
+      const sharedPhone = '2310501000';
 
-        await insertDepartmentWithPhone(name: existingDept, phone: sharedPhone);
+      await insertDepartmentWithPhone(name: existingDept, phone: sharedPhone);
 
-        await expectLater(
-          service.save(
-            target: LampTransferTarget.department,
-            formValues: {
-              'name': newDept,
-              'building': '',
-              'level': '',
-              'notes': '',
-              'phones': sharedPhone,
-            },
-            selectedCandidateId: null,
-          ),
-          throwsA(isA<StateError>()),
-        );
+      await expectLater(
+        service.save(
+          target: LampTransferTarget.department,
+          formValues: {
+            'name': newDept,
+            'building': '',
+            'level': '',
+            'notes': '',
+            'phones': sharedPhone,
+          },
+          selectedCandidateId: null,
+        ),
+        throwsA(isA<StateError>()),
+      );
 
-        final db = await DatabaseHelper.instance.database;
-        final newDeptRows = await db.query(
-          'departments',
-          where: 'name = ?',
-          whereArgs: [newDept],
-        );
-        expect(newDeptRows, isEmpty);
+      final db = await DatabaseHelper.instance.database;
+      final newDeptRows = await db.query(
+        'departments',
+        where: 'name = ?',
+        whereArgs: [newDept],
+      );
+      expect(newDeptRows, isEmpty);
 
-        final phoneRows = await db.query(
-          'phones',
-          where: 'number = ?',
-          whereArgs: [sharedPhone],
-        );
-        expect(phoneRows, hasLength(1));
-        expect(phoneRows.single['department_id'], isNotNull);
-      },
-    );
+      final phoneRows = await db.query(
+        'phones',
+        where: 'number = ?',
+        whereArgs: [sharedPhone],
+      );
+      expect(phoneRows, hasLength(1));
+      expect(phoneRows.single['department_id'], isNotNull);
+    });
 
     test(
       'επιτυχής αποθήκευση νέου τμήματος με τηλέφωνα παραμένει ατομική (smoke)',

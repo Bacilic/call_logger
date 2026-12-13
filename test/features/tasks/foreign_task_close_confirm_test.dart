@@ -85,7 +85,7 @@ void main() {
       expect(find.text(_kConfirmTitle), findsOneWidget);
       expect(find.text('Ανατεθειμένη σε: Βλάσης'), findsOneWidget);
       expect(
-        find.text('Θέλετε να κλείσετε την εκκρεμότητα ως Βασίλης;'),
+        find.text('Θέλεις να κλείσεις την εκκρεμότητα ως Βασίλης;'),
         findsOneWidget,
         reason: 'Η ερώτηση ονομάζει και ποιος θα σφραγίσει το κλείσιμο.',
       );
@@ -124,11 +124,11 @@ void main() {
       expect(find.text(_kSolutionField), findsNothing);
     });
 
-    testWidgets('«Κλείσιμο εκκρεμότητας»: προχωρά στη λύση', (tester) async {
+    testWidgets('«Κλείσιμο Εκκρεμότητας»: προχωρά στη λύση', (tester) async {
       await _tapComplete(tester, task: _task(assignedTo: 22));
 
       await tester.tap(
-        find.widgetWithText(FilledButton, 'Κλείσιμο εκκρεμότητας'),
+        find.widgetWithText(FilledButton, 'Κλείσιμο Εκκρεμότητας'),
       );
       await tester.pumpAndSettle();
 
@@ -151,7 +151,7 @@ void main() {
             'δεν ξέρουμε ποιοι είμαστε.',
       );
       expect(
-        find.text('Θέλετε να κλείσετε την εκκρεμότητα;'),
+        find.text('Θέλεις να κλείσεις την εκκρεμότητα;'),
         findsOneWidget,
         reason:
             'Η παύλα του «άγνωστου» δεν είναι όνομα — η ερώτηση παραλείπει το '

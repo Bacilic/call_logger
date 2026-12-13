@@ -197,30 +197,27 @@ void main() {
       },
     );
 
-    test(
-      'onStartup — κρατά τις τελευταίες Ν ΗΜΕΡΕΣ ΜΕ ΚΑΤΑΓΡΑΦΕΣ, όχι ημερολογιακές',
-      () async {
-        for (final day in ['01', '02', '03', '04', '05']) {
-          await File(
-            '${logsDir.path}${Platform.pathSeparator}events_2026-06-$day.jsonl',
-          ).writeAsString('');
-        }
+    test('onStartup — κρατά τις τελευταίες Ν ΗΜΕΡΕΣ ΜΕ ΚΑΤΑΓΡΑΦΕΣ, όχι ημερολογιακές', () async {
+      for (final day in ['01', '02', '03', '04', '05']) {
+        await File(
+          '${logsDir.path}${Platform.pathSeparator}events_2026-06-$day.jsonl',
+        ).writeAsString('');
+      }
 
-        await service.onStartup(retentionCount: 3);
+      await service.onStartup(retentionCount: 3);
 
-        expect(
-          dailyFiles(CrashLogService.isDailyLogFileName),
-          [
-            'events_2026-06-03.jsonl',
-            'events_2026-06-04.jsonl',
-            'events_2026-06-05.jsonl',
-          ],
-          reason: greekExpectMsg(
-            'Υπολογιστής κλειστός έναν μήνα δεν χάνει το ιστορικό του',
-          ),
-        );
-      },
-    );
+      expect(
+        dailyFiles(CrashLogService.isDailyLogFileName),
+        [
+          'events_2026-06-03.jsonl',
+          'events_2026-06-04.jsonl',
+          'events_2026-06-05.jsonl',
+        ],
+        reason: greekExpectMsg(
+          'Υπολογιστής κλειστός έναν μήνα δεν χάνει το ιστορικό του',
+        ),
+      );
+    });
 
     test(
       'onStartup — τα αρχεία της ΠΑΛΙΑΣ μορφής σβήνονται όταν παλιώσουν',
@@ -274,17 +271,15 @@ void main() {
           'shutdown_trace_2026-06-02_17-29-10.log',
           'shutdown_trace_2026-06-03.log',
         ]) {
-          await File(
-            '${logsDir.path}${Platform.pathSeparator}$name',
-          ).writeAsString('παλιό περιστατικό');
+          await File('${logsDir.path}${Platform.pathSeparator}$name')
+              .writeAsString('παλιό περιστατικό');
         }
         for (final name in [
           'shutdown_trace_current.log',
           'shutdown_trace_ΑΛΛΟΣ-ΣΤΑΘΜΟΣ.log',
         ]) {
-          await File(
-            '${logsDir.path}${Platform.pathSeparator}$name',
-          ).writeAsString('ίχνος που ίσως τρέχει τώρα');
+          await File('${logsDir.path}${Platform.pathSeparator}$name')
+              .writeAsString('ίχνος που ίσως τρέχει τώρα');
         }
 
         await service.onStartup(retentionCount: 14);
@@ -420,36 +415,33 @@ void main() {
       },
     );
 
-    test(
-      'onStartup — το ίχνος της ΠΡΟΗΓΟΥΜΕΝΗΣ ονοματοδοσίας αναφέρεται και μαζεύεται',
-      () async {
-        // Η έκδοση πριν μπει η εκτέλεση στο όνομα άφηνε «session_<σταθμός>.lock».
-        // Χωρίς μάζεμα θα έμενε για πάντα στον κοινόχρηστο φάκελο, και για τρία
-        // λεπτά μετά από κάθε εκκίνηση θα περνούσε για ζωντανός συνάδελφος.
-        await legacyLockFile().writeAsString(
-          SessionLivenessMark(
-            station: thisStation,
-            version: '0.55.0',
-            startedAt: DateTime(2026, 9, 20, 9, 0),
-            lastSeen: DateTime(2026, 9, 20, 9, 45),
-          ).encode(),
-        );
+    test('onStartup — το ίχνος της ΠΡΟΗΓΟΥΜΕΝΗΣ ονοματοδοσίας αναφέρεται και μαζεύεται', () async {
+      // Η έκδοση πριν μπει η εκτέλεση στο όνομα άφηνε «session_<σταθμός>.lock».
+      // Χωρίς μάζεμα θα έμενε για πάντα στον κοινόχρηστο φάκελο, και για τρία
+      // λεπτά μετά από κάθε εκκίνηση θα περνούσε για ζωντανός συνάδελφος.
+      await legacyLockFile().writeAsString(
+        SessionLivenessMark(
+          station: thisStation,
+          version: '0.55.0',
+          startedAt: DateTime(2026, 9, 20, 9, 0),
+          lastSeen: DateTime(2026, 9, 20, 9, 45),
+        ).encode(),
+      );
 
-        await service.onStartup(retentionCount: 14);
+      await service.onStartup(retentionCount: 14);
 
-        expect(
-          legacyLockFile().existsSync(),
-          isFalse,
-          reason: greekExpectMsg('Το ίχνος της παλιάς μορφής δεν μένει πίσω'),
-        );
-        expect(lockFile().existsSync(), isTrue);
-        expect(
-          todayLogFile().readAsStringSync(),
-          contains('έκδοση 0.55.0'),
-          reason: greekExpectMsg('Η χαμένη εκτέλεση εξακολουθεί να αναφέρεται'),
-        );
-      },
-    );
+      expect(
+        legacyLockFile().existsSync(),
+        isFalse,
+        reason: greekExpectMsg('Το ίχνος της παλιάς μορφής δεν μένει πίσω'),
+      );
+      expect(lockFile().existsSync(), isTrue);
+      expect(
+        todayLogFile().readAsStringSync(),
+        contains('έκδοση 0.55.0'),
+        reason: greekExpectMsg('Η χαμένη εκτέλεση εξακολουθεί να αναφέρεται'),
+      );
+    });
 
     test(
       'onStartup — ΔΕΝ αναφέρει το ίχνος ΑΛΛΟΥ υπολογιστή ως κατάρρευση',
@@ -596,6 +588,19 @@ void main() {
         expect(readMark().listensForShutdownRequests, isFalse);
       },
     );
+
+    test('η οθόνη σφάλματος εκκίνησης δηλώνεται στο ίχνος αμέσως, και φεύγει μαζί της', () async {
+      await live.onStartup(retentionCount: 14);
+      expect(readMark().stoppedAtStartupError, isFalse);
+
+      live.markStoppedAtStartupError(true);
+      await live.pendingWrites;
+      expect(readMark().stoppedAtStartupError, isTrue);
+
+      live.markStoppedAtStartupError(false);
+      await live.pendingWrites;
+      expect(readMark().stoppedAtStartupError, isFalse);
+    });
 
     test('χωρίς ακροατή το σημείωμα κλεισίματος μένει ανέγγιχτο', () async {
       await live.onStartup(retentionCount: 14);

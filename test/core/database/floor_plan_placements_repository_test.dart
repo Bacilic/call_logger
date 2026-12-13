@@ -4,8 +4,7 @@
 //
 //   flutter test test/core/database/floor_plan_placements_repository_test.dart
 
-import 'package:call_logger/core/database/database_foreign_keys.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/floor_plan_placements_repository.dart';
 import 'package:call_logger/core/database/floor_plan_repository.dart';
 import 'package:call_logger/core/models/floor_plan_placement.dart';
@@ -21,19 +20,7 @@ void main() {
   setUp(() async {
     initSqfliteFfiForTests();
     db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-    for (final table in [
-      kCreateDepartmentsTable,
-      kCreateUsersTable,
-      kCreatePhonesTable,
-      kCreateDepartmentPhonesTable,
-      kCreateEquipmentTable,
-      kCreateUserPhonesTable,
-      kCreateUserEquipmentTable,
-    ]) {
-      await db.execute(table);
-    }
-    await migrateDatabaseToV69(db);
-    await migrateDatabaseToV82(db);
+    await applyDatabaseV1Schema(db);
     repo = FloorPlanPlacementsRepository(db);
 
     await db.insert('departments', {
@@ -224,35 +211,6 @@ void main() {
         isEmpty,
       );
     });
-  });
-
-  test('αναβάθμιση v72: πίνακας θέσεων της v71 αποκτά κλίση, και ό,τι '
-      'υπήρχε μένει όρθιο', () async {
-    final old = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-    addTearDown(old.close);
-    await old.execute('''
-      CREATE TABLE building_map_placements (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        entity_type TEXT NOT NULL,
-        entity_id INTEGER NOT NULL,
-        floor_id INTEGER NOT NULL,
-        x REAL NOT NULL,
-        y REAL NOT NULL
-      )
-    ''');
-    await old.insert('building_map_placements', {
-      'entity_type': 'user',
-      'entity_id': 10,
-      'floor_id': 1,
-      'x': 0,
-      'y': 0,
-    });
-
-    await migrateDatabaseToV72(old);
-    await migrateDatabaseToV72(old);
-
-    final row = (await old.query('building_map_placements')).single;
-    expect(row['rotation_degrees'], 0);
   });
 
   test('η κλίση της θέσης γράφεται και διαβάζεται', () async {

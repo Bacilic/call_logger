@@ -57,10 +57,7 @@ Future<bool> sendSheetToPrinter({
       windowsModernDialog: true,
     );
   } on Exception catch (error) {
-    _show(
-      messenger,
-      'Η εκτύπωση δεν ολοκληρώθηκε: ${humanizeUserFacingError(error)}',
-    );
+    _show(messenger, 'Αποτυχία εκτύπωσης: ${humanizeUserFacingError(error)}');
     return false;
   }
 }
@@ -77,7 +74,7 @@ Future<String?> saveTaskSheetAsPdf({
   try {
     destination = (await FilePickerSession.run(
       () async => FilePicker.saveFile(
-        dialogTitle: 'Αποθήκευση εκκρεμότητας ως PDF',
+        dialogTitle: 'Αποθήκευση Εκκρεμότητας ως PDF',
         fileName: taskPrintFileName(task),
         bytes: Uint8List(0),
       ),
@@ -85,7 +82,7 @@ Future<String?> saveTaskSheetAsPdf({
   } on Exception catch (error) {
     _show(
       messenger,
-      'Δεν άνοιξε ο διάλογος αποθήκευσης: '
+      'Αποτυχία ανοίγματος του παραθύρου αποθήκευσης: '
       '${humanizeUserFacingError(error)}',
     );
     return null;
@@ -97,18 +94,15 @@ Future<String?> saveTaskSheetAsPdf({
     final bytes = await buildTaskSheetBytes(task, bundle: bundle);
     await File(path).writeAsBytes(bytes, flush: true);
   } on Exception catch (error) {
-    _show(
-      messenger,
-      'Η αποθήκευση δεν ολοκληρώθηκε: ${humanizeUserFacingError(error)}',
-    );
+    _show(messenger, 'Αποτυχία αποθήκευσης: ${humanizeUserFacingError(error)}');
     return null;
   }
 
   _show(
     messenger,
-    'Η εκκρεμότητα αποθηκεύτηκε ως PDF.',
+    'Η εκκρεμότητα αποθηκεύτηκε ως PDF',
     action: SnackBarAction(
-      label: 'Άνοιγμα φακέλου',
+      label: 'Άνοιγμα Φακέλου',
       // Το ίδιο εργαλείο με την εξαγωγή των Στατιστικών: ο χρήστης έχει μάθει
       // ότι μετά από κάθε αποθήκευση ένα κλικ τον πάει στο αρχείο.
       onPressed: () => revealFileInExplorer(path),

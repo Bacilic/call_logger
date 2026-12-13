@@ -27,16 +27,13 @@ void main() {
     },
   );
 
-  test(
-    'recordVerifiedDatabasePath βάζει πρώτη τη διαδρομή και σπρώχνει την προηγούμενη',
-    () async {
-      await settings.recordVerifiedDatabasePath(pathA);
-      expect(await settings.getRecentDatabasePaths(), [pathA]);
+  test('recordVerifiedDatabasePath βάζει πρώτη τη διαδρομή και σπρώχνει την προηγούμενη', () async {
+    await settings.recordVerifiedDatabasePath(pathA);
+    expect(await settings.getRecentDatabasePaths(), [pathA]);
 
-      await settings.recordVerifiedDatabasePath(pathB);
-      expect(await settings.getRecentDatabasePaths(), [pathB, pathA]);
-    },
-  );
+    await settings.recordVerifiedDatabasePath(pathB);
+    expect(await settings.getRecentDatabasePaths(), [pathB, pathA]);
+  });
 
   test('όριο τριών θέσεων: η παλαιότερη πέφτει στην τέταρτη εγγραφή', () async {
     await settings.recordVerifiedDatabasePath(pathA);
@@ -47,24 +44,21 @@ void main() {
     expect(await settings.getRecentDatabasePaths(), [pathD, pathC, pathB]);
   });
 
-  test(
-    'ίδια βάση με διαφορετικά πεζά-κεφαλαία δεν διπλοεγγράφεται· κερδίζει η νεότερη γραφή',
-    () async {
-      const lower =
-          r'f:\flutter_projects\call_logger\data base\δοκιμές\μόνο_κλήσεις.db';
-      await settings.recordVerifiedDatabasePath(pathA);
-      await settings.recordVerifiedDatabasePath(pathB);
-      await settings.recordVerifiedDatabasePath(lower);
+  test('ίδια βάση με διαφορετικά πεζά-κεφαλαία δεν διπλοεγγράφεται· κερδίζει η νεότερη γραφή', () async {
+    const lower =
+        r'f:\flutter_projects\call_logger\data base\δοκιμές\μόνο_κλήσεις.db';
+    await settings.recordVerifiedDatabasePath(pathA);
+    await settings.recordVerifiedDatabasePath(pathB);
+    await settings.recordVerifiedDatabasePath(lower);
 
-      final recent = await settings.getRecentDatabasePaths();
-      expect(recent.first, lower);
-      expect(
-        recent.where((p) => p.toLowerCase() == pathA.toLowerCase()).length,
-        1,
-      );
-      expect(recent, contains(pathB));
-    },
-  );
+    final recent = await settings.getRecentDatabasePaths();
+    expect(recent.first, lower);
+    expect(
+      recent.where((p) => p.toLowerCase() == pathA.toLowerCase()).length,
+      1,
+    );
+    expect(recent, contains(pathB));
+  });
 
   test(
     'forgetRecentDatabasePath αφαιρεί ακόμη κι όταν διαφέρουν τα πεζά-κεφαλαία',
@@ -95,26 +89,20 @@ void main() {
       expect(await settings.getRecentDatabasePaths(), isEmpty);
     });
 
-    test(
-      'κενές συμβολοσειρές φιλτράρονται· οι πραγματικές διαδρομές μένουν με τη σειρά τους',
-      () async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setStringList('recent_database_paths', <String>[
-          '',
-          pathA,
-          '   ',
-          pathB,
-        ]);
-        expect(await settings.getRecentDatabasePaths(), [pathA, pathB]);
-      },
-    );
+    test('κενές συμβολοσειρές φιλτράρονται· οι πραγματικές διαδρομές μένουν με τη σειρά τους', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('recent_database_paths', <String>[
+        '',
+        pathA,
+        '   ',
+        pathB,
+      ]);
+      expect(await settings.getRecentDatabasePaths(), [pathA, pathB]);
+    });
 
-    test(
-      'μετά από μία επαληθευμένη καταγραφή επιστρέφει μόνο αυτή — χωρίς συνθετική',
-      () async {
-        await settings.recordVerifiedDatabasePath(pathA);
-        expect(await settings.getRecentDatabasePaths(), [pathA]);
-      },
-    );
+    test('μετά από μία επαληθευμένη καταγραφή επιστρέφει μόνο αυτή — χωρίς συνθετική', () async {
+      await settings.recordVerifiedDatabasePath(pathA);
+      expect(await settings.getRecentDatabasePaths(), [pathA]);
+    });
   });
 }

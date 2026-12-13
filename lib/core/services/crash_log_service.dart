@@ -453,6 +453,10 @@ class CrashLogService {
     Future<void> Function(StationShutdownRequest request)? handler,
   ) => _liveness.onShutdownRequested = handler;
 
+  /// Δες [SessionLivenessKeeper.markStoppedAtStartupError].
+  void markStoppedAtStartupError(bool stopped) =>
+      _liveness.markStoppedAtStartupError(stopped);
+
   /// Ένας παλμός κατά παραγγελία — τα τεστ δεν περιμένουν ένα λεπτό.
   @visibleForTesting
   Future<void> pulseForTest() => _liveness.pulse();

@@ -156,7 +156,7 @@ class _TaskNotificationsListenerState
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
             SnackBar(
               content: Text(
-                'Η απάντηση στις ειδοποιήσεις δεν αποθηκεύτηκε: '
+                'Αποτυχία αποθήκευσης της απάντησης στις ειδοποιήσεις: '
                 '${humanizeUserFacingError(e)}',
               ),
             ),

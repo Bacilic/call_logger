@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/services/lookup_service.dart';
 import '../../../core/utils/phone_list_parser.dart';
 import '../../../core/utils/search_text_normalizer.dart';
+import '../../directory/models/catalog_validation_rules.dart';
+import '../../directory/services/phone_transfer_split.dart';
 import '../models/equipment_model.dart';
 import '../models/user_model.dart';
 import '../utils/remote_target_rules.dart';
@@ -289,14 +291,47 @@ class SmartEntitySelectorState {
     return lookup.departmentKindById(departmentId).canOwnEquipment;
   }
 
+  /// Δέχεται το τμήμα που παίζει αυτή τη στιγμή στη φόρμα τον αριθμό του
+  /// πεδίου Τηλέφωνο;
+  ///
+  /// Ο αδελφός του [departmentAcceptsEquipment]: ένα εσωτερικό του κέντρου μας
+  /// (2534) δεν προσφέρεται να δεθεί σε εταιρεία ή εξωτερική μονάδα από καμία
+  /// γρήγορη καταχώρηση (απόφαση 12/12/2026). Το πεδίο δουλεύει κανονικά — η
+  /// κλήση καταγράφεται με τον αριθμό. Οι [rules] δίνουν τη γνώση «τι είναι
+  /// εσωτερικό»· πριν φορτωθούν ισχύουν οι προεπιλογές, όπως παντού.
+  ///
+  /// Χωρίς κατάλογο δεν ξέρουμε είδος και δεν εμποδίζουμε τίποτα.
+  bool departmentAcceptsPhone(
+    LookupService? lookup, {
+    CatalogValidationRules rules = const CatalogValidationRules(),
+  }) {
+    final phone = selectedPhone?.trim() ?? '';
+    if (lookup == null || phone.isEmpty) return true;
+    final departmentId =
+        selectedDepartmentId ??
+        lookup.findDepartmentByName(departmentText.trim())?.id ??
+        selectedCaller?.departmentId;
+    return departmentKindAcceptsPhones(
+      kind: lookup.departmentKindById(departmentId),
+      phones: PhoneListParser.splitPhones(phone),
+      rules: rules,
+    );
+  }
+
   /// True όταν υπάρχει ήδη γνωστός χρήστης και τουλάχιστον ένα από Τηλέφωνο/Εξοπλισμό έχει τιμή και δεν είναι συσχετισμένο.
-  bool needsExistingCallerAssociation(LookupService? lookup) {
+  bool needsExistingCallerAssociation(
+    LookupService? lookup, {
+    CatalogValidationRules rules = const CatalogValidationRules(),
+  }) {
     if (selectedCaller == null) return false;
     final phoneFilled = selectedPhone?.trim().isNotEmpty == true;
     final equipmentFilled = equipmentText.trim().isNotEmpty;
     if (!phoneFilled && !equipmentFilled) return false;
 
-    final needsPhone = phoneFilled && !hasPhoneAssociation(lookup);
+    final needsPhone =
+        phoneFilled &&
+        !hasPhoneAssociation(lookup) &&
+        departmentAcceptsPhone(lookup, rules: rules);
     final needsEquipment =
         equipmentFilled &&
         !hasEquipmentAssociation(lookup) &&
@@ -320,10 +355,13 @@ class SmartEntitySelectorState {
 
   /// True μόνο όταν υπάρχει πραγματική ανάγκη shared καταχώρησης orphan
   /// (όχι όταν τα στοιχεία υπάρχουν ήδη στο ίδιο τμήμα χωρίς σύγκρουση).
-  bool needsOrphanDepartmentQuickAddResolved(LookupService? lookup) {
+  bool needsOrphanDepartmentQuickAddResolved(
+    LookupService? lookup, {
+    CatalogValidationRules rules = const CatalogValidationRules(),
+  }) {
     if (!needsOrphanDepartmentQuickAdd) return false;
     if (lookup == null) return true;
-    final flags = orphanNeedsSharedFlags(lookup);
+    final flags = orphanNeedsSharedFlags(lookup, rules: rules);
     return flags.phoneNeedsShared || flags.equipmentNeedsShared;
   }
 
@@ -334,8 +372,9 @@ class SmartEntitySelectorState {
   /// ξαναϋπολόγιζε την ίδια ερώτηση μόνος του έχανε τον φρουρό του Είδους: το
   /// τηλέφωνο δικαιολογούσε τη ροή και το μηχάνημα περνούσε μαζί σε εταιρεία.
   ({bool phoneNeedsShared, bool equipmentNeedsShared}) orphanNeedsSharedFlags(
-    LookupService lookup,
-  ) {
+    LookupService lookup, {
+    CatalogValidationRules rules = const CatalogValidationRules(),
+  }) {
     final deptText = departmentText.trim();
     final departmentId =
         selectedDepartmentId ?? lookup.findDepartmentByName(deptText)?.id;
@@ -347,6 +386,7 @@ class SmartEntitySelectorState {
     final phoneNeedsShared =
         phone != null &&
         phone.isNotEmpty &&
+        departmentAcceptsPhone(lookup, rules: rules) &&
         (() {
           final usage = lookup.checkPhoneUsage(phone);
           if (usage.hasUserOwners) {
@@ -395,10 +435,13 @@ class SmartEntitySelectorState {
   }
 
   /// Το κουμπί `+` εμφανίζεται είτε για νέα συσχέτιση σε υπάρχοντα χρήστη είτε για δημιουργία νέου καλούντα.
-  bool needsAssociation(LookupService? lookup) =>
-      needsExistingCallerAssociation(lookup) ||
+  bool needsAssociation(
+    LookupService? lookup, {
+    CatalogValidationRules rules = const CatalogValidationRules(),
+  }) =>
+      needsExistingCallerAssociation(lookup, rules: rules) ||
       needsNewCallerCreation ||
-      needsOrphanDepartmentQuickAddResolved(lookup) ||
+      needsOrphanDepartmentQuickAddResolved(lookup, rules: rules) ||
       hasPendingDepartmentChange;
 
   bool get hasPendingDepartmentChange {
@@ -431,11 +474,12 @@ class SmartEntitySelectorState {
         : oldDepartment;
     final targetDeptExists =
         lookup?.findDepartmentByName(nextDepartmentText)?.id != null;
-    final newDeptSuffix = targetDeptExists == true ? '' : ' — νέο τμήμα';
+    final newDeptSuffix = targetDeptExists == true ? '' : ' (νέο τμήμα)';
     final callerName = caller?.name?.trim().isNotEmpty == true
         ? caller!.name!.trim()
         : normalizedCallerDisplayText;
-    return 'Αλλαγή τμήματος ($oldText → $nextDepartmentText$newDeptSuffix) για $callerName';
+    return 'Αλλαγή τμήματος για $callerName: '
+        '$oldText → $nextDepartmentText$newDeptSuffix';
   }
 
   /// Πράσινο: νέος καλούντας ή orphans σε τμήμα που δεν υπάρχει ακόμη στη βάση (όλα νέα).
@@ -476,10 +520,15 @@ class SmartEntitySelectorState {
   /// Η μικτή περίπτωση (νέο στοιχείο μαζί με αλλαγή σχέσεων) είναι
   /// «Προσθήκη»: το σκέλος που αγγίζει ξένα δεδομένα ρωτιέται ούτως ή άλλως
   /// ρητά πριν γίνει. Το χρώμα μένει ξεχωριστή διάσταση ([associationColor]).
-  String associationLabel(LookupService? lookup) =>
-      _associationCreatesSomething(lookup) ? 'Προσθήκη' : 'Μεταβολή';
+  String associationLabel(
+    LookupService? lookup, {
+    CatalogValidationRules rules = const CatalogValidationRules(),
+  }) => _associationCreatesSomething(lookup, rules) ? 'Προσθήκη' : 'Μεταβολή';
 
-  bool _associationCreatesSomething(LookupService? lookup) {
+  bool _associationCreatesSomething(
+    LookupService? lookup,
+    CatalogValidationRules rules,
+  ) {
     // Χωρίς κατάλογο δεν ξέρουμε τι υπάρχει: η συνηθισμένη λέξη.
     if (lookup == null || needsNewCallerCreation) return true;
     final phone = selectedPhone?.trim() ?? '';
@@ -496,14 +545,16 @@ class SmartEntitySelectorState {
         department.isNotEmpty &&
         lookup.findDepartmentByName(department) == null;
 
+    final phoneAccepted = departmentAcceptsPhone(lookup, rules: rules);
     if (selectedCaller == null) {
       // Γρήγορη προσθήκη σε τμήμα χωρίς καλούντα.
-      return (phone.isNotEmpty && phoneIsNew()) ||
+      return (phone.isNotEmpty && phoneAccepted && phoneIsNew()) ||
           (equipment.isNotEmpty && equipmentIsNew()) ||
           departmentIsNew();
     }
     // Ίδια κριτήρια με τη συσχέτιση: μετρά μόνο ό,τι πρόκειται να γραφτεί.
-    final linksPhone = phone.isNotEmpty && !hasPhoneAssociation(lookup);
+    final linksPhone =
+        phone.isNotEmpty && !hasPhoneAssociation(lookup) && phoneAccepted;
     final linksEquipment =
         equipment.isNotEmpty &&
         !hasEquipmentAssociation(lookup) &&
@@ -514,9 +565,13 @@ class SmartEntitySelectorState {
   }
 
   /// Τι ακριβώς θα συμβεί είτε για υπάρχοντα χρήστη είτε για νέο καλούντα.
-  String? associationTooltip(LookupService? lookup) {
-    if (!needsAssociation(lookup)) return null;
-    final phoneFilled = hasPhoneInput;
+  String? associationTooltip(
+    LookupService? lookup, {
+    CatalogValidationRules rules = const CatalogValidationRules(),
+  }) {
+    if (!needsAssociation(lookup, rules: rules)) return null;
+    final phoneFilled =
+        hasPhoneInput && departmentAcceptsPhone(lookup, rules: rules);
     // Ό,τι δεν πρόκειται να γραφτεί δεν υπόσχεται το μήνυμα του κουμπιού.
     final equipmentFilled =
         hasEquipmentInput && departmentAcceptsEquipment(lookup);
@@ -525,61 +580,64 @@ class SmartEntitySelectorState {
       // Για νέο καλούντα συσχετίζεται ό,τι υπάρχει στη φόρμα (η τιμή
       // του πεδίου είναι η αλήθεια, ανεξάρτητα από το πώς αποκτήθηκε).
       final parts = <String>[];
-      if (phoneFilled) parts.add('τηλέφωνο: ${selectedPhone!.trim()}');
-      if (equipmentFilled) parts.add('εξοπλισμό: ${equipmentText.trim()}');
+      if (phoneFilled) parts.add('τηλέφωνο ${selectedPhone!.trim()}');
+      if (equipmentFilled) parts.add('εξοπλισμό ${equipmentText.trim()}');
 
       final base = parts.isEmpty
-          ? 'Προσθήκη νέου καλούντα: $normalizedCallerDisplayText'
-          : 'Προσθήκη νέου καλούντα: $normalizedCallerDisplayText με ${parts.join(' και ')}';
+          ? 'Προσθήκη νέου καλούντος: $normalizedCallerDisplayText'
+          : 'Προσθήκη νέου καλούντος: $normalizedCallerDisplayText με ${parts.join(' και ')}';
 
       final deptText = departmentText.trim();
       if (deptText.isEmpty) return base;
 
       final deptExists = lookup?.findDepartmentByName(deptText)?.id != null;
       final deptPart = deptExists
-          ? 'στο τμήμα: $deptText'
-          : 'στο τμήμα: $deptText (νέο τμήμα)';
+          ? 'στο τμήμα $deptText'
+          : 'στο τμήμα $deptText (νέο τμήμα)';
 
       return '$base $deptPart';
     }
 
-    if (needsOrphanDepartmentQuickAddResolved(lookup)) {
+    if (needsOrphanDepartmentQuickAddResolved(lookup, rules: rules)) {
       final deptText = departmentText.trim();
       final deptExists = lookup?.findDepartmentByName(deptText)?.id != null;
       final deptPart = deptExists
-          ? 'Προσθήκη ως κοινόχρηστων στο τμήμα $deptText'
-          : 'Προσθήκη ως κοινόχρηστων στο τμήμα $deptText (νέο τμήμα)';
+          ? 'Καταχώριση ως κοινόχρηστων στο τμήμα $deptText'
+          : 'Καταχώριση ως κοινόχρηστων στο τμήμα $deptText (νέο τμήμα)';
 
       final parts = <String>[];
       if (lookup != null) {
-        final flags = orphanNeedsSharedFlags(lookup);
+        final flags = orphanNeedsSharedFlags(lookup, rules: rules);
         if (flags.phoneNeedsShared) {
-          parts.add('τηλέφωνο: ${selectedPhone!.trim()}');
+          parts.add('το τηλέφωνο ${selectedPhone!.trim()}');
         }
         if (flags.equipmentNeedsShared) {
-          parts.add('εξοπλισμό: ${equipmentText.trim()}');
+          parts.add('ο εξοπλισμός ${equipmentText.trim()}');
         }
       } else {
         // Fallback όταν δεν υπάρχει lookup: δεν μπορούμε να ξέρουμε
         // με βεβαιότητα ποια πεδία θα ενημερωθούν στη βάση.
-        if (phoneFilled) parts.add('τηλέφωνο: ${selectedPhone!.trim()}');
-        if (equipmentFilled) parts.add('εξοπλισμό: ${equipmentText.trim()}');
+        if (phoneFilled) parts.add('το τηλέφωνο ${selectedPhone!.trim()}');
+        if (equipmentFilled) parts.add('ο εξοπλισμός ${equipmentText.trim()}');
       }
 
       return '$deptPart: ${parts.join(' και ')}';
     }
 
-    final name = selectedCaller?.name ?? 'άγνωστος';
+    final name = selectedCaller?.name?.trim();
+    final card = (name == null || name.isEmpty)
+        ? 'στην καρτέλα του καλούντος'
+        : 'στην καρτέλα του/της $name';
     final parts = <String>[];
     if (phoneFilled && !hasPhoneAssociation(lookup)) {
-      parts.add('τηλεφώνου: ${selectedPhone!.trim()}');
+      parts.add('το τηλέφωνο ${selectedPhone!.trim()}');
     }
     if (equipmentFilled && !hasEquipmentAssociation(lookup)) {
-      parts.add('εξοπλισμού: ${equipmentText.trim()}');
+      parts.add('ο εξοπλισμός ${equipmentText.trim()}');
     }
     final base = parts.isEmpty
         ? null
-        : 'Προσθήκη ${parts.join(' και ')} στο $name';
+        : 'Προσθήκη $card: ${parts.join(' και ')}';
     final departmentPart = pendingDepartmentChangeTooltip(lookup);
     if (base == null) return departmentPart;
     if (departmentPart == null) return base;

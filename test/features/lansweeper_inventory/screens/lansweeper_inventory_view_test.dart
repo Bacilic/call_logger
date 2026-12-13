@@ -1,6 +1,6 @@
-// Η οθόνη «Διασταύρωση με Lansweeper»: δείχνει τα ευρήματα της πιο πρόσφατης
-// αναφοράς και το κουμπί γράφει στη βάση· η εισαγωγή κλειδώνει για τον απλό
-// χρήστη.
+// Η οθόνη «Εξοπλισμός LANSweeper»: η αναζήτηση στενεύει τη λίστα, η καρτέλα
+// λεπτομερειών γράφει στη βάση, και η εισαγωγή (μέσα στις «Ρυθμίσεις
+// αναφοράς») κλειδώνει για τον απλό χρήστη.
 //
 //   flutter test test/features/lansweeper_inventory/screens/lansweeper_inventory_view_test.dart
 
@@ -41,7 +41,14 @@ void main() {
           fileName: 'report.csv',
           contentHash: 'view-test',
         ),
-        const [LansweeperInventoryAsset(assetId: 290, name: 'PC3438')],
+        const [
+          LansweeperInventoryAsset(assetId: 290, name: 'PC3438'),
+          LansweeperInventoryAsset(
+            assetId: 800,
+            name: 'PRN-ΓΡΑΜ',
+            ip: '10.1.7.55',
+          ),
+        ],
       );
     });
   }
@@ -88,6 +95,8 @@ void main() {
       'στη βάση', (tester) async {
     await seed(tester);
     await pumpView(tester);
+    await waitFor(tester, find.text('PC3438'));
+    await tester.tap(find.text('PC3438'));
     await waitFor(tester, find.text('Γράψε 290'));
     expect(
       find.textContaining('Ο αριθμός 25369 δεν υπάρχει στο Lansweeper'),
@@ -108,7 +117,9 @@ void main() {
     );
     await seed(tester);
     await pumpView(tester);
-    await waitFor(tester, find.textContaining('Πιο πρόσφατη αναφορά'));
+    await waitFor(tester, find.text('Ρυθμίσεις αναφοράς'));
+    await tester.tap(find.text('Ρυθμίσεις αναφοράς'));
+    await waitFor(tester, find.text('Εισαγωγή αρχείου CSV'));
     final button = tester.widget<ButtonStyleButton>(
       find.ancestor(
         of: find.text('Εισαγωγή αρχείου CSV'),
@@ -127,11 +138,25 @@ void main() {
       await db.delete('lansweeper_inventory_kept_values');
     });
     await pumpView(tester);
+    await waitFor(tester, find.text('PC3438'));
+    await tester.tap(find.text('PC3438'));
     await waitFor(tester, find.text('Κράτα τη δική μου'));
 
     await tester.tap(find.text('Κράτα τη δική μου'));
     await waitFor(tester, find.text('Κράτησες τη δική σου τιμή (1)'));
-    expect(find.textContaining('Χρειάζονται απόφαση'), findsNothing);
+    expect(find.text('Χρειάζονται απόφαση (0)'), findsOneWidget);
     expect(await storedAssetId(tester), 25369);
+  });
+
+  testWidgets('η αναζήτηση με IP αφήνει μόνο τη συσκευή της', (tester) async {
+    await seed(tester);
+    await pumpView(tester);
+    await waitFor(tester, find.text('PRN-ΓΡΑΜ'));
+    expect(find.text('PC3438'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '10.1.7');
+    await tester.pump();
+    expect(find.text('PRN-ΓΡΑΜ'), findsOneWidget);
+    expect(find.text('PC3438'), findsNothing);
   });
 }

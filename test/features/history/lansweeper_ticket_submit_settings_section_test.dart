@@ -194,9 +194,8 @@ void main() {
 
         final raw = await tester.runAsync(() async {
           final db = await DatabaseHelper.instance.database;
-          return SettingsRepository(
-            db,
-          ).getSetting(kLansweeperTicketSubmitConfigSettingKey);
+          return SettingsRepository(db)
+              .getSetting(kLansweeperTicketSubmitConfigSettingKey);
         });
         expect(raw, isNotNull);
         final decoded = LansweeperTicketSubmitConfig.decodeFromStorage(raw);
@@ -300,9 +299,8 @@ void main() {
 
         final raw = await tester.runAsync(() async {
           final db = await DatabaseHelper.instance.database;
-          return SettingsRepository(
-            db,
-          ).getSetting(kLansweeperTicketSubmitConfigSettingKey);
+          return SettingsRepository(db)
+              .getSetting(kLansweeperTicketSubmitConfigSettingKey);
         });
         expect(raw, isNotNull);
         final decoded = LansweeperTicketSubmitConfig.decodeFromStorage(raw);

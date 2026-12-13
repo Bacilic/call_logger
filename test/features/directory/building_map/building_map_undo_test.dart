@@ -350,9 +350,8 @@ void main() {
           });
       radiologyId = await insert('Ακτινολογικό', 'Ακτινο');
       biochemId = await insert('Βιοχημικό', 'Βιοχημ.');
-      radiology = (await DepartmentRepository(
-        db,
-      ).getDepartmentRowById(radiologyId))!;
+      radiology = (await DepartmentRepository(db)
+          .getDepartmentRowById(radiologyId))!;
     });
 
     final container = ProviderContainer(

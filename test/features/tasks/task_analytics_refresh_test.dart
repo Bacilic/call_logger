@@ -154,7 +154,7 @@ void main() {
         analyticsAfter.activeNowCount,
         1,
         reason:
-            'Μία ανοικτή (extra DB) — η κλεισμένη δεν μετράει στο activeNow',
+            'Μία ανοιχτή (extra DB) — η κλεισμένη δεν μετράει στο activeNow',
       );
       expect(analyticsAfter.closedInRangeCount, 1);
       expect(

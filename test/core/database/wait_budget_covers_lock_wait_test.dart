@@ -42,9 +42,8 @@ void main() {
 
       test('$label — η ταξινόμηση περιμένει όσο χρειάζεται', () {
         final lockWait = resolveDatabaseBusyTimeoutMs(path);
-        final profileBudget = resolveDatabaseProfileTimeout(
-          path,
-        ).inMilliseconds;
+        final profileBudget = resolveDatabaseProfileTimeout(path)
+            .inMilliseconds;
 
         expect(
           profileBudget,

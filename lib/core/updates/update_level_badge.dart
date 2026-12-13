@@ -63,9 +63,8 @@ class UpdateLevelBadge extends StatelessWidget {
         Text(
           'v$version',
           key: const Key('update_level_badge_version'),
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ],
     );

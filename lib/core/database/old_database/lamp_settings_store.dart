@@ -12,11 +12,6 @@ import '../../services/scoped_settings.dart';
 class LampSettingsStore {
   static const String _readPathKey = 'lamp_old_db_read_path';
 
-  /// Κλειδιά της καταργημένης «Δημιουργίας βάσης από Excel» (12/11/2026):
-  /// διαβάζονται μόνο μία φορά, από τη μετάβαση, και μετά σβήνονται.
-  static const String _retiredExcelPathKey = 'lamp_excel_path';
-  static const String _retiredOutputPathKey = 'lamp_old_db_output_path';
-  static const String _excelImportRetiredKey = 'lamp_excel_import_retired_v1';
   static const String _integrityStepDurationsMsKey =
       'lamp_integrity_step_durations_ms';
 
@@ -134,23 +129,6 @@ class LampSettingsStore {
       }
       await prefs.setBool(_prefKey(_migratedKey), true);
     }
-    await _retireExcelImportSettings(prefs);
-  }
-
-  /// Η «Δημιουργία βάσης από Excel» καταργήθηκε. Ως τότε, όταν η βάση της
-  /// Λάμπας ήταν κενή, διαβαζόταν σιωπηλά η βάση που δημιουργούσε το Excel —
-  /// αυτή περνά τώρα μία φορά στη βάση της Λάμπας, ώστε κανένας σταθμός να
-  /// μη χάσει τη Λάμπα του. Μετά σβήνονται οι δύο ρυθμίσεις του Excel.
-  Future<void> _retireExcelImportSettings(SharedPreferences prefs) async {
-    if (prefs.getBool(_prefKey(_excelImportRetiredKey)) == true) return;
-    final read = _nonEmpty(prefs.getString(_prefKey(_readPathKey)));
-    final output = _nonEmpty(prefs.getString(_prefKey(_retiredOutputPathKey)));
-    if (read == null && output != null) {
-      await prefs.setString(_prefKey(_readPathKey), output);
-    }
-    await prefs.remove(_prefKey(_retiredOutputPathKey));
-    await prefs.remove(_prefKey(_retiredExcelPathKey));
-    await prefs.setBool(_prefKey(_excelImportRetiredKey), true);
   }
 
   String? _nonEmpty(String? s) {

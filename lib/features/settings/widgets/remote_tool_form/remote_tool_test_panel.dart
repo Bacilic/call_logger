@@ -43,8 +43,7 @@ class RemoteToolTestPanel extends StatelessWidget {
             labelText: isAnyDesk
                 ? 'Δοκιμαστικός αριθμός AnyDesk (για δοκιμή)'
                 : 'Δοκιμαστική IP / Hostname (για δοκιμή)',
-            helperText:
-                'Απαιτείται για δοκιμή· τροφοδοτεί {TARGET} και {EQUIPMENT_CODE}.',
+            helperText: 'Απαιτείται για δοκιμή· τροφοδοτεί {TARGET} και {EQUIPMENT_CODE}.',
             hintText: isAnyDesk ? 'π.χ. 418272958' : 'π.χ. 922 ή 192.168.1.100',
             border: const OutlineInputBorder(),
           ),

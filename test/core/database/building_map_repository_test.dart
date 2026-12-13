@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:call_logger/core/config/audit_retention_class.dart';
 import 'package:call_logger/core/database/building_map_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/department_repository.dart';
@@ -105,6 +106,35 @@ void main() {
       expect(floors.single.floorGroup, isNull);
       expect(floors.single.rotationDegrees, 180.0);
       expect(floors.single.imagePath, 'floors/updated.png');
+    });
+
+    test('γέννηση και διαγραφή ορόφου γράφονται στο Ιστορικό με το όνομά '
+        'του, και η διαγραφή δεν σβήνεται ποτέ', () async {
+      await db.delete('audit_log');
+      final id = await repo.insertBuildingMapFloor(
+        label: 'Ισόγειο',
+        rotationDegrees: 0,
+      );
+      await repo.deleteBuildingMapFloorClearingDepartmentMaps(id);
+
+      final rows = await db.query(
+        'audit_log',
+        where: 'entity_type = ?',
+        whereArgs: ['building_map'],
+        orderBy: 'id',
+      );
+      expect(
+        [for (final r in rows) r['action']],
+        ['ΔΗΜΙΟΥΡΓΙΑ ΟΡΟΦΟΥ', 'ΔΙΑΓΡΑΦΗ ΟΡΟΦΟΥ'],
+      );
+      expect(rows.last['entity_name'], 'Ισόγειο');
+      expect(
+        classifyAuditRow(
+          entityType: rows.last['entity_type'] as String?,
+          action: rows.last['action'] as String?,
+        ),
+        AuditRetentionClass.permanent,
+      );
     });
 
     test('countDepartmentsReferencingMapFloor: σωστό πλήθος', () async {

@@ -1,8 +1,6 @@
 import 'dart:convert';
 
 import 'package:call_logger/core/database/audit_service.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
-import 'package:call_logger/core/utils/search_text_normalizer.dart';
 import 'package:call_logger/features/audit/models/audit_log_model.dart';
 import 'package:call_logger/features/audit/models/audit_reference_labels.dart';
 import 'package:call_logger/features/audit/services/audit_formatter_service.dart';
@@ -169,22 +167,6 @@ void main() {
         'Αλλαγή παραμέτρων απομακρυσμένης · Εργαλείο #4: old.rdp → new.rdp',
       );
     });
-
-    test(
-      '(γ) migration v36: αναζήτηση «προορισμος» βρίσκει αντίγραφο ασφαλείας',
-      () async {
-        await insertBackupAuditRow();
-        await migrateDatabaseToV36(db);
-        final service = AuditService(db);
-        final keyword = SearchTextNormalizer.normalizeForSearch('προορισμος');
-        final page = await service.queryPage(
-          offset: 0,
-          limit: 10,
-          keywordNormalized: keyword,
-        );
-        expect(page.total, 1);
-      },
-    );
 
     test('(στ) __stash_ δεν εμφανίζεται σε τίτλο ούτε σε diff', () async {
       final row = AuditLogModel(

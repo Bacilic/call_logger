@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../init/startup_journal.dart';
 import '../init/startup_splash_artwork.dart';
+import 'splash_backdrop.dart';
 
 /// Πόσο μένει τουλάχιστον στην οθόνη η εκκίνηση.
 ///
@@ -119,12 +120,11 @@ class _StartupSplashScreenState extends State<StartupSplashScreen> {
     final shown = steps.take(_revealed).toList(growable: false);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF15101F),
+      backgroundColor: kSplashBaseColor,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          _SplashBackground(artwork: _artwork),
-          const _ReadabilityVeil(),
+          SplashBackdrop(artwork: _artwork),
           Align(
             alignment: const Alignment(-0.94, -0.62),
             child: _SplashBrand(appVersion: widget.appVersion),
@@ -138,71 +138,6 @@ class _StartupSplashScreenState extends State<StartupSplashScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Η εικόνα, ή η χρωματική εναλλαγή όταν εικόνα δεν υπάρχει.
-class _SplashBackground extends StatelessWidget {
-  const _SplashBackground({required this.artwork});
-
-  final SplashArtwork? artwork;
-
-  @override
-  Widget build(BuildContext context) {
-    final current = artwork;
-    if (current == null) return const SizedBox.shrink();
-
-    if (current.isImage) {
-      return Image.asset(
-        current.assetPath!,
-        fit: BoxFit.cover,
-        // Μια εικόνα που δεν αποκωδικοποιείται δεν ρίχνει την εκκίνηση: η
-        // εφεδρεία μπαίνει στη θέση της και η εφαρμογή ανοίγει κανονικά.
-        errorBuilder: (_, _, _) =>
-            const _GradientBackground(colors: kSplashFallbackGradients),
-      );
-    }
-    return _GradientBackground(colors: [current.gradientColors!]);
-  }
-}
-
-class _GradientBackground extends StatelessWidget {
-  const _GradientBackground({required this.colors});
-
-  /// Μία ή περισσότερες παλέτες· χρησιμοποιείται πάντα η πρώτη.
-  final List<List<Color>> colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors.first,
-        ),
-      ),
-    );
-  }
-}
-
-/// Σκοτεινιάζει την κάτω αριστερή γωνία ώστε τα γράμματα να διαβάζονται πάνω
-/// σε οποιαδήποτε εικόνα, όσο φωτεινή κι αν είναι.
-class _ReadabilityVeil extends StatelessWidget {
-  const _ReadabilityVeil();
-
-  @override
-  Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(-0.96, 1),
-          radius: 1.25,
-          colors: [Color(0xD90A0612), Color(0xB80A0612), Color(0x000A0612)],
-          stops: [0, 0.34, 0.68],
-        ),
       ),
     );
   }

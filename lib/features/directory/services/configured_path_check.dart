@@ -82,9 +82,8 @@ const Duration kConfiguredPathProbeTimeout = Duration(seconds: 3);
 /// τη διεπαφή) και με προστασία από δικτυακές διαδρομές που πετούν ή αργούν.
 Future<bool> configuredPathExistsOnThisMachine(String path) async {
   try {
-    return await _existsAsFileOrDirectory(
-      path,
-    ).timeout(kConfiguredPathProbeTimeout);
+    return await _existsAsFileOrDirectory(path)
+        .timeout(kConfiguredPathProbeTimeout);
   } catch (_) {
     // Εξαίρεση Ή λήξη χρόνου: για το «τώρα, σε αυτό το μηχάνημα» δεν υπάρχει.
     return false;
@@ -123,9 +122,8 @@ List<ConfiguredPathGroup> configuredPathGroups() {
     ConfiguredPathGroup(
       name: 'τα εργαλεία απομακρυσμένης σύνδεσης',
       load: () async {
-        final tools = await RemoteToolsRepository(
-          DatabaseHelper.instance,
-        ).getAllNonDeletedTools();
+        final tools = await RemoteToolsRepository(DatabaseHelper.instance)
+            .getAllNonDeletedTools();
         return [
           for (final tool in tools)
             ConfiguredPathEntry(

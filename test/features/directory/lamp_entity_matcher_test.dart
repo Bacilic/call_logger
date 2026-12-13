@@ -35,29 +35,26 @@ void main() {
 
   group('υπάλληλοι', () {
     test('ίδιο ονοματεπώνυμο: ακριβής ταύτιση', () {
-      final matches = LampEntityMatcher.matchUsers(
-        [UserModel(id: 1, lastName: 'Ψαρρά', firstName: 'Σοφία')],
-        snapshotWithOwners([owner(10, 'Ψαρρά', 'Σοφία')]),
-      );
+      final matches = LampEntityMatcher.matchUsers([
+        UserModel(id: 1, lastName: 'Ψαρρά', firstName: 'Σοφία'),
+      ], snapshotWithOwners([owner(10, 'Ψαρρά', 'Σοφία')]));
       expect(matches[1]!.outcome, LampMatchOutcome.exact);
       expect(matches[1]!.owner!.id, 10);
     });
 
     test('ένα γράμμα διαφορά στο μικρό όνομα: ταύτιση με σημείωση', () {
-      final matches = LampEntityMatcher.matchUsers(
-        [UserModel(id: 1, lastName: 'Αποστολοπούλου', firstName: 'Νατάσσα')],
-        snapshotWithOwners([owner(10, 'Αποστολοπούλου', 'Νατάσα')]),
-      );
+      final matches = LampEntityMatcher.matchUsers([
+        UserModel(id: 1, lastName: 'Αποστολοπούλου', firstName: 'Νατάσσα'),
+      ], snapshotWithOwners([owner(10, 'Αποστολοπούλου', 'Νατάσα')]));
       expect(matches[1]!.outcome, LampMatchOutcome.spelling);
       expect(matches[1]!.owner!.id, 10);
       expect(matches[1]!.note, contains('1 γράμμα'));
     });
 
     test('δύο γράμματα διαφορά στο επώνυμο: άλλος άνθρωπος', () {
-      final matches = LampEntityMatcher.matchUsers(
-        [UserModel(id: 1, lastName: 'Δρόσος', firstName: 'Βασίλης')],
-        snapshotWithOwners([owner(10, 'Πρόβος', 'Βασίλης')]),
-      );
+      final matches = LampEntityMatcher.matchUsers([
+        UserModel(id: 1, lastName: 'Δρόσος', firstName: 'Βασίλης'),
+      ], snapshotWithOwners([owner(10, 'Πρόβος', 'Βασίλης')]));
       expect(matches[1]!.outcome, LampMatchOutcome.missing);
       expect(matches[1]!.owner, isNull);
     });
@@ -76,10 +73,9 @@ void main() {
     });
 
     test('κανένας υποψήφιος: δεν βρέθηκε', () {
-      final matches = LampEntityMatcher.matchUsers(
-        [UserModel(id: 1, lastName: 'Νομικού', firstName: 'Μαριάντζελα')],
-        snapshotWithOwners([owner(10, 'Ψαρρά', 'Σοφία')]),
-      );
+      final matches = LampEntityMatcher.matchUsers([
+        UserModel(id: 1, lastName: 'Νομικού', firstName: 'Μαριάντζελα'),
+      ], snapshotWithOwners([owner(10, 'Ψαρρά', 'Σοφία')]));
       expect(matches[1]!.outcome, LampMatchOutcome.missing);
     });
   });
@@ -95,10 +91,9 @@ void main() {
     }
 
     test('ίδια ονομασία γραφείου: ακριβής ταύτιση', () {
-      final matches = LampEntityMatcher.matchDepartments(
-        [DepartmentModel(id: 1, name: 'Αιματολογικό')],
-        snapshotWithOffices([office(10, 'Αιματολογικό')]),
-      );
+      final matches = LampEntityMatcher.matchDepartments([
+        DepartmentModel(id: 1, name: 'Αιματολογικό'),
+      ], snapshotWithOffices([office(10, 'Αιματολογικό')]));
       expect(matches[1]!.outcome, LampMatchOutcome.exact);
       expect(matches[1]!.offices.single.id, 10);
     });
@@ -116,18 +111,16 @@ void main() {
     });
 
     test('μικρή διαφορά γραφής σε μεγάλη ονομασία: ταύτιση με σημείωση', () {
-      final matches = LampEntityMatcher.matchDepartments(
-        [DepartmentModel(id: 1, name: 'Μικροβιολογικό')],
-        snapshotWithOffices([office(10, 'Μικροβιολογικο')]),
-      );
+      final matches = LampEntityMatcher.matchDepartments([
+        DepartmentModel(id: 1, name: 'Μικροβιολογικό'),
+      ], snapshotWithOffices([office(10, 'Μικροβιολογικο')]));
       expect(matches[1]!.outcome, LampMatchOutcome.exact);
     });
 
     test('άγνωστη ονομασία: δεν βρέθηκε', () {
-      final matches = LampEntityMatcher.matchDepartments(
-        [DepartmentModel(id: 1, name: 'Γραφείο Κίνησης')],
-        snapshotWithOffices([office(10, 'Αιματολογικό')]),
-      );
+      final matches = LampEntityMatcher.matchDepartments([
+        DepartmentModel(id: 1, name: 'Γραφείο Κίνησης'),
+      ], snapshotWithOffices([office(10, 'Αιματολογικό')]));
       expect(matches[1]!.outcome, LampMatchOutcome.missing);
     });
 

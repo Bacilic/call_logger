@@ -81,7 +81,7 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
       setState(() {
         _loading = false;
         _error =
-            'Δεν υπάρχει καταχωρημένος διακομιστής. Πρόσθεσε έναν από τον '
+            'Δεν υπάρχει καταχωρισμένος διακομιστής. Πρόσθεσε έναν από τον '
             'Κατάλογο → Διάφορα → Διακομιστές.';
       });
       return;
@@ -221,7 +221,8 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
       SnackBar(
         content: Text(
           'Η οθόνη του «${candidate.session.username}» αποσυνδέθηκε. Η εργασία '
-          'του συνεχίζει — ας ξανασυνδεθεί για να φορτώσουν οι εκτυπωτές.',
+          'του συνεχίζεται — μπορεί να συνδεθεί ξανά για να φορτωθούν οι '
+          'εκτυπωτές.',
         ),
         duration: const Duration(seconds: 8),
       ),
@@ -241,12 +242,12 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
     final s = candidate.session;
     final from = s.stationName.trim().isEmpty
         ? ''
-        : ' του σταθμού ${s.stationName}';
+        : ' στον σταθμό ${s.stationName}';
 
     return showDialog<bool>(
       context: context,
       builder: (ctx) => DraggableDialogShell(
-        title: const Text('Αποσύνδεση οθόνης'),
+        title: const Text('Αποσύνδεση Οθόνης'),
         builder: (titleHandle) => AlertDialog(
           title: titleHandle,
           content: Column(
@@ -259,14 +260,15 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Το medico ΔΕΝ κλείνει και τίποτα δεν χάνεται — η εργασία '
-                'συνεχίζει να τρέχει στον διακομιστή. Ο χρήστης απλώς χάνει '
-                'την εικόνα και ξανασυνδέεται με διπλό κλικ στη συντόμευσή του.',
+                'Το medico ΔΕΝ κλείνει και δεν χάνεται τίποτα — η εργασία '
+                'συνεχίζεται στον διακομιστή. Ο χρήστης χάνει μόνο την '
+                'εικόνα και μπορεί να συνδεθεί ξανά με διπλό κλικ στη '
+                'συντόμευσή του.',
               ),
               const SizedBox(height: 12),
               Text(
-                'Στην επανασύνδεση, ο υπολογιστής του ξαναστέλνει τους '
-                'εκτυπωτές του στον διακομιστή.',
+                'Κατά την επανασύνδεση, ο υπολογιστής του στέλνει ξανά τους '
+                'εκτυπωτές του στον διακομιστή',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -281,7 +283,7 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
             FilledButton(
               autofocus: true,
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Αποσύνδεση οθόνης'),
+              child: const Text('Αποσύνδεση Οθόνης'),
             ),
           ],
         ),
@@ -295,12 +297,12 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
     final s = candidate.session;
     final from = s.stationName.trim().isEmpty
         ? ''
-        : ' από τον σταθμό ${s.stationName}';
+        : ', από τον σταθμό ${s.stationName}';
 
     return showDialog<bool>(
       context: context,
       builder: (ctx) => DraggableDialogShell(
-        title: const Text('Τερματισμός συνεδρίας'),
+        title: const Text('Τερματισμός Συνεδρίας'),
         builder: (titleHandle) => AlertDialog(
           title: titleHandle,
           icon: Icon(
@@ -312,13 +314,13 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Να τερματιστεί η συνεδρία του «${s.username}»$from στον '
-                '${server.host};',
+                'Να τερματιστεί η συνεδρία του «${s.username}» στον '
+                'διακομιστή ${server.host}$from;',
                 style: theme.textTheme.bodyLarge,
               ),
               const SizedBox(height: 12),
               const Text(
-                'Η συνεδρία κλείνει εντελώς. Ό,τι δεν έχει αποθηκευτεί μέσα '
+                'Η συνεδρία τερματίζεται πλήρως. Ό,τι δεν έχει αποθηκευτεί '
                 'στο medico θα χαθεί.',
               ),
               if (candidate.isAdminAccount) ...[
@@ -331,9 +333,9 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Text(
-                      'ΠΡΟΣΟΧΗ: είναι η συνεδρία του ίδιου του λογαριασμού '
-                      'διαχειριστή που χρησιμοποιεί η εφαρμογή. Πιθανότατα '
-                      'δουλεύει κάποιος συνάδελφος πάνω της.',
+                      'ΠΡΟΣΟΧΗ: Πρόκειται για τη συνεδρία του ίδιου του '
+                      'λογαριασμού διαχειριστή που χρησιμοποιεί η εφαρμογή. '
+                      'Είναι πιθανό να εργάζεται κάποιος συνάδελφος σε αυτήν.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onErrorContainer,
                       ),
@@ -354,7 +356,7 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
                 foregroundColor: theme.colorScheme.error,
               ),
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Ναι, τερματισμός'),
+              child: const Text('Ναι, Τερματισμός'),
             ),
           ],
         ),
@@ -367,7 +369,7 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
     final theme = Theme.of(context);
 
     return DraggableDialogShell(
-      title: Text('Αποσύνδεση χρήστη · ${widget.equipmentCode}'),
+      title: Text('Αποσύνδεση Χρήστη · ${widget.equipmentCode}'),
       builder: (titleHandle) => AlertDialog(
         title: titleHandle,
         content: SizedBox(
@@ -401,7 +403,7 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
                 ? null
                 : _disconnect,
             icon: const Icon(Icons.cast_connected_outlined, size: 18),
-            label: const Text('Αποσύνδεση οθόνης'),
+            label: const Text('Αποσύνδεση Οθόνης'),
           ),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -512,12 +514,13 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
                     if (_actionsDenied) ...[
                       const SizedBox(height: 10),
                       Text(
-                        'Οι ενέργειες σε συνεδρίες αυτού του διακομιστή δεν '
-                        'είναι διαθέσιμες με τον λογαριασμό που έχει '
-                        'καταχωρηθεί: η ανάγνωση της λίστας περνά, το κλείσιμο '
-                        'και η αποσύνδεση όχι. Δοκίμασε άλλον διακομιστή από '
-                        'τον επιλογέα, ή διόρθωσε τα δικαιώματα του '
-                        'λογαριασμού πάνω στον διακομιστή.',
+                        'Δεν είναι διαθέσιμες οι ενέργειες στις συνεδρίες '
+                        'αυτού του διακομιστή με τον καταχωρισμένο '
+                        'λογαριασμό. Η ανάγνωση της λίστας είναι δυνατή, '
+                        'αλλά όχι ο τερματισμός ή η αποσύνδεση συνεδριών. '
+                        'Δοκίμασε άλλον διακομιστή από τον επιλογέα ή '
+                        'διόρθωσε τα δικαιώματα του λογαριασμού στον '
+                        'διακομιστή.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -536,7 +539,7 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
     if (plan == null || plan.candidates.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
-        child: Text('Ο διακομιστής δεν έχει καμία ανοιχτή συνεδρία χρήστη.'),
+        child: Text('Ο διακομιστής δεν έχει ανοιχτές συνεδρίες χρηστών'),
       );
     }
 
@@ -549,7 +552,7 @@ class _UserLogoffDialogState extends ConsumerState<_UserLogoffDialog> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               'Ο σταθμός $_stationName έχει ${plan.matchCount} συνεδρίες — '
-              'διάλεξε ποια θα κλείσει.',
+              'διάλεξε ποια θέλεις να κλείσεις',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.error,
               ),
@@ -596,8 +599,8 @@ class _SessionTile extends StatelessWidget {
     final active = s.state == ServerSessionState.active;
 
     final station = s.stationName.trim().isEmpty
-        ? 'σταθμός άγνωστος'
-        : 'από ${s.stationName}';
+        ? 'Άγνωστος σταθμός'
+        : 'Από ${s.stationName}';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),

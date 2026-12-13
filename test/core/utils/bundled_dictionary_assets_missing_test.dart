@@ -10,15 +10,12 @@ class _ThrowingAssetBundle extends AssetBundle {
 }
 
 void main() {
-  test(
-    'listBundledDictionaryAssets με bundle που πετάει → κενή λίστα χωρίς εξαίρεση',
-    () async {
-      final assets = await listBundledDictionaryAssets(
-        bundle: _ThrowingAssetBundle(),
-      );
+  test('listBundledDictionaryAssets με bundle που πετάει → κενή λίστα χωρίς εξαίρεση', () async {
+    final assets = await listBundledDictionaryAssets(
+      bundle: _ThrowingAssetBundle(),
+    );
 
-      expect(assets, isEmpty);
-      expect(assets, equals(const <String>[]));
-    },
-  );
+    expect(assets, isEmpty);
+    expect(assets, equals(const <String>[]));
+  });
 }

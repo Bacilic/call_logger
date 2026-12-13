@@ -259,8 +259,7 @@ void main() {
         expect(
           firstRowSlots,
           isNot(contains(CallsLayoutSlot.equipmentHistory)),
-          reason:
-              'το ιστορικό εξοπλισμού δεν μπαίνει στην 1η γραμμή (αποφυγή 4 στηλών)',
+          reason: 'το ιστορικό εξοπλισμού δεν μπαίνει στην 1η γραμμή (αποφυγή 4 στηλών)',
         );
         expect(
           plan.rows.any(
@@ -416,9 +415,9 @@ void main() {
     });
 
     test('κάθε συνδυασμός πεδίων έχει σχέδιο-στόχο', () {
-      final vision =
-          jsonDecode(_jsonBlock(page.readAsStringSync(), 'vision-data').text)
-              as Map<String, dynamic>;
+      final vision = jsonDecode(
+        _jsonBlock(page.readAsStringSync(), 'vision-data').text,
+      ) as Map<String, dynamic>;
       expect(vision.keys.toSet(), _scenarioFlags().toSet());
     });
   });

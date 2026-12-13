@@ -10,6 +10,7 @@ import '../../directory/services/department_left_behind_assets.dart';
 import '../models/database_integrity_finding.dart';
 import '../models/integrity_fix_models.dart';
 import 'integrity_audit_details_builder.dart';
+import '../../../core/database/audit_action_labels.dart';
 
 /// Μηχανισμός εκτέλεσης επιδιορθώσεων ακεραιότητας (transactions + audit).
 class DatabaseIntegrityFixService {
@@ -314,7 +315,7 @@ class DatabaseIntegrityFixService {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: pack.details,
         entityType: AuditEntityTypes.call,
@@ -348,7 +349,7 @@ class DatabaseIntegrityFixService {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: pack.details,
         entityType: AuditEntityTypes.task,
@@ -486,7 +487,7 @@ class DatabaseIntegrityFixService {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: pack.details,
         entityType: AuditEntityTypes.task,
@@ -631,7 +632,7 @@ class DatabaseIntegrityFixService {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: pack.details,
         entityType: AuditEntityTypes.call,
@@ -677,7 +678,7 @@ class DatabaseIntegrityFixService {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: pack.details,
         entityType: AuditEntityTypes.task,
@@ -710,7 +711,7 @@ class DatabaseIntegrityFixService {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: pack.details,
         entityType: AuditEntityTypes.task,
@@ -747,7 +748,7 @@ class DatabaseIntegrityFixService {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: pack.details,
         entityType: AuditEntityTypes.maintenance,

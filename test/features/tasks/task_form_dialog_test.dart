@@ -1,4 +1,4 @@
-// Widget test: επεξεργασία σημειώσεων αναβολών στον διάλογο εκκρεμότητας.
+// Widget test: επεξεργασία σημειώσεων αναβολών στον διάλογο εκκρεμότητας
 //
 //   flutter test test/features/tasks/task_form_dialog_test.dart
 
@@ -113,7 +113,7 @@ Future<_FormResultHolder> _openTaskFormDialog(
 
   await tester.tap(find.text(_kOpenDialogButton));
   await pumpUntilSettled(tester, steps: 30);
-  expect(find.text('Επεξεργασία εκκρεμότητας'), findsOneWidget);
+  expect(find.text('Επεξεργασία Εκκρεμότητας'), findsOneWidget);
 
   return holder;
 }
@@ -281,7 +281,7 @@ void main() {
     );
 
     testWidgets(
-      'προεπιλογή «Παραμένει ολοκληρωμένη»: κρυφή προθεσμία, κλειδωμένη '
+      'προεπιλογή «Παραμένει Ολοκληρωμένη»: κρυφή προθεσμία, κλειδωμένη '
       'προτεραιότητα, αποθήκευση επιστρέφει stayClosed',
       (tester) async {
         final holder = await _openTaskFormDialog(tester, task: closedTask());
@@ -293,8 +293,8 @@ void main() {
         expect(find.text('Με την αποθήκευση:'), findsOneWidget);
 
         // Προθεσμία κρυφή — δεν έχει νόημα σε κλειστή υπόθεση.
-        expect(find.text('Ημερομηνία / ώρα λήξης'), findsNothing);
-        expect(find.text('Γρήγορη προθεσμία'), findsNothing);
+        expect(find.text('Ημερομηνία / Ώρα Λήξης'), findsNothing);
+        expect(find.text('Γρήγορη Προθεσμία'), findsNothing);
 
         // Προτεραιότητα κλειδωμένη.
         final priorityDropdown = tester.widget<DropdownButtonFormField<int>>(
@@ -314,23 +314,23 @@ void main() {
     );
 
     testWidgets(
-      '«Ξανανοίγει»: εμφανίζεται η προθεσμία, το κουμπί αλλάζει ετικέτα και '
+      '«Ανοίγει Ξανά»: εμφανίζεται η προθεσμία, το κουμπί αλλάζει ετικέτα και '
       'επιστρέφεται reopen',
       (tester) async {
         final holder = await _openTaskFormDialog(tester, task: closedTask());
 
-        await tester.ensureVisible(find.text('Ξανανοίγει'));
-        await tester.tap(find.text('Ξανανοίγει'));
+        await tester.ensureVisible(find.text('Ανοίγει Ξανά'));
+        await tester.tap(find.text('Ανοίγει Ξανά'));
         await pumpUntilSettled(tester, steps: 10);
 
-        expect(find.text('Ημερομηνία / ώρα λήξης'), findsOneWidget);
+        expect(find.text('Ημερομηνία / Ώρα Λήξης'), findsOneWidget);
         expect(
-          find.widgetWithText(FilledButton, 'Αποθήκευση και άνοιγμα'),
+          find.widgetWithText(FilledButton, 'Αποθήκευση και Άνοιγμα'),
           findsOneWidget,
         );
 
         await tester.tap(
-          find.widgetWithText(FilledButton, 'Αποθήκευση και άνοιγμα'),
+          find.widgetWithText(FilledButton, 'Αποθήκευση και Άνοιγμα'),
         );
         await pumpUntilSettled(tester, steps: 20);
 
@@ -357,21 +357,21 @@ void main() {
     });
 
     testWidgets(
-      '«Ξανανοίγει με αναβολή»: λόγος και νέα λήξη μέσα στη φόρμα, χωρίς '
+      '«Ανοίγει Ξανά με Αναβολή»: λόγος και νέα λήξη μέσα στη φόρμα, χωρίς '
       'δεύτερο παράθυρο',
       (tester) async {
         final holder = await _openTaskFormDialog(tester, task: closedTask());
 
         // Ως τώρα ο λόγος ζητιόταν σε ξεχωριστό διάλογο μετά την αποθήκευση.
-        expect(find.text('Λόγος αναβολής (προαιρετικό)'), findsNothing);
+        expect(find.text('Λόγος Αναβολής (προαιρετικό)'), findsNothing);
 
-        await tester.ensureVisible(find.text('Ξανανοίγει με αναβολή'));
-        await tester.tap(find.text('Ξανανοίγει με αναβολή'));
+        await tester.ensureVisible(find.text('Ανοίγει Ξανά με Αναβολή'));
+        await tester.tap(find.text('Ανοίγει Ξανά με Αναβολή'));
         await pumpUntilSettled(tester, steps: 10);
 
-        expect(find.text('Λόγος αναβολής (προαιρετικό)'), findsOneWidget);
-        expect(find.text('Γρήγορη νέα λήξη'), findsOneWidget);
-        expect(find.text('Νέα λήξη'), findsOneWidget);
+        expect(find.text('Λόγος Αναβολής (προαιρετικό)'), findsOneWidget);
+        expect(find.text('Γρήγορη Νέα Λήξη'), findsOneWidget);
+        expect(find.text('Νέα Λήξη'), findsOneWidget);
 
         await tester.enterText(
           find.byKey(const ValueKey('snooze_reason')),
@@ -380,7 +380,7 @@ void main() {
         await pumpUntilSettled(tester, steps: 5);
 
         await tester.tap(
-          find.widgetWithText(FilledButton, 'Αποθήκευση και αναβολή'),
+          find.widgetWithText(FilledButton, 'Αποθήκευση και Αναβολή'),
         );
         await pumpUntilSettled(tester, steps: 20);
 
@@ -396,8 +396,8 @@ void main() {
     ) async {
       final holder = await _openTaskFormDialog(tester, task: closedTask());
 
-      await tester.ensureVisible(find.text('Ξανανοίγει με αναβολή'));
-      await tester.tap(find.text('Ξανανοίγει με αναβολή'));
+      await tester.ensureVisible(find.text('Ανοίγει Ξανά με Αναβολή'));
+      await tester.tap(find.text('Ανοίγει Ξανά με Αναβολή'));
       await pumpUntilSettled(tester, steps: 10);
       await tester.enterText(
         find.byKey(const ValueKey('snooze_reason')),
@@ -405,12 +405,12 @@ void main() {
       );
       await pumpUntilSettled(tester, steps: 5);
 
-      await tester.ensureVisible(find.text('Ξανανοίγει'));
-      await tester.tap(find.text('Ξανανοίγει'));
+      await tester.ensureVisible(find.text('Ανοίγει Ξανά'));
+      await tester.tap(find.text('Ανοίγει Ξανά'));
       await pumpUntilSettled(tester, steps: 10);
 
       await tester.tap(
-        find.widgetWithText(FilledButton, 'Αποθήκευση και άνοιγμα'),
+        find.widgetWithText(FilledButton, 'Αποθήκευση και Άνοιγμα'),
       );
       await pumpUntilSettled(tester, steps: 20);
 
@@ -425,7 +425,7 @@ void main() {
       await _openTaskFormDialog(tester, task: _taskWithoutSnoozes());
 
       expect(find.text('Με την αποθήκευση:'), findsNothing);
-      expect(find.text('Ημερομηνία / ώρα λήξης'), findsOneWidget);
+      expect(find.text('Ημερομηνία / Ώρα Λήξης'), findsOneWidget);
       expect(find.text('Ανοιχτή'), findsOneWidget);
 
       await tester.tap(find.text('Ακύρωση'));
@@ -533,9 +533,9 @@ void main() {
         findsWidgets,
         reason:
             'Το όνομα υπάρχει στα προφίλ — το πεδίο απλώς ρωτούσε μόνο τα '
-            'ενεργά και έπεφτε σε «Χρήστης #22».',
+            'ενεργά και έπεφτε σε «Καλών #22».',
       );
-      expect(find.textContaining('Χρήστης #22'), findsNothing);
+      expect(find.textContaining('Καλών #22'), findsNothing);
 
       await tester.tap(find.text('Ακύρωση'));
       await pumpUntilSettled(tester, steps: 10);
@@ -600,6 +600,64 @@ void main() {
       expect(saved.task.description, original.description);
       expect(saved.task.priority, 1);
       await flushCallLoggerSqfliteLockTimers(tester);
+    });
+
+    // Δ1 (04/12): χωρίς αλλαγή, η αποθήκευση δεν γράφει τίποτα και δεν λέει
+    // «Οι αλλαγές αποθηκεύτηκαν». Το τεστ δένει την ΠΡΑΓΜΑΤΙΚΗ έξοδο της
+    // φόρμας με τον έλεγχο «τροποποίησε κάτι;» — όχι ένα χειροποίητο αντίγραφο.
+    testWidgets('ανέγγιχτη φόρμα: η εκκρεμότητα κρίνεται αναλλοίωτη', (
+      tester,
+    ) async {
+      final original = Task(
+        id: 185,
+        title: 'Με κατηγορία',
+        description: 'Δεν ανοίγει',
+        dueDate: '2026-06-05T17:00:00.000',
+        status: 'open',
+        categoryId: 902,
+        categoryText: 'Nexus',
+      );
+
+      final saved = await saveUntouched(tester, original);
+
+      expect(saved.task.categoryId, 902);
+      expect(saved.task.categoryLabel, 'Nexus');
+      expect(Task.editChangesNothing(original, saved.task), isTrue);
+      expect(Task.editChangesNothing(task183(), task183()), isTrue);
+      await flushCallLoggerSqfliteLockTimers(tester);
+    });
+
+    test('μία αλλαγή —και η αφαίρεση κατηγορίας— μετράει ως αλλαγή', () {
+      final original = task183().copyWith(
+        categoryId: 902,
+        categoryText: 'Nexus',
+      );
+      expect(
+        Task.editChangesNothing(original, original.copyWith(title: 'Άλλος')),
+        isFalse,
+      );
+      final cleared = original.withFormValues(
+        title: original.title,
+        description: original.description,
+        dueDate: original.dueDate,
+        priority: original.priority,
+        callerId: original.callerId,
+        userText: original.userText,
+        phoneText: original.phoneText,
+        departmentText: original.departmentText,
+        equipmentText: original.equipmentText,
+        categoryId: null,
+        categoryText: null,
+      );
+      expect(Task.editChangesNothing(original, cleared), isFalse);
+      expect(
+        Task.editChangesNothing(
+          original,
+          original.copyWith(updatedAt: '2026-12-09T10:00:00.000'),
+        ),
+        isTrue,
+        reason: 'η ώρα ενημέρωσης τη γράφει η φόρμα, δεν είναι αλλαγή',
+      );
     });
 
     testWidgets('αλλαγμένη περιγραφή αποθηκεύεται κανονικά', (tester) async {

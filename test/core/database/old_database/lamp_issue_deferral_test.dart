@@ -75,32 +75,29 @@ void main() {
       },
     );
 
-    test(
-      'deferDataIssuesByIds μεταφέρει εγγραφές σε deferred και εξαιρούνται από open',
-      () async {
-        final issueId = await _insertIssue(
-          dbPath,
-          issueType: 'unknown_id',
-          rawValue: '42',
-          columnName: 'office',
-          rowNumber: 200,
-        );
+    test('deferDataIssuesByIds μεταφέρει εγγραφές σε deferred και εξαιρούνται από open', () async {
+      final issueId = await _insertIssue(
+        dbPath,
+        issueType: 'unknown_id',
+        rawValue: '42',
+        columnName: 'office',
+        rowNumber: 200,
+      );
 
-        final deferred = await repository.deferDataIssuesByIds(dbPath, <int>[
-          issueId,
-        ]);
-        expect(deferred, 1);
+      final deferred = await repository.deferDataIssuesByIds(dbPath, <int>[
+        issueId,
+      ]);
+      expect(deferred, 1);
 
-        expect(await repository.dataIssueCount(dbPath), 0);
-        final openIssues = await repository.dataIssues(dbPath);
-        expect(openIssues, isEmpty);
+      expect(await repository.dataIssueCount(dbPath), 0);
+      final openIssues = await repository.dataIssues(dbPath);
+      expect(openIssues, isEmpty);
 
-        final deferredIssues = await repository.deferredDataIssues(dbPath);
-        expect(deferredIssues, hasLength(1));
-        expect(deferredIssues.single['id'], issueId);
-        expect(deferredIssues.single['status'], kDataIssueStatusDeferred);
-      },
-    );
+      final deferredIssues = await repository.deferredDataIssues(dbPath);
+      expect(deferredIssues, hasLength(1));
+      expect(deferredIssues.single['id'], issueId);
+      expect(deferredIssues.single['status'], kDataIssueStatusDeferred);
+    });
 
     test('reopenDeferredDataIssuesByType επαναφέρει σε open', () async {
       final issueId = await _insertIssue(

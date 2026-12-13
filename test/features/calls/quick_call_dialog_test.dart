@@ -314,7 +314,7 @@ void main() {
 
         expect(_quickCallDialog(), findsNothing);
         expect(
-          find.text('Κλήση αποθηκεύτηκε (γρήγορη καταγραφή)'),
+          find.text('Η κλήση αποθηκεύτηκε (γρήγορη καταγραφή)'),
           findsOneWidget,
           reason: greekExpectMsg(
             'Το μήνυμα επιτυχίας πρέπει να επιζεί του κλεισίματος του διαλόγου',
@@ -412,7 +412,7 @@ void main() {
         await _typeQuickPhone(tester);
 
         await _tapInQuickDialog(tester, const ValueKey('quick_call_close'));
-        expect(find.text('Ό,τι γράψατε θα χαθεί.'), findsOneWidget);
+        expect(find.text('Ό,τι γράψεις θα χαθεί'), findsOneWidget);
         await tester.tap(find.text('Επιστροφή'));
         await pumpUntilSettled(tester);
         expect(_quickCallDialog(), findsOneWidget);
@@ -503,7 +503,7 @@ void main() {
       await _invokeQuickCaptureIntent(tester);
 
       await _tapInQuickDialog(tester, const ValueKey('quick_call_close'));
-      expect(find.text('Ό,τι γράψατε θα χαθεί.'), findsNothing);
+      expect(find.text('Ό,τι γράψεις θα χαθεί'), findsNothing);
       expect(_quickCallDialog(), findsNothing);
 
       await flushCallLoggerSqfliteLockTimers(tester);
@@ -535,7 +535,7 @@ void main() {
         expect(_quickCallDialog(), findsOneWidget);
 
         await _tapInQuickDialog(tester, const ValueKey('quick_call_close'));
-        expect(find.text('Ό,τι γράψατε θα χαθεί.'), findsNothing);
+        expect(find.text('Ό,τι γράψεις θα χαθεί'), findsNothing);
         expect(_quickCallDialog(), findsNothing);
 
         await flushCallLoggerSqfliteLockTimers(tester);

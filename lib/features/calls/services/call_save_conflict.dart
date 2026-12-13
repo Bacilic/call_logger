@@ -105,26 +105,28 @@ class CallSaveConflict {
     final moment = now ?? DateTime.now();
     final verb = otherRegisteredInLansweeper
         ? 'καταχώρησε αυτή την κλήση στο Lansweeper'
-        : 'άλλαξε αυτή την κλήση';
+        : 'τροποποίησε αυτή την κλήση';
     return '${conflictActorName(changedBy)} $verb'
-        '${conflictMomentSuffix(changedAt, now: moment)}.';
+        '${conflictMomentSuffix(changedAt, now: moment)}';
   }
 
   /// Τι χάνεται αν κρατήσω τη δική μου εικόνα.
   String get overwriteWarning {
     if (otherRegisteredInLansweeper) {
       final ticket = (fresh.lansweeperMainTicketId ?? '').trim();
-      return 'Αν κρατήσετε τη δική σας εικόνα, η κλήση θα ξαναγίνει '
-          'ακαταχώρητη και θα χαθεί ο αριθμός αιτήματος $ticket — το επόμενο '
-          'πέρασμα θα ανοίξει ΔΕΥΤΕΡΟ αίτημα στο Lansweeper, που δεν σβήνεται '
-          'από την εφαρμογή.';
+      return 'Αν διατηρήσεις τη δική σου εκδοχή, η κλήση θα '
+          'αποχαρακτηριστεί ως καταχωρισμένη και θα χαθεί ο αριθμός '
+          'αιτήματος $ticket. Την επόμενη φορά που θα συγχρονιστεί, θα '
+          'δημιουργηθεί δεύτερο αίτημα στο Lansweeper, το οποίο δεν μπορεί '
+          'να διαγραφεί από την εφαρμογή.';
     }
     final fields = changedFields;
     if (fields.isEmpty) {
-      return 'Αν κρατήσετε τη δική σας εικόνα, η ξένη αλλαγή θα αντικατασταθεί.';
+      return 'Αν διατηρήσεις τη δική σου εκδοχή, η αλλαγή του άλλου χρήστη '
+          'θα αντικατασταθεί';
     }
-    return 'Αν κρατήσετε τη δική σας εικόνα, θα χαθεί ό,τι άλλαξε: '
-        '${fields.join(', ')}.';
+    return 'Αν διατηρήσεις τη δική σου εκδοχή, θα χαθούν όλες οι αλλαγές '
+        'που έγιναν στα εξής πεδία: ${fields.join(', ')}';
   }
 }
 
@@ -135,5 +137,6 @@ class CallStaleException implements Exception {
   final CallSaveConflict conflict;
 
   @override
-  String toString() => 'Η κλήση άλλαξε από άλλον χρήστη μετά την ανάγνωσή της.';
+  String toString() =>
+      'Άλλος χρήστης τροποποίησε την κλήση μετά την ανάγνωσή της';
 }

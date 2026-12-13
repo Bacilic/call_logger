@@ -37,9 +37,8 @@ void main() {
     await Directory(p.join(staging.path, 'app')).create(recursive: true);
     await File(p.join(staging.path, 'updater.cmd')).writeAsString('@echo off');
     await File(p.join(staging.path, 'updater.log')).writeAsString('SUCCESS');
-    await File(
-      p.join(staging.path, 'app', 'call_logger.exe'),
-    ).writeAsBytes([77]);
+    await File(p.join(staging.path, 'app', 'call_logger.exe'))
+        .writeAsBytes([77]);
     await backup.create(recursive: true);
     await File(p.join(backup.path, 'call_logger.exe')).writeAsBytes([77]);
   }

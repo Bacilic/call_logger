@@ -130,35 +130,29 @@ void main() {
   });
 
   group('ποιο αρχείο προτείνεται πρώτο', () {
-    test(
-      'προτείνεται το πιο πρόσφατο ΤΗΣ ΤΡΕΧΟΥΣΑΣ βάσης, ακόμη κι αν ο φάκελος έχει νεότερο αλλουνού',
-      () async {
-        final mine = _write('Hospital_2026-09-10_07-15.zip');
-        final other = _write('call_logger_2026-09-12_08-00.zip');
-        File(mine).setLastModifiedSync(DateTime(2026, 9, 10));
-        File(other).setLastModifiedSync(DateTime(2026, 9, 12));
+    test('προτείνεται το πιο πρόσφατο ΤΗΣ ΤΡΕΧΟΥΣΑΣ βάσης, ακόμη κι αν ο φάκελος έχει νεότερο αλλουνού', () async {
+      final mine = _write('Hospital_2026-09-10_07-15.zip');
+      final other = _write('call_logger_2026-09-12_08-00.zip');
+      File(mine).setLastModifiedSync(DateTime(2026, 9, 10));
+      File(other).setLastModifiedSync(DateTime(2026, 9, 12));
 
-        final text = await _tooltip();
-        expect(text, contains('Hospital_2026-09-10_07-15.zip'));
-        expect(text, isNot(contains('δεν είναι αντίγραφο της τρέχουσας')));
-        expect(
-          text,
-          contains('2 αντίγραφα στον φάκελο'),
-          reason: 'Η προτίμηση δεν κρύβει τα υπόλοιπα από το πλήθος',
-        );
-      },
-    );
+      final text = await _tooltip();
+      expect(text, contains('Hospital_2026-09-10_07-15.zip'));
+      expect(text, isNot(contains('δεν είναι αντίγραφο της τρέχουσας')));
+      expect(
+        text,
+        contains('2 αντίγραφα στον φάκελο'),
+        reason: 'Η προτίμηση δεν κρύβει τα υπόλοιπα από το πλήθος',
+      );
+    });
 
-    test(
-      'χωρίς κανένα αντίγραφο της τρέχουσας βάσης, προτείνεται αλλουνού — και το λέει',
-      () async {
-        _write('call_logger_2026-09-12_08-00.zip');
+    test('χωρίς κανένα αντίγραφο της τρέχουσας βάσης, προτείνεται αλλουνού — και το λέει', () async {
+      _write('call_logger_2026-09-12_08-00.zip');
 
-        final text = await _tooltip();
-        expect(text, contains('call_logger_2026-09-12_08-00.zip'));
-        expect(text, contains('δεν είναι αντίγραφο της τρέχουσας βάσης'));
-      },
-    );
+      final text = await _tooltip();
+      expect(text, contains('call_logger_2026-09-12_08-00.zip'));
+      expect(text, contains('δεν είναι αντίγραφο της τρέχουσας βάσης'));
+    });
 
     test('αντίγραφο της τρέχουσας βάσης δεν φέρει την προειδοποίηση', () async {
       _write('Hospital_2026-09-13_07-15.zip');
@@ -232,9 +226,8 @@ void main() {
         final archive = Archive();
         archive.addFile(ArchiveFile('Hospital.db', 3, <int>[1, 2, 3]));
         final bytes = ZipEncoder().encode(archive);
-        File(
-          p.join(_folder.path, 'Hospital_2026-09-13_07-15.zip'),
-        ).writeAsBytesSync(bytes.sublist(0, bytes.length ~/ 2));
+        File(p.join(_folder.path, 'Hospital_2026-09-13_07-15.zip'))
+            .writeAsBytesSync(bytes.sublist(0, bytes.length ~/ 2));
 
         final text = await _tooltip();
         expect(text, contains('χαλασμένο'));

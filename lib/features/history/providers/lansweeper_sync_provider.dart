@@ -559,9 +559,8 @@ class LansweeperSyncNotifier extends AsyncNotifier<void> {
   /// πιο σίγουρα υπαρκτό στο Lansweeper. `null` όταν η βάση δεν έχει κανένα.
   Future<String?> latestLansweeperTicketId() async {
     final db = await DatabaseHelper.instance.database;
-    final maxId = await CallsLansweeperRepository(
-      db,
-    ).maxNumericLansweeperTicketId();
+    final maxId = await CallsLansweeperRepository(db)
+        .maxNumericLansweeperTicketId();
     return maxId?.toString();
   }
 
@@ -779,9 +778,8 @@ final lansweeperSyncProvider =
 final callExternalLinksProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, int>((ref, callId) async {
       final db = await DatabaseHelper.instance.database;
-      return CallsLansweeperRepository(
-        db,
-      ).getCallExternalLinks(callId, provider: 'lansweeper');
+      return CallsLansweeperRepository(db)
+          .getCallExternalLinks(callId, provider: 'lansweeper');
     });
 
 /// Τι θα μπει αυτόματα στο ticket: ο αιτών (με τους υποψηφίους του, όταν

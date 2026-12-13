@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:call_logger/core/database/calls_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/models/operator.dart';
 import 'package:call_logger/core/models/remote_tool.dart';
 import 'package:call_logger/core/services/current_operator.dart';
@@ -224,7 +223,6 @@ Future<void> _ensureDepartmentsTable() async {
 /// Γεμίζει την απομονωμένη βάση με ελάχιστο κατάλογο για ροές κλήσεων/ιστορικού.
 Future<void> seedIsolatedTestDatabase() async {
   final db = await DatabaseHelper.instance.database;
-  await migrateDatabaseToV11(db);
   await _ensureDepartmentsTable();
   await db.delete('tasks');
   await db.delete('calls');
@@ -264,7 +262,6 @@ Future<void> seedIsolatedTestDatabase() async {
 
   final equipmentId = await db.insert('equipment', {
     'code_equipment': kTestEquipmentCode,
-    'type': 'Desktop',
     'is_deleted': 0,
   });
   await db.insert('user_equipment', {
@@ -378,13 +375,47 @@ List<Override> callLoggerTestProviderOverrides({
   ];
 }
 
+/// Οι πίνακες ρυθμίσεων της απομονωμένης βάσης: κοινές (`app_settings`) και
+/// προσωπικές ανά χρήστη (`operator_settings`).
+const _settingsTables = ['app_settings', 'operator_settings'];
+
+/// Οι ρυθμίσεις όπως ήταν πριν από το πρώτο τεστ του αρχείου — μετά το
+/// στήσιμο της βάσης και κάθε `setUpAll` του ίδιου του αρχείου.
+Map<String, List<Map<String, Object?>>>? _settingsBaseline;
+
+/// Κάθε τεστ ξεκινά από τις ίδιες ρυθμίσεις (Κ5 του CLAUDE.md): η βάση
+/// στήνεται μία φορά ανά αρχείο, οπότε ό,τι αποθήκευε ένα τεστ το έβρισκε
+/// έτοιμο το επόμενο. Το πρώτο τεστ κρατά τη φωτογραφία· τα επόμενα την
+/// επαναφέρουν.
+Future<void> _restoreSettingsBaseline() async {
+  final db = DatabaseHelper.instance.openDatabaseOrNull;
+  if (db == null) return;
+  final baseline = _settingsBaseline;
+  if (baseline == null) {
+    _settingsBaseline = {
+      for (final table in _settingsTables) table: await db.query(table),
+    };
+    return;
+  }
+  await db.transaction((txn) async {
+    for (final table in _settingsTables) {
+      await txn.delete(table);
+      for (final row in baseline[table]!) {
+        await txn.insert(table, row);
+      }
+    }
+  });
+}
+
 /// `setUpAll` / `tearDownAll` για αρχεία που χρειάζονται απομονωμένη βάση.
+/// Πριν από κάθε τεστ οι ρυθμίσεις γυρίζουν όπως ήταν στην αρχή του αρχείου.
 void registerCallLoggerIsolatedDatabaseHooks() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await bindCallLoggerIsolatedTestDatabase();
   });
+  setUp(_restoreSettingsBaseline);
   tearDown(() async {
     // Το sqflite χρησιμοποιεί Timer 10s σε lock retry· χωρίς pump το τεστ αποτυγχάνει στο dispose.
     // Μετά από αποτυχημένο expect/fail το binding δεν είναι πλέον inTest — αποφυγή δεύτερου σφάλματος.
@@ -394,6 +425,7 @@ void registerCallLoggerIsolatedDatabaseHooks() {
     }
   });
   tearDownAll(() async {
+    _settingsBaseline = null;
     await releaseCallLoggerTestDatabase();
   });
 }

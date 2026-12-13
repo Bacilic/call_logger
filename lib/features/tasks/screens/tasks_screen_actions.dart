@@ -42,8 +42,10 @@ Future<void> createTasksForOrphans(BuildContext context, WidgetRef ref) async {
     SnackBar(
       content: Text(
         created > 0
-            ? 'Δημιουργήθηκαν $created εκκρεμότητες.'
-            : 'Δεν βρέθηκαν κλήσεις χωρίς εκκρεμότητα.',
+            ? (created == 1
+                  ? 'Δημιουργήθηκε 1 εκκρεμότητα'
+                  : 'Δημιουργήθηκαν $created εκκρεμότητες')
+            : 'Δεν βρέθηκαν κλήσεις χωρίς εκκρεμότητα',
       ),
     ),
   );
@@ -163,12 +165,7 @@ Future<void> openNewTaskForm(BuildContext context, WidgetRef ref) async {
 }
 
 Future<void> openTaskSettings(BuildContext context, WidgetRef ref) async {
-  await showDialog<void>(
-    context: context,
-    // Σημερινή συμπεριφορά, δηλωμένη: το κλικ έξω δεν κλείνει.
-    barrierDismissible: false,
-    builder: (context) => const TaskSettingsDialog(),
-  );
+  await TaskSettingsDialog.show(context);
 }
 
 /// Καθαρή αντιγραφή για το «Εκ νέου»: μόνο τα στοιχεία της υπόθεσης.
@@ -192,6 +189,8 @@ Task recreatedTaskFrom(Task edited) {
     userText: edited.userText,
     equipmentText: edited.equipmentText,
     departmentText: edited.departmentText,
+    categoryId: edited.categoryId,
+    categoryText: edited.categoryText,
     origin: edited.origin,
   );
 }
@@ -307,7 +306,7 @@ Future<void> assignTaskFlow(
         const Divider(height: 8),
         option(
           id: null,
-          label: 'Χωρίς ανάθεση',
+          label: 'Χωρίς Ανάθεση',
           icon: Icons.person_off_outlined,
         ),
       ],
@@ -323,7 +322,7 @@ Future<void> assignTaskFlow(
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Η ανάθεση δεν αποθηκεύτηκε. Δοκιμάστε ξανά.'),
+        content: Text('Η ανάθεση δεν αποθηκεύτηκε. Δοκίμασε ξανά.'),
       ),
     );
   }
@@ -360,7 +359,7 @@ Future<void> editTask(BuildContext context, WidgetRef ref, Task task) async {
         );
         if (!context.mounted || !reopened) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Η ολοκλήρωση αναιρέθηκε.')),
+          const SnackBar(content: Text('Η ολοκλήρωση αναιρέθηκε')),
         );
         return;
       case ClosedTaskSaveMode.snoozeAgain:
@@ -381,7 +380,7 @@ Future<void> editTask(BuildContext context, WidgetRef ref, Task task) async {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Η εκκρεμότητα αναβλήθηκε για τις: '
+              'Η εκκρεμότητα αναβλήθηκε για τις '
               '${DateFormat('dd/MM HH:mm').format(due)}',
             ),
           ),
@@ -393,6 +392,10 @@ Future<void> editTask(BuildContext context, WidgetRef ref, Task task) async {
         break;
     }
 
+    // «Αποθήκευση» χωρίς καμία αλλαγή: τίποτα δεν γράφεται, τίποτα δεν
+    // ανακοινώνεται — αλλιώς η εκκρεμότητα έπαιρνε νέα ώρα ενημέρωσης και ο
+    // χρήστης διάβαζε «Οι αλλαγές αποθηκεύτηκαν» για αλλαγές που δεν έκανε.
+    if (result.id != null && Task.editChangesNothing(task, result)) return;
     if (result.id != null) {
       final saved = await saveTaskGuarded(context, ref, result, expected: task);
       if (!saved) return;
@@ -440,9 +443,8 @@ Future<void> reopenTask(BuildContext context, WidgetRef ref, Task task) async {
       expected: task,
     );
     if (!context.mounted || !reopened) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Η ολοκλήρωση αναιρέθηκε.')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Η ολοκλήρωση αναιρέθηκε')));
   } on TaskSaveException catch (e) {
     if (!context.mounted) return;
     _showTaskSaveError(context, e);
@@ -508,7 +510,7 @@ Future<void> snoozeTask(BuildContext context, WidgetRef ref, Task task) async {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Η εκκρεμότητα αναβλήθηκε για τις: ${DateFormat('dd/MM HH:mm').format(newDue)}',
+            'Η εκκρεμότητα αναβλήθηκε για τις ${DateFormat('dd/MM HH:mm').format(newDue)}',
           ),
         ),
       );
@@ -556,7 +558,7 @@ Future<void> snoozeTask(BuildContext context, WidgetRef ref, Task task) async {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Η εκκρεμότητα αναβλήθηκε για τις: ${DateFormat('dd/MM HH:mm').format(newDue)}',
+          'Η εκκρεμότητα αναβλήθηκε για τις ${DateFormat('dd/MM HH:mm').format(newDue)}',
         ),
       ),
     );
@@ -584,7 +586,7 @@ Future<bool> _deleteTaskGuarded(
     if (!context.mounted) {
       await tasksNotifier.refresh();
       throw TaskSaveException(
-        'Η διαγραφή δεν έγινε: η εκκρεμότητα άλλαξε από άλλον σταθμό.',
+        'Αποτυχία διαγραφής: η εκκρεμότητα τροποποιήθηκε από άλλον σταθμό',
       );
     }
     final deleteAnyway = await showTaskDeleteConflictDialog(context, conflict);
@@ -604,18 +606,18 @@ Future<void> deleteTaskWithCountdown(
 ) async {
   if (task.id == null) return;
   final created = task.createdAtDateTime;
-  final createdLabel = created != null
-      ? DateFormat('dd/MM/yyyy HH:mm').format(created)
-      : 'άγνωστη ημερομηνία';
+  final createdPart = created != null
+      ? ' της ${DateFormat('dd/MM/yyyy HH:mm').format(created)}'
+      : '';
   final confirm = await showDialog<bool>(
     context: context,
     builder: (ctx) => DraggableDialogShell(
-      title: const Text('Διαγραφή εκκρεμότητας'),
+      title: const Text('Διαγραφή Εκκρεμότητας'),
       builder: (titleHandle) => AlertDialog(
         title: titleHandle,
         content: Text(
-          'Να διαγραφεί η εκκρεμότητα: ${task.title} από τη $createdLabel.\n\n'
-          'Αυτή η πράξη δεν μπορεί να αναιρεθεί.',
+          'Να διαγραφεί η εκκρεμότητα «${task.title}»$createdPart;\n\n'
+          'Η διαγραφή δεν αναιρείται.',
         ),
         actions: [
           TextButton(
@@ -653,7 +655,7 @@ Future<void> deleteTaskWithCountdown(
           try {
             if (await _deleteTaskGuarded(context, tasksNotifier, task)) {
               messenger.showSnackBar(
-                const SnackBar(content: Text('Η εκκρεμότητα διαγράφηκε.')),
+                const SnackBar(content: Text('Η εκκρεμότητα διαγράφηκε')),
               );
             }
           } on TaskSaveException catch (e) {
@@ -690,7 +692,7 @@ Future<void> completeTask(
     if (!context.mounted || !closed) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Εκκρεμότητα ολοκληρώθηκε.')));
+    ).showSnackBar(const SnackBar(content: Text('Η εκκρεμότητα ολοκληρώθηκε')));
   } on TaskSaveException catch (e) {
     if (!context.mounted) return;
     _showTaskSaveError(context, e);
@@ -737,9 +739,9 @@ Future<bool> _confirmForeignAssignee(
 /// υπάλληλος και το τμήμα γύριζαν σιωπηλά: το πάτημα δεν έκανε τίποτα και το
 /// κουμπί έμοιαζε χαλασμένο.
 const String kCatalogUserMissingMessage =
-    'Ο υπάλληλος δεν βρέθηκε στον κατάλογο.';
+    'Ο υπάλληλος δεν βρέθηκε στον Κατάλογο';
 const String kCatalogDepartmentMissingMessage =
-    'Το τμήμα δεν βρέθηκε στον κατάλογο.';
+    'Το τμήμα δεν βρέθηκε στον Κατάλογο';
 
 void _showCatalogEntityMissing(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));

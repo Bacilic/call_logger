@@ -30,9 +30,8 @@ void main() {
       expect(SchedulerBinding.instance.hasScheduledFrame, isFalse);
 
       var completed = false;
-      final future = deferTasksProviderInvalidate(
-        capturedRef,
-      ).then((_) => completed = true);
+      final future = deferTasksProviderInvalidate(capturedRef)
+          .then((_) => completed = true);
 
       expect(
         SchedulerBinding.instance.hasScheduledFrame,

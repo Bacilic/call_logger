@@ -85,7 +85,7 @@ Future<void> _pumpTaskCloseDialog(
 
   await tester.tap(find.text(_kOpenDialogButton));
   await pumpUntilSettled(tester, steps: 20);
-  expect(find.text('Ολοκλήρωση εκκρεμότητας'), findsOneWidget);
+  expect(find.text('Ολοκλήρωση Εκκρεμότητας'), findsOneWidget);
 }
 
 RenderBox _contentSizedBoxRenderBox(WidgetTester tester) {
@@ -184,14 +184,12 @@ void main() {
         expect(
           fieldBox.size.width,
           lessThan(_kWideScreenWidth * 0.5),
-          reason:
-              'Το πεδίο σημειώσεων δεν πρέπει να επεκτείνεται στο πλάτος της οθόνης',
+          reason: 'Το πεδίο σημειώσεων δεν πρέπει να επεκτείνεται στο πλάτος της οθόνης',
         );
         expect(
           fieldBox.size.height,
           greaterThan(_kMinMultilineFieldHeight),
-          reason:
-              'Το πολυγραμμικό πεδίο πρέπει να εμφανίζει το κείμενο σε πολλές γραμμές',
+          reason: 'Το πολυγραμμικό πεδίο πρέπει να εμφανίζει το κείμενο σε πολλές γραμμές',
         );
 
         await tester.tap(find.text('Ακύρωση'));

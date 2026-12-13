@@ -83,7 +83,7 @@ void main() {
       );
 
       expect(find.byType(TaskDueBadge), findsNothing);
-      expect(find.text('ανοικτή'), findsOneWidget);
+      expect(find.text('ανοιχτή'), findsOneWidget);
     });
 
     testWidgets('η κάρτα αλλάζει μόνη της όταν περάσει η ώρα', (tester) async {
@@ -178,11 +178,11 @@ void main() {
         now: DateTime(2026, 10, 25, 23, 55),
       ),
       'Καθυστέρηση 1 ημέρας',
-      reason: 'ποτέ «0 ημερών» μέσα στην ίδια μέρα',
+      reason: 'ποτέ «0 ημερών» μέσα στην ίδια ημέρα',
     );
   });
 
-  test('«σήμερα» γράφεται μόνο όταν το όριο είναι η μέρα', () {
+  test('«σήμερα» γράφεται μόνο όταν το όριο είναι η ημέρα', () {
     String soon(TaskDueSoonThreshold t) =>
         TaskDueState.dueSoon.labelFor(now: _now, due: _now, threshold: t);
     expect(soon(TaskDueSoonThreshold.today), 'Λήγει σήμερα');

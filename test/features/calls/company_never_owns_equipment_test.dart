@@ -181,6 +181,63 @@ void main() {
     });
   });
 
+  // Ο αδελφός κανόνας για τα τηλέφωνα: ένα εσωτερικό του κέντρου μας (2534)
+  // δεν δίνεται σε εταιρεία από καμία γρήγορη καταχώρηση (απόφαση 12/12/2026).
+  group('Το «+» δεν προσφέρει εσωτερικό του νοσοκομείου σε εταιρεία', () {
+    test('υπάρχων καλών εταιρείας με νέο 2534 → το «+» δεν εμφανίζεται', () {
+      final state = SmartEntitySelectorState(
+        selectedCaller: _damorakis(),
+        selectedDepartmentId: _kCompanyId,
+        departmentText: 'DataMed',
+        selectedPhone: '2534',
+      );
+
+      expect(state.needsExistingCallerAssociation(_lookup()), isFalse);
+      expect(state.needsAssociation(_lookup()), isFalse);
+    });
+
+    test('ίδιο σενάριο σε τμήμα νοσοκομείου → η συσχέτιση προσφέρεται', () {
+      final state = SmartEntitySelectorState(
+        selectedCaller: _hospitalUser(),
+        selectedDepartmentId: _kHospitalId,
+        departmentText: 'Αιματολογικό',
+        selectedPhone: '2534',
+      );
+
+      expect(state.needsExistingCallerAssociation(_lookup()), isTrue);
+    });
+
+    test(
+      'ορφανή γρήγορη καταχώρηση: το 2534 δεν γίνεται κοινό της DataMed',
+      () {
+        final state = SmartEntitySelectorState(
+          selectedDepartmentId: _kCompanyId,
+          departmentText: 'DataMed',
+          selectedPhone: '2534',
+        );
+
+        expect(
+          state.orphanNeedsSharedFlags(_lookup()).phoneNeedsShared,
+          isFalse,
+        );
+        expect(state.needsOrphanDepartmentQuickAddResolved(_lookup()), isFalse);
+      },
+    );
+
+    test('νέος καλών εταιρείας: το κουμπί δεν υπόσχεται το 2534', () {
+      final state = SmartEntitySelectorState(
+        selectedDepartmentId: _kCompanyId,
+        departmentText: 'DataMed',
+        callerDisplayText: 'Γιώργος Μπάρτζης',
+        selectedPhone: '2534',
+      );
+
+      final tooltip = state.associationTooltip(_lookup());
+      expect(tooltip, isNotNull, reason: 'ο νέος καλών δημιουργείται κανονικά');
+      expect(tooltip, isNot(contains('2534')));
+    });
+  });
+
   // Η κρίση «τι θα γραφτεί» ελέγχεται παραπάνω σε καθαρή λογική. Εδώ τρέχει η
   // ΕΚΤΕΛΕΣΗ πάνω σε πραγματική βάση: ό,τι υπόσχεται η οθόνη είναι ό,τι γράφει
   // η ροή — αλλιώς οι δύο αποκλίνουν σιωπηλά.

@@ -7,71 +7,68 @@ import '../../test_reporter.dart';
 
 void main() {
   group('ShutdownCoordinator', () {
-    test(
-      'νέα ροή: terminate μετά από όλα τα βήματα· τελευταίο το κλείσιμο ημερολογίου',
-      () async {
-        final order = <String>[];
-        var terminateCount = 0;
+    test('νέα ροή: terminate μετά από όλα τα βήματα· τελευταίο το κλείσιμο ημερολογίου', () async {
+      final order = <String>[];
+      var terminateCount = 0;
 
-        final coordinator = ShutdownCoordinator(
-          persistWindowBounds: () async => order.add('persist'),
-          releasePresence: () async => order.add('release'),
-          walCheckpoint: () async => order.add('wal'),
-          exitBackup: () async => order.add('backup'),
-          closeConnection: () async => order.add('closeDb'),
-          closeCrashLog: () async => order.add('crashLog'),
-          terminate: () {
-            terminateCount++;
-            order.add('terminate');
-          },
-        );
+      final coordinator = ShutdownCoordinator(
+        persistWindowBounds: () async => order.add('persist'),
+        releasePresence: () async => order.add('release'),
+        walCheckpoint: () async => order.add('wal'),
+        exitBackup: () async => order.add('backup'),
+        closeConnection: () async => order.add('closeDb'),
+        closeCrashLog: () async => order.add('crashLog'),
+        terminate: () {
+          terminateCount++;
+          order.add('terminate');
+        },
+      );
 
-        final events = <ShutdownStepEvent>[];
-        final sub = coordinator.events.listen(events.add);
+      final events = <ShutdownStepEvent>[];
+      final sub = coordinator.events.listen(events.add);
 
-        await coordinator.run();
-        await sub.cancel();
+      await coordinator.run();
+      await sub.cancel();
 
-        expect(
-          order,
-          [
-            'persist',
-            'release',
-            'wal',
-            'backup',
-            'closeDb',
-            'crashLog',
-            'terminate',
-          ],
-          reason: greekExpectMsg(
-            'Η σειρά βημάτων πρέπει να τελειώνει με crash log και μετά terminate',
-          ),
-        );
-        expect(terminateCount, 1);
-        expect(
-          order.contains('destroy'),
-          isFalse,
-          reason: greekExpectMsg(
-            'Η νέα ροή δεν πρέπει να καλεί windowManager.destroy()',
-          ),
-        );
+      expect(
+        order,
+        [
+          'persist',
+          'release',
+          'wal',
+          'backup',
+          'closeDb',
+          'crashLog',
+          'terminate',
+        ],
+        reason: greekExpectMsg(
+          'Η σειρά βημάτων πρέπει να τελειώνει με crash log και μετά terminate',
+        ),
+      );
+      expect(terminateCount, 1);
+      expect(
+        order.contains('destroy'),
+        isFalse,
+        reason: greekExpectMsg(
+          'Η νέα ροή δεν πρέπει να καλεί windowManager.destroy()',
+        ),
+      );
 
-        final labels = events
-            .where((e) => e.phase == ShutdownStepPhase.started)
-            .map((e) => e.label)
-            .toList();
-        expect(labels, ShutdownCoordinator.stepLabels);
+      final labels = events
+          .where((e) => e.phase == ShutdownStepPhase.started)
+          .map((e) => e.label)
+          .toList();
+      expect(labels, ShutdownCoordinator.stepLabels);
 
-        expect(
-          events.where((e) => e.phase == ShutdownStepPhase.completed).length,
-          6,
-        );
-        expect(
-          events.lastWhere((e) => e.phase == ShutdownStepPhase.started).label,
-          'Κλείσιμο ημερολογίου καταγραφής',
-        );
-      },
-    );
+      expect(
+        events.where((e) => e.phase == ShutdownStepPhase.completed).length,
+        6,
+      );
+      expect(
+        events.lastWhere((e) => e.phase == ShutdownStepPhase.started).label,
+        'Κλείσιμο ημερολογίου καταγραφής',
+      );
+    });
 
     test('γεγονότα έναρξης και ολοκλήρωσης με διάρκεια ms', () async {
       var clock = DateTime(2026, 7, 19, 10, 0, 0);

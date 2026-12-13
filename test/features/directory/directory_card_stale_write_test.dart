@@ -377,7 +377,6 @@ void main() {
     test('η διόρθωση κωδικού δεν σβήνει τη θέση που έγραψε ο άλλος', () async {
       final id = await equipment.insertEquipmentFromMap({
         'code_equipment': '5067',
-        'type': 'Υπολογιστής',
       });
       final asFormSawIt = <String, Object?>{
         'code_equipment': '5067',
@@ -402,7 +401,6 @@ void main() {
     test('η χρέωση που έκανε ο άλλος δεν σβήνεται αμίλητα', () async {
       final eqId = await equipment.insertEquipmentFromMap({
         'code_equipment': '5067',
-        'type': 'Υπολογιστής',
       });
       final ownerId = await users.insertUserFromMap({
         'first_name': 'Σοφία',

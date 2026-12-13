@@ -1,7 +1,6 @@
 // Φάση 2 του μηχανισμού αντιγράφων: το «δέμα» των ρυθμίσεων είναι **μία κοινή
 // ρύθμιση της βάσης** — ο διαχειριστής την ορίζει, όλοι τη βλέπουν, όποιος
-// έχει το δικαίωμα την εκτελεί απαράλλαχτη. Η πύλη ActiveBackupSettings κάνει
-// τη μετάπτωση της επιστροφής (προσωπικό → κοινό) μία φορά ανά βάση.
+// έχει το δικαίωμα την εκτελεί απαράλλαχτη.
 // Εδώ ζουν και οι έλεγχοι του δικαιώματος πλήρους αντιγράφου και της
 // εξαγωγής/επαναφοράς προσωπικών ρυθμίσεων (καρτέλα «Αντίγραφα»).
 //
@@ -45,17 +44,6 @@ String _bundleWithFolder(String folder) => DatabaseBackupSettings.defaults()
     .copyWith(destinationDirectory: folder)
     .toJsonString();
 
-Future<void> _insertOperatorRow(int id, {bool isAdmin = false}) async {
-  final db = await DatabaseHelper.instance.database;
-  await db.insert('operators', {
-    'id': id,
-    'display_name': 'Χρήστης $id',
-    'is_admin': isAdmin ? 1 : 0,
-    'is_active': 1,
-    'created_at': '2026-08-20T00:00:00.000',
-  });
-}
-
 void main() {
   registerCallLoggerIsolatedDatabaseHooks();
 
@@ -64,11 +52,8 @@ void main() {
     final db = await DatabaseHelper.instance.database;
     await db.delete(
       'app_settings',
-      where: 'key IN (?, ?)',
-      whereArgs: [
-        DatabaseBackupSettings.appSettingsKey,
-        ActiveBackupSettings.migrationMarkerKey,
-      ],
+      where: 'key = ?',
+      whereArgs: [DatabaseBackupSettings.appSettingsKey],
     );
     await db.delete(OperatorSettingsRepository.tableName);
     await db.delete('operators');
@@ -171,105 +156,6 @@ void main() {
             .getValue(903, DatabaseBackupSettings.appSettingsKey),
         isNull,
         reason: 'Καμία προσωπική εγγραφή — το κλειδί δεν είναι πια προσωπικό.',
-      );
-    });
-  });
-
-  group('Μετάπτωση: επιστροφή του δέματος στα κοινά', () {
-    test(
-      'το προσωπικό δέμα του διαχειριστή προωθείται στα κοινά, μία φορά',
-      () async {
-        final db = await DatabaseHelper.instance.database;
-        await _insertOperatorRow(71, isAdmin: true);
-        await _insertOperatorRow(72);
-
-        // Παγωμένη κοινή τιμή + φρέσκο προσωπικό αντίτυπο διαχειριστή +
-        // αδέσποτο αντίτυπο απλού χρήστη.
-        await SettingsRepository(db).saveSetting(
-          DatabaseBackupSettings.appSettingsKey,
-          _bundleWithFolder(r'D:\pagomenos'),
-        );
-        final opSettings = OperatorSettingsRepository(db);
-        await opSettings.setValue(
-          71,
-          DatabaseBackupSettings.appSettingsKey,
-          _bundleWithFolder(r'D:\freskos_tou_diaxeiristi'),
-        );
-        await opSettings.setValue(
-          72,
-          DatabaseBackupSettings.appSettingsKey,
-          _bundleWithFolder(r'D:\adespoto'),
-        );
-
-        CurrentOperator.activate(_operator(71, isAdmin: true));
-        final settings = await ActiveBackupSettings.read();
-
-        expect(settings.destinationDirectory, r'D:\freskos_tou_diaxeiristi');
-        final shared = await SettingsRepository(db)
-            .getSetting(DatabaseBackupSettings.appSettingsKey);
-        expect(shared, contains('freskos_tou_diaxeiristi'));
-        expect(
-          await opSettings.getValuesForKey(
-            DatabaseBackupSettings.appSettingsKey,
-          ),
-          isEmpty,
-          reason: 'Τα προσωπικά αντίτυπα καθαρίζονται — νεκρό βάρος.',
-        );
-        expect(
-          await SettingsRepository(db)
-              .getSetting(ActiveBackupSettings.migrationMarkerKey),
-          isNotNull,
-        );
-      },
-    );
-
-    test(
-      'μετά τη σημαία, νέο προσωπικό αντίτυπο αγνοείται — δεν ξαναπροωθείται',
-      () async {
-        final db = await DatabaseHelper.instance.database;
-        await _insertOperatorRow(71, isAdmin: true);
-
-        // Πρώτη ανάγνωση: γράφει τη σημαία.
-        await SettingsRepository(db).saveSetting(
-          DatabaseBackupSettings.appSettingsKey,
-          _bundleWithFolder(r'D:\freskia_koini'),
-        );
-        CurrentOperator.activate(_operator(71, isAdmin: true));
-        await ActiveBackupSettings.read();
-
-        // Παλιά έκδοση σε άλλο μηχάνημα ξαναγράφει προσωπικό αντίτυπο — αν
-        // προωθούνταν, θα πατούσε τη φρέσκια κοινή τιμή με μπαγιάτικη.
-        await OperatorSettingsRepository(db).setValue(
-          71,
-          DatabaseBackupSettings.appSettingsKey,
-          _bundleWithFolder(r'D:\mpagiatiko'),
-        );
-
-        final settings = await ActiveBackupSettings.read();
-        expect(settings.destinationDirectory, r'D:\freskia_koini');
-      },
-    );
-
-    test('αντίτυπο χωρίς δικαίωμα δεν προωθείται — μόνο καθαρίζεται', () async {
-      final db = await DatabaseHelper.instance.database;
-      await _insertOperatorRow(72);
-
-      await SettingsRepository(db).saveSetting(
-        DatabaseBackupSettings.appSettingsKey,
-        _bundleWithFolder(r'D:\koini_alithia'),
-      );
-      final opSettings = OperatorSettingsRepository(db);
-      await opSettings.setValue(
-        72,
-        DatabaseBackupSettings.appSettingsKey,
-        _bundleWithFolder(r'D:\anexousiodotito'),
-      );
-
-      final settings = await ActiveBackupSettings.read();
-      expect(settings.destinationDirectory, r'D:\koini_alithia');
-      expect(
-        await opSettings.getValuesForKey(DatabaseBackupSettings.appSettingsKey),
-        isEmpty,
       );
     });
   });

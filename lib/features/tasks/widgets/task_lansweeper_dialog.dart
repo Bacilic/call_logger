@@ -187,10 +187,9 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
           callerText: (task.userText ?? '').trim(),
           equipmentText: (task.equipmentText ?? '').trim(),
           departmentText: (task.departmentText ?? '').trim(),
-          // Η εκκρεμότητα δεν έχει κατηγορία προβλήματος όπως η κλήση· η
-          // προτροπή δουλεύει χωρίς αυτήν, με κενό πεδίο αντί για επινοημένη
-          // τιμή.
-          category: '',
+          // Κενό όταν η εκκρεμότητα δεν έχει κατηγορία: η προτροπή δουλεύει
+          // χωρίς αυτήν, και μια επινοημένη τιμή θα την παραπλανούσε.
+          category: task.categoryLabel ?? '',
           issue: (task.description ?? '').trim(),
           titleText: titleController.text,
           notesText: notesController.text,
@@ -215,7 +214,7 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
     } on AiSuggestionException catch (e) {
       _announce(e.message);
     } catch (e) {
-      _announce('Η πρόταση ΤΝ απέτυχε: $e');
+      _announce('Αποτυχία πρότασης ΤΝ: $e');
     } finally {
       client.close();
       _stopAiTicker();
@@ -257,7 +256,7 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
       solution: solutionController.text,
       current: task,
     )) {
-      return 'Το κείμενο είναι ήδη αποθηκευμένο — δεν υπάρχει καμία αλλαγή.';
+      return 'Το κείμενο είναι ήδη αποθηκευμένο — δεν υπάρχει καμία αλλαγή';
     }
     return null;
   }
@@ -274,7 +273,7 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
             solution: solutionController.text,
           );
     } catch (e) {
-      _announce('Η αποθήκευση στην εκκρεμότητα απέτυχε: $e');
+      _announce('Αποτυχία αποθήκευσης στην εκκρεμότητα: $e');
       return;
     }
     if (!mounted) return;
@@ -282,8 +281,8 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
     if (!mounted) return;
     _announce(
       saved
-          ? 'Το κείμενο αποθηκεύτηκε στην εκκρεμότητα.'
-          : 'Δεν υπήρχε αλλαγή να αποθηκευτεί.',
+          ? 'Το κείμενο αποθηκεύτηκε στην εκκρεμότητα'
+          : 'Δεν υπάρχει αλλαγή προς αποθήκευση',
     );
   }
 
@@ -300,7 +299,7 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
 
   String? _saveToCallDisabledReason() {
     final call = linkedCall;
-    if (call == null) return 'Η συνδεδεμένη κλήση δεν βρέθηκε.';
+    if (call == null) return 'Η συνδεδεμένη κλήση δεν βρέθηκε';
     if (!CallsLansweeperRepository.wouldChangeTexts(
       problem: notesController.text,
       solution: solutionController.text,
@@ -309,7 +308,7 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
       currentSolution: call.solution,
       currentTitle: call.title,
     )) {
-      return 'Το κείμενο είναι ήδη αποθηκευμένο στην κλήση — καμία αλλαγή.';
+      return 'Το κείμενο είναι ήδη αποθηκευμένο στην κλήση — δεν υπάρχει καμία αλλαγή';
     }
     return null;
   }
@@ -330,13 +329,13 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
             source: CallRefinedSource.manual,
           );
     } catch (e) {
-      _announce('Η αποθήκευση στην κλήση #$callId απέτυχε: $e');
+      _announce('Αποτυχία αποθήκευσης στην κλήση #$callId: $e');
       return;
     }
     if (!mounted) return;
     await _loadLinkedCall();
     if (!mounted) return;
-    _announce('Το κείμενο αποθηκεύτηκε στην κλήση #$callId.');
+    _announce('Το κείμενο αποθηκεύτηκε στην κλήση #$callId');
   }
 
   Future<void> _loadLinkedCall() async {
@@ -402,14 +401,16 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
       ticketId,
     );
     if (url == null) {
-      _announce('Ορίστε έγκυρο URL προβολής ticket στις ρυθμίσεις Lansweeper.');
+      _announce(
+        'Όρισε έγκυρη διεύθυνση προβολής αιτήματος στις ρυθμίσεις Lansweeper',
+      );
       return;
     }
     final result = await LansweeperBrowserLauncher(
       launch: (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
     ).launchTarget(url);
     if (!mounted || result.opened) return;
-    _announce('Αποτυχία ανοίγματος ticket στον περιηγητή.');
+    _announce('Αποτυχία ανοίγματος αιτήματος στον φυλλομετρητή');
   }
 
   Future<void> _submit() async {
@@ -517,13 +518,13 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
                     suggestElapsedSeconds: aiRunning ? aiElapsedSeconds : null,
                     suggestDisabledTooltip: geminiKeyReady
                         ? null
-                        : 'Λείπει το κλειδί Gemini από τις ρυθμίσεις.',
+                        : 'Λείπει το κλειδί Gemini από τις Ρυθμίσεις',
                     onSuggest: geminiKeyReady && !aiRunning
                         ? () => unawaited(_suggestWithAi())
                         : null,
                     textSaveTargets: [
                       LansweeperTextSaveTarget(
-                        label: 'Αποθήκευση στην εκκρεμότητα',
+                        label: 'Αποθήκευση στην Εκκρεμότητα',
                         message:
                             'Γράφει το κείμενο πάνω στην εκκρεμότητα, χωρίς '
                             'να δημιουργήσει αίτημα',
@@ -535,7 +536,7 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
                       // δουλεμένο κείμενο και στις δύο. Πάντα με ρητό πάτημα.
                       if (task.callId != null)
                         LansweeperTextSaveTarget(
-                          label: 'Αποθήκευση στην κλήση',
+                          label: 'Αποθήκευση στην Κλήση',
                           message:
                               'Γράφει το κείμενο και πάνω στην κλήση #'
                               '${task.callId}, χωρίς να δημιουργήσει αίτημα',
@@ -558,7 +559,7 @@ class _TaskLansweeperDialogState extends ConsumerState<TaskLansweeperDialog>
               onPressed: submitting
                   ? null
                   : () => Navigator.of(context).pop(false),
-              child: const Text('Άκυρο'),
+              child: const Text('Ακύρωση'),
             ),
             FilledButton.icon(
               onPressed: canSubmit ? () => unawaited(_submit()) : null,

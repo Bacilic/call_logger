@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'database_recovery_progress.dart';
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -86,9 +87,9 @@ Future<SchemaUpgradeConsentChoice> showSchemaUpgradeConsentDialog({
                 'είναι μη αναστρέψιμη: το αρχείο δεν θα ανοίγει πλέον από '
                 'παλαιότερη έκδοση της εφαρμογής.',
             child: TextButton(
-              onPressed: () => Navigator.of(
-                ctx,
-              ).pop(SchemaUpgradeConsentChoice.upgradeOriginal),
+              onPressed: () =>
+                  Navigator.of(ctx)
+                      .pop(SchemaUpgradeConsentChoice.upgradeOriginal),
               child: Text(
                 'Αναβάθμιση του πρωτοτύπου (μη αναστρέψιμη)',
                 style: TextStyle(color: theme.colorScheme.error),

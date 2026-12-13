@@ -5,7 +5,6 @@
 //
 //   flutter test test/core/services/profile_settings_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_settings_repository.dart';
 import 'package:call_logger/core/database/settings_repository.dart';
@@ -66,31 +65,6 @@ void main() {
     await db.close();
   });
 
-  group('Μετάπτωση v48', () {
-    test('φτιάχνει τον πίνακα operator_settings σε βάση v47', () async {
-      final upgraded = await openDatabase(inMemoryDatabasePath);
-      addTearDown(upgraded.close);
-      // Βάση «σαν v47»: μόνο ό,τι χρειάζεται η αλυσίδα 47→48.
-      await onDatabaseUpgradeSquashed(upgraded, 47, 48);
-
-      final tables = await upgraded.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table' "
-        "AND name='operator_settings'",
-      );
-      expect(tables, hasLength(1));
-    });
-
-    test('είναι ακίνδυνη όταν ο πίνακας υπάρχει ήδη (idempotent)', () async {
-      await onDatabaseUpgradeSquashed(db, 47, 48);
-      await onDatabaseUpgradeSquashed(db, 47, 48);
-      final tables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table' "
-        "AND name='operator_settings'",
-      );
-      expect(tables, hasLength(1));
-    });
-  });
-
   group('OperatorSettingsRepository', () {
     test('κάθε χρήστης έχει τις δικές του τιμές, ανεξάρτητες', () async {
       final repo = OperatorSettingsRepository(db);
@@ -117,9 +91,8 @@ void main() {
 
   group('Πύλη — χωρίς συνδεδεμένο χρήστη, όλα όπως χθες', () {
     test('read διαβάζει την παλιά κοινή θέση', () async {
-      await SettingsRepository(
-        db,
-      ).saveSetting('test_shared_scoped_key', '{"παλιό":"δέμα"}');
+      await SettingsRepository(db)
+          .saveSetting('test_shared_scoped_key', '{"παλιό":"δέμα"}');
 
       final gate = ProfileSettings(db, operator: null);
       expect(await gate.read(_sharedKey), '{"παλιό":"δέμα"}');
@@ -138,25 +111,22 @@ void main() {
 
   group('Πύλη — κληρονομιά πρώτης ανάγνωσης', () {
     test('ο διαχειριστής κληρονομεί την κοινή τιμή, μία φορά', () async {
-      await SettingsRepository(
-        db,
-      ).saveSetting('test_shared_scoped_key', '{"κοινό":"δέμα"}');
+      await SettingsRepository(db)
+          .saveSetting('test_shared_scoped_key', '{"κοινό":"δέμα"}');
 
       final admin = _operator(1, isAdmin: true);
       final gate = ProfileSettings(db, operator: admin);
       expect(await gate.read(_sharedKey), '{"κοινό":"δέμα"}');
 
       // Η κοινή τιμή αλλάζει μετά — το προφίλ ΔΕΝ την ακολουθεί πια.
-      await SettingsRepository(
-        db,
-      ).saveSetting('test_shared_scoped_key', '{"άλλαξε":"μετά"}');
+      await SettingsRepository(db)
+          .saveSetting('test_shared_scoped_key', '{"άλλαξε":"μετά"}');
       expect(await gate.read(_sharedKey), '{"κοινό":"δέμα"}');
     });
 
     test('ο απλός χρήστης ΔΕΝ κληρονομεί την κοινή τιμή', () async {
-      await SettingsRepository(
-        db,
-      ).saveSetting('test_shared_scoped_key', '{"κοινό":"δέμα"}');
+      await SettingsRepository(db)
+          .saveSetting('test_shared_scoped_key', '{"κοινό":"δέμα"}');
 
       final gate = ProfileSettings(db, operator: _operator(2));
       expect(await gate.read(_sharedKey), isNull);
@@ -180,9 +150,8 @@ void main() {
 
   group('Πύλη — με συνδεδεμένο χρήστη', () {
     test('write πάει στο προφίλ και δεν αγγίζει τα κοινά', () async {
-      await SettingsRepository(
-        db,
-      ).saveSetting('test_shared_scoped_key', '{"κοινό":"δέμα"}');
+      await SettingsRepository(db)
+          .saveSetting('test_shared_scoped_key', '{"κοινό":"δέμα"}');
 
       final gate = ProfileSettings(db, operator: _operator(3));
       await gate.write(_sharedKey, '{"δικό":"μου"}');
@@ -211,9 +180,8 @@ void main() {
       await gate.write(_sharedKey, '{"ε":5}');
 
       expect(
-        await OperatorSettingsRepository(
-          db,
-        ).getValue(5, 'test_shared_scoped_key'),
+        await OperatorSettingsRepository(db)
+            .getValue(5, 'test_shared_scoped_key'),
         '{"ε":5}',
       );
     });

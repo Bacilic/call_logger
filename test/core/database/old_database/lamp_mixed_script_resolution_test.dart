@@ -130,7 +130,6 @@ const List<String> _tableStatements = <String>[
     status TEXT NOT NULL DEFAULT 'open'
   )
   ''',
-
 ];
 
 void main() {
@@ -201,9 +200,18 @@ void main() {
     return mixed;
   }
 
-  Future<Object?> readField(String table, String pk, int id, String column) async {
+  Future<Object?> readField(
+    String table,
+    String pk,
+    int id,
+    String column,
+  ) async {
     await LampDatabaseProvider.instance.close();
-    final db = await openDatabase(dbPath, readOnly: true, singleInstance: false);
+    final db = await openDatabase(
+      dbPath,
+      readOnly: true,
+      singleInstance: false,
+    );
     try {
       final rows = await db.query(
         table,
@@ -217,19 +225,22 @@ void main() {
     }
   }
 
-  test('η σάρωση πιάνει τις αλλοιωμένες λέξεις και προσπερνά τις καθαρές', () async {
-    final mixed = await scanAndStore();
-    final words = mixed.map((i) => i['raw_value']).toSet();
+  test(
+    'η σάρωση πιάνει τις αλλοιωμένες λέξεις και προσπερνά τις καθαρές',
+    () async {
+      final mixed = await scanAndStore();
+      final words = mixed.map((i) => i['raw_value']).toSet();
 
-    expect(words, contains(brokenAnna));
-    expect(words, contains('Aναιμίας'));
-    expect(words, contains('ΠΛΗΚΤΡΟΛΟΓΙO'));
-    expect(words, contains('Oι'));
-    // Σειριακοί και τεχνικά χαρακτηριστικά δεν είναι ευρήματα.
-    expect(words, isNot(contains('GC03320570')));
-    expect(words, isNot(contains('133MHz')));
-    expect(words, isNot(contains('4GB')));
-  });
+      expect(words, contains(brokenAnna));
+      expect(words, contains('Aναιμίας'));
+      expect(words, contains('ΠΛΗΚΤΡΟΛΟΓΙO'));
+      expect(words, contains('Oι'));
+      // Σειριακοί και τεχνικά χαρακτηριστικά δεν είναι ευρήματα.
+      expect(words, isNot(contains('GC03320570')));
+      expect(words, isNot(contains('133MHz')));
+      expect(words, isNot(contains('4GB')));
+    },
+  );
 
   test('οι στήλες της ωμής τιμής του Excel δεν σαρώνονται', () async {
     final mixed = await scanAndStore();
@@ -299,7 +310,11 @@ void main() {
 
     // Το αμφίβολο «Oι» παραμένει ανοιχτό: κανείς δεν το έκρινε ακόμη.
     await LampDatabaseProvider.instance.close();
-    final db = await openDatabase(dbPath, readOnly: true, singleInstance: false);
+    final db = await openDatabase(
+      dbPath,
+      readOnly: true,
+      singleInstance: false,
+    );
     final open = await db.rawQuery(
       "SELECT raw_value FROM data_issues "
       "WHERE issue_type LIKE 'mixed_script%' AND COALESCE(status,'open')='open'",

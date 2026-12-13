@@ -168,7 +168,7 @@ class AssociationQuickTask {
     final descriptionCore = cleanSummary?.isNotEmpty == true
         ? cleanSummary!
         : (caller?.isNotEmpty == true
-              ? 'Ενημερώθηκε οντότητα καλούντα'
+              ? 'Τα στοιχεία του καλούντος ενημερώθηκαν'
               : 'Quick add');
     // Οι κανόνες επικύρωσης δεν διακόπτουν τη γρήγορη καταχώρηση — οι
     // υποδείξεις τους ταξιδεύουν στην εκκρεμότητα, για έλεγχο με την ησυχία

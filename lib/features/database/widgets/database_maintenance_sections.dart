@@ -15,7 +15,6 @@ import '../../../core/database/database_table_labels.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
 import '../../audit/providers/audit_providers.dart';
 import '../../calls/provider/lookup_provider.dart';
-import '../../tasks/providers/task_service_provider.dart';
 import '../../tasks/providers/tasks_provider.dart';
 import '../providers/database_browser_stats_provider.dart';
 import '../providers/database_maintenance_provider.dart';
@@ -361,7 +360,6 @@ class _DatabaseMaintenanceSectionsState
     ref.invalidate(lookupServiceProvider);
     ref.invalidate(tasksProvider);
     ref.read(tasksChangedRefreshProvider)();
-    ref.read(taskServiceProvider).resetSnoozeHistoryColumnCache();
     // Άμεσο flush ώστε το lookup να μη μείνει «βρόμικο» και ξεπλυθεί σύγχρονα
     // μέσα στο επόμενο build της οθόνης κλήσεων (setState during build).
     ref.read(lookupServiceProvider);

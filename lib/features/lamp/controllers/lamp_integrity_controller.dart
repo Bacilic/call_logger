@@ -178,15 +178,15 @@ class LampIntegrityController {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).pop(OldIntegrityStepErrorDecision.stopWithPartialReport),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pop(OldIntegrityStepErrorDecision.stopWithPartialReport),
             child: const Text('Προβολή αναφοράς'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).pop(OldIntegrityStepErrorDecision.continueScan),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pop(OldIntegrityStepErrorDecision.continueScan),
             child: const Text('Συνέχεια'),
           ),
         ],

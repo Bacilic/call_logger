@@ -35,9 +35,8 @@ abstract final class RemoteTargetRules {
       if (isValidAnyDeskTarget(id)) return id;
     }
 
-    final atMatch = RegExp(
-      r'([a-zA-Z0-9.\-_]+@[a-zA-Z0-9.\-_]+)',
-    ).firstMatch(t);
+    final atMatch = RegExp(r'([a-zA-Z0-9.\-_]+@[a-zA-Z0-9.\-_]+)')
+        .firstMatch(t);
     if (atMatch != null) {
       final ns = atMatch.group(1)!;
       if (isValidAnyDeskTarget(ns)) return ns.trim();

@@ -46,173 +46,158 @@ void main() {
       });
     }
 
-    test(
-      'replaceUserPhones: υπάρχων + νέος αριθμός, χωρίς διπλότυπο phones, σωστά user_phones',
-      () async {
-        const existingNumber = '2345777701';
-        const newNumber = '2345777702';
+    test('replaceUserPhones: υπάρχων + νέος αριθμός, χωρίς διπλότυπο phones, σωστά user_phones', () async {
+      const existingNumber = '2345777701';
+      const newNumber = '2345777702';
 
-        final existingPhoneId = await db.insert('phones', {
-          'number': existingNumber,
-          'is_deleted': 0,
-        });
-        final userId = await db.insert('users', {
-          'first_name': 'Upsert',
-          'last_name': 'Χρήστης',
-          'is_deleted': 0,
-        });
+      final existingPhoneId = await db.insert('phones', {
+        'number': existingNumber,
+        'is_deleted': 0,
+      });
+      final userId = await db.insert('users', {
+        'first_name': 'Upsert',
+        'last_name': 'Χρήστης',
+        'is_deleted': 0,
+      });
 
-        await users.replaceUserPhones(userId, [existingNumber, newNumber]);
+      await users.replaceUserPhones(userId, [existingNumber, newNumber]);
 
-        final phonesForExisting = await db.query(
-          'phones',
-          where: 'number = ?',
-          whereArgs: [existingNumber],
-        );
-        expect(phonesForExisting, hasLength(1));
-        expect(phonesForExisting.single['id'], existingPhoneId);
+      final phonesForExisting = await db.query(
+        'phones',
+        where: 'number = ?',
+        whereArgs: [existingNumber],
+      );
+      expect(phonesForExisting, hasLength(1));
+      expect(phonesForExisting.single['id'], existingPhoneId);
 
-        final phonesForNew = await db.query(
-          'phones',
-          where: 'number = ?',
-          whereArgs: [newNumber],
-        );
-        expect(phonesForNew, hasLength(1));
+      final phonesForNew = await db.query(
+        'phones',
+        where: 'number = ?',
+        whereArgs: [newNumber],
+      );
+      expect(phonesForNew, hasLength(1));
 
-        final links = await db.query(
+      final links = await db.query(
+        'user_phones',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      expect(links, hasLength(2));
+      final linkedPhoneIds = links.map((r) => r['phone_id'] as int).toSet();
+      expect(linkedPhoneIds, contains(existingPhoneId));
+      expect(linkedPhoneIds, contains(phonesForNew.single['id'] as int));
+    });
+
+    test('τηλέφωνο υπαλλήλου με αριθμό που είχε διαγραφεί: το τηλέφωνο '
+        'επανέρχεται ενεργό', () async {
+      const number = '2310500003';
+      await db.insert('phones', {'number': number, 'is_deleted': 1});
+      final userId = await db.insert('users', {
+        'first_name': 'Επαναφορά',
+        'last_name': 'Τηλεφώνου',
+        'is_deleted': 0,
+      });
+
+      await users.replaceUserPhones(userId, [number]);
+
+      final row = (await db.query(
+        'phones',
+        where: 'number = ?',
+        whereArgs: [number],
+      )).single;
+      expect(row['is_deleted'], 0);
+      expect(
+        await db.query(
           'user_phones',
           where: 'user_id = ?',
           whereArgs: [userId],
-        );
-        expect(links, hasLength(2));
-        final linkedPhoneIds = links.map((r) => r['phone_id'] as int).toSet();
-        expect(linkedPhoneIds, contains(existingPhoneId));
-        expect(linkedPhoneIds, contains(phonesForNew.single['id'] as int));
-      },
-    );
+        ),
+        hasLength(1),
+      );
+    });
 
-    test(
-      'τηλέφωνο υπαλλήλου με αριθμό που είχε διαγραφεί: το τηλέφωνο '
-      'επανέρχεται ενεργό',
-      () async {
-        const number = '2310500003';
-        await db.insert('phones', {'number': number, 'is_deleted': 1});
-        final userId = await db.insert('users', {
-          'first_name': 'Επαναφορά',
-          'last_name': 'Τηλεφώνου',
-          'is_deleted': 0,
-        });
+    test('addDepartmentDirectPhone: department_id, is_deleted=0, department_phones', () async {
+      const phoneNumber = '2310888801';
+      final deptId = await insertDepartment('Τμήμα Upsert Τηλεφώνου');
 
-        await users.replaceUserPhones(userId, [number]);
+      await phones.addDepartmentDirectPhone(deptId, phoneNumber);
 
-        final row = (await db.query(
-          'phones',
-          where: 'number = ?',
-          whereArgs: [number],
-        )).single;
-        expect(row['is_deleted'], 0);
-        expect(
-          await db.query(
-            'user_phones',
-            where: 'user_id = ?',
-            whereArgs: [userId],
-          ),
-          hasLength(1),
-        );
-      },
-    );
+      final phoneRows = await db.query(
+        'phones',
+        where: 'number = ?',
+        whereArgs: [phoneNumber],
+      );
+      expect(phoneRows, hasLength(1));
+      final phoneId = phoneRows.single['id'] as int;
+      expect(phoneRows.single['department_id'], deptId);
+      expect(phoneRows.single['is_deleted'], 0);
 
-    test(
-      'addDepartmentDirectPhone: department_id, is_deleted=0, department_phones',
-      () async {
-        const phoneNumber = '2310888801';
-        final deptId = await insertDepartment('Τμήμα Upsert Τηλεφώνου');
+      final deptLinks = await db.query(
+        'department_phones',
+        where: 'phone_id = ?',
+        whereArgs: [phoneId],
+      );
+      expect(deptLinks, hasLength(1));
+      expect(deptLinks.single['department_id'], deptId);
+    });
 
-        await phones.addDepartmentDirectPhone(deptId, phoneNumber);
+    test('updatePhoneDepartment: νέος αριθμός — department_id και department_phones', () async {
+      const phoneNumber = '2310888802';
+      final deptId = await insertDepartment('Τμήμα Update Νέου');
 
-        final phoneRows = await db.query(
-          'phones',
-          where: 'number = ?',
-          whereArgs: [phoneNumber],
-        );
-        expect(phoneRows, hasLength(1));
-        final phoneId = phoneRows.single['id'] as int;
-        expect(phoneRows.single['department_id'], deptId);
-        expect(phoneRows.single['is_deleted'], 0);
+      await phones.updatePhoneDepartment(phoneNumber, deptId);
 
-        final deptLinks = await db.query(
-          'department_phones',
-          where: 'phone_id = ?',
-          whereArgs: [phoneId],
-        );
-        expect(deptLinks, hasLength(1));
-        expect(deptLinks.single['department_id'], deptId);
-      },
-    );
+      final phoneRows = await db.query(
+        'phones',
+        where: 'number = ?',
+        whereArgs: [phoneNumber],
+      );
+      expect(phoneRows, hasLength(1));
+      final phoneId = phoneRows.single['id'] as int;
+      expect(phoneRows.single['department_id'], deptId);
 
-    test(
-      'updatePhoneDepartment: νέος αριθμός — department_id και department_phones',
-      () async {
-        const phoneNumber = '2310888802';
-        final deptId = await insertDepartment('Τμήμα Update Νέου');
+      final deptLinks = await db.query(
+        'department_phones',
+        where: 'phone_id = ?',
+        whereArgs: [phoneId],
+      );
+      expect(deptLinks, hasLength(1));
+      expect(deptLinks.single['department_id'], deptId);
+    });
 
-        await phones.updatePhoneDepartment(phoneNumber, deptId);
+    test('updatePhoneDepartment: υπάρχων αριθμός — ενημέρωση department_id και department_phones', () async {
+      const phoneNumber = '2310888803';
+      final oldDeptId = await insertDepartment('Παλιό Τμήμα');
+      final newDeptId = await insertDepartment('Νέο Τμήμα');
 
-        final phoneRows = await db.query(
-          'phones',
-          where: 'number = ?',
-          whereArgs: [phoneNumber],
-        );
-        expect(phoneRows, hasLength(1));
-        final phoneId = phoneRows.single['id'] as int;
-        expect(phoneRows.single['department_id'], deptId);
+      final phoneId = await db.insert('phones', {
+        'number': phoneNumber,
+        'department_id': oldDeptId,
+        'is_deleted': 0,
+      });
+      await db.insert('department_phones', {
+        'department_id': oldDeptId,
+        'phone_id': phoneId,
+      });
 
-        final deptLinks = await db.query(
-          'department_phones',
-          where: 'phone_id = ?',
-          whereArgs: [phoneId],
-        );
-        expect(deptLinks, hasLength(1));
-        expect(deptLinks.single['department_id'], deptId);
-      },
-    );
+      await phones.updatePhoneDepartment(phoneNumber, newDeptId);
 
-    test(
-      'updatePhoneDepartment: υπάρχων αριθμός — ενημέρωση department_id και department_phones',
-      () async {
-        const phoneNumber = '2310888803';
-        final oldDeptId = await insertDepartment('Παλιό Τμήμα');
-        final newDeptId = await insertDepartment('Νέο Τμήμα');
+      final phoneRows = await db.query(
+        'phones',
+        where: 'number = ?',
+        whereArgs: [phoneNumber],
+      );
+      expect(phoneRows, hasLength(1));
+      expect(phoneRows.single['id'], phoneId);
+      expect(phoneRows.single['department_id'], newDeptId);
 
-        final phoneId = await db.insert('phones', {
-          'number': phoneNumber,
-          'department_id': oldDeptId,
-          'is_deleted': 0,
-        });
-        await db.insert('department_phones', {
-          'department_id': oldDeptId,
-          'phone_id': phoneId,
-        });
-
-        await phones.updatePhoneDepartment(phoneNumber, newDeptId);
-
-        final phoneRows = await db.query(
-          'phones',
-          where: 'number = ?',
-          whereArgs: [phoneNumber],
-        );
-        expect(phoneRows, hasLength(1));
-        expect(phoneRows.single['id'], phoneId);
-        expect(phoneRows.single['department_id'], newDeptId);
-
-        final deptLinks = await db.query(
-          'department_phones',
-          where: 'phone_id = ?',
-          whereArgs: [phoneId],
-        );
-        expect(deptLinks, hasLength(1));
-        expect(deptLinks.single['department_id'], newDeptId);
-      },
-    );
+      final deptLinks = await db.query(
+        'department_phones',
+        where: 'phone_id = ?',
+        whereArgs: [phoneId],
+      );
+      expect(deptLinks, hasLength(1));
+      expect(deptLinks.single['department_id'], newDeptId);
+    });
   });
 }

@@ -141,15 +141,15 @@ class SimilarUsersDialog extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).pop(const SimilarUsersDialogResult.cancelled()),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pop(const SimilarUsersDialogResult.cancelled()),
             child: const Text('Ακύρωση'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).pop(const SimilarUsersDialogResult.continueAsNew()),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pop(const SimilarUsersDialogResult.continueAsNew()),
             child: Text(_continueLabel(identical)),
           ),
         ],
@@ -213,9 +213,9 @@ class SimilarUsersDialog extends StatelessWidget {
             emphasized: true,
             onTap: !allowPickExisting
                 ? null
-                : () => Navigator.of(
-                    context,
-                  ).pop(SimilarUsersDialogResult.pickExisting(m.user)),
+                : () =>
+                      Navigator.of(context)
+                          .pop(SimilarUsersDialogResult.pickExisting(m.user)),
           ),
       ],
     );

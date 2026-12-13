@@ -152,7 +152,7 @@ class GlobalRecentCallsList extends ConsumerWidget {
       content = Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text(
-          'Η προβολή είναι προσωρινά κρυφή.',
+          'Η προβολή είναι προσωρινά κρυφή',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -164,7 +164,7 @@ class GlobalRecentCallsList extends ConsumerWidget {
           if (calls.isEmpty) {
             return const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('Δεν υπάρχουν πρόσφατες κλήσεις.'),
+              child: Text('Δεν υπάρχουν πρόσφατες κλήσεις'),
             );
           }
           return Column(
@@ -196,7 +196,7 @@ class GlobalRecentCallsList extends ConsumerWidget {
         ),
         error: (_, _) => const Padding(
           padding: EdgeInsets.only(top: 8),
-          child: Text('Αποτυχία φόρτωσης ιστορικού.'),
+          child: Text('Αποτυχία φόρτωσης ιστορικού'),
         ),
       );
     }

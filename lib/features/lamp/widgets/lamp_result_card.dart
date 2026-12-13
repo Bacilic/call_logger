@@ -271,9 +271,8 @@ class _VerticalSections extends StatelessWidget {
             const SizedBox(height: _kSectionSpacing),
             Divider(
               height: 1,
-              color: Theme.of(
-                context,
-              ).colorScheme.outlineVariant.withValues(alpha: 0.55),
+              color: Theme.of(context).colorScheme.outlineVariant
+                  .withValues(alpha: 0.55),
             ),
             const SizedBox(height: _kSectionSpacing),
           ],

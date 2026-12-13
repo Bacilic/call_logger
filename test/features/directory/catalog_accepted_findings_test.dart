@@ -93,19 +93,17 @@ void main() {
           .withKey(_sameName([3, 9]).acceptKey!)
           .toRawJson();
       expect(
-        CatalogAcceptedFindings.fromRawJson(
-          stored,
-        ).isAccepted(_sameName([9, 3])),
+        CatalogAcceptedFindings.fromRawJson(stored)
+            .isAccepted(_sameName([9, 3])),
         isTrue,
       );
     });
 
     test('αλλοιωμένη αποθηκευμένη τιμή δεν κρύβει τίποτα', () {
-      final split = CatalogAcceptedFindings.fromRawJson('{χαλασμένο').partition(
-        [
-          _sameName([3, 9]),
-        ],
-      );
+      final split = CatalogAcceptedFindings.fromRawJson('{χαλασμένο')
+          .partition([
+            _sameName([3, 9]),
+          ]);
       expect(split.accepted, isEmpty);
     });
   });

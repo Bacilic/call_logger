@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Και οι δύο άκρες του χρόνου ορίζονται εδώ — καμία δεν έρχεται από το ρολόι
-// του μηχανήματος. Αλλιώς η μορφοποίηση του chip αλλάζει ανάλογα με τη μέρα
+// του μηχανήματος. Αλλιώς η μορφοποίηση του chip αλλάζει ανάλογα με τη ημέρα
 // που τυχαίνει να τρέξει η σουίτα: η προεπισκόπηση δείχνει σκέτη ώρα όταν η
 // λήξη είναι σήμερα και «τρίγραμμο + ώρα» για τις επόμενες έξι ημέρες.
 
@@ -16,10 +16,10 @@ import 'package:flutter_test/flutter_test.dart';
 final _now = DateTime(2026, 7, 31, 18, 0);
 
 /// Στιγμή λήξης που «θα υπολογίσει» η εφαρμογή για την επόμενη εργάσιμη:
-/// επόμενη μέρα, δηλαδή μέσα στο παράθυρο «τρίγραμμο ημέρας».
+/// επόμενη ημέρα, δηλαδή μέσα στο παράθυρο «τρίγραμμο ημέρας».
 final _nextBusinessDue = DateTime(2026, 8, 1, 8);
 
-/// Λήξη «μέσα στο ωράριο» — ίδια μέρα, ώστε να ελέγχεται και η άλλη διαδρομή
+/// Λήξη «μέσα στο ωράριο» — ίδια ημέρα, ώστε να ελέγχεται και η άλλη διαδρομή
 /// της μορφοποίησης (σκέτη ώρα χωρίς τρίγραμμο).
 final _dayEndDue = DateTime(2026, 7, 31, 20, 0);
 
@@ -91,10 +91,10 @@ void main() {
   ) async {
     await openDialog(tester);
 
-    expect(find.text('Επόμενη εργάσιμη'), findsOneWidget);
+    expect(find.text('Επόμενη Εργάσιμη'), findsOneWidget);
     // Παρασκευή 18:00 → Σάββατο 08:00: αύριο, άρα «τρίγραμμο + ώρα».
     expect(find.text('ΣΑΒ 08:00'), findsOneWidget);
-    // Οι δύο επιλογές που πέφτουν την ίδια μέρα: σκέτη ώρα χωρίς τρίγραμμο.
+    // Οι δύο επιλογές που πέφτουν την ίδια ημέρα: σκέτη ώρα χωρίς τρίγραμμο.
     expect(find.text('19:00'), findsOneWidget);
     expect(find.text('20:00'), findsOneWidget);
 
@@ -107,7 +107,7 @@ void main() {
   ) async {
     await openDialog(tester);
 
-    await tester.tap(find.text('Επόμενη εργάσιμη'));
+    await tester.tap(find.text('Επόμενη Εργάσιμη'));
     await tester.pumpAndSettle();
 
     expect(closed, isTrue);
@@ -126,19 +126,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Επόμενη εργάσιμη'));
+    await tester.tap(find.text('Επόμενη Εργάσιμη'));
     await tester.pumpAndSettle();
 
     expect(captured?.note, 'Περιμένω απάντηση από τον προμηθευτή');
     expect(captured?.due, _nextBusinessDue);
   });
 
-  testWidgets('«Άλλη ημερομηνία…» δεν προαποφασίζει στιγμή λήξης', (
+  testWidgets('«Άλλη Ημερομηνία…» δεν προαποφασίζει στιγμή λήξης', (
     tester,
   ) async {
     await openDialog(tester);
 
-    await tester.tap(find.text('Άλλη ημερομηνία…'));
+    await tester.tap(find.text('Άλλη Ημερομηνία…'));
     await tester.pumpAndSettle();
 
     expect(captured?.choice, SnoozeChoiceDialog.customChoice);

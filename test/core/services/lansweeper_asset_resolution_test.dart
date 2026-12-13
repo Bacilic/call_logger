@@ -48,37 +48,31 @@ void main() {
     });
   }
 
-  test(
-    'κλήση με κείμενο κωδικού χωρίς σύνδεση παίρνει τον εξοπλισμό του Καταλόγου',
-    () async {
-      await insertEquipment(code: '470');
+  test('κλήση με κείμενο κωδικού χωρίς σύνδεση παίρνει τον εξοπλισμό του Καταλόγου', () async {
+    await insertEquipment(code: '470');
 
-      final target = await resolveLansweeperAssetTarget(
-        repository: repo,
-        equipmentId: null,
-        equipmentText: '470',
-      );
+    final target = await resolveLansweeperAssetTarget(
+      repository: repo,
+      equipmentId: null,
+      equipmentText: '470',
+    );
 
-      expect(target?.value, 'PC470');
-      expect(target?.kind, LansweeperAssetTargetKind.assetName);
-    },
-  );
+    expect(target?.value, 'PC470');
+    expect(target?.kind, LansweeperAssetTargetKind.assetName);
+  });
 
-  test(
-    'η καρτέλα του Καταλόγου κερδίζει: το δικό της αναγνωριστικό, όχι PC+κωδικός',
-    () async {
-      await insertEquipment(code: '470', assetName: '10.10.5.7');
+  test('η καρτέλα του Καταλόγου κερδίζει: το δικό της αναγνωριστικό, όχι PC+κωδικός', () async {
+    await insertEquipment(code: '470', assetName: '10.10.5.7');
 
-      final target = await resolveLansweeperAssetTarget(
-        repository: repo,
-        equipmentId: null,
-        equipmentText: '470',
-      );
+    final target = await resolveLansweeperAssetTarget(
+      repository: repo,
+      equipmentId: null,
+      equipmentText: '470',
+    );
 
-      expect(target?.value, '10.10.5.7');
-      expect(target?.kind, LansweeperAssetTargetKind.ipAddress);
-    },
-  );
+    expect(target?.value, '10.10.5.7');
+    expect(target?.kind, LansweeperAssetTargetKind.ipAddress);
+  });
 
   test('κωδικός εκτός Καταλόγου πέφτει στον κανόνα «PC + κωδικός»', () async {
     final target = await resolveLansweeperAssetTarget(
@@ -148,22 +142,19 @@ void main() {
     );
   });
 
-  test(
-    'πολλές κλήσεις: κάθε διαφορετικός εξοπλισμός μία φορά, με τη σειρά τους· χωρίς εξοπλισμό δεν προσθέτει',
-    () async {
-      final targets = await resolveLansweeperAssetTargets(
-        repository: repo,
-        equipment: [
-          (equipmentId: null, equipmentText: '3430'),
-          (equipmentId: null, equipmentText: null),
-          (equipmentId: null, equipmentText: '3530'),
-          (equipmentId: null, equipmentText: '3430'),
-        ],
-      );
+  test('πολλές κλήσεις: κάθε διαφορετικός εξοπλισμός μία φορά, με τη σειρά τους· χωρίς εξοπλισμό δεν προσθέτει', () async {
+    final targets = await resolveLansweeperAssetTargets(
+      repository: repo,
+      equipment: [
+        (equipmentId: null, equipmentText: '3430'),
+        (equipmentId: null, equipmentText: null),
+        (equipmentId: null, equipmentText: '3530'),
+        (equipmentId: null, equipmentText: '3430'),
+      ],
+    );
 
-      expect(targets.map((t) => t.value).toList(), ['PC3430', 'PC3530']);
-    },
-  );
+    expect(targets.map((t) => t.value).toList(), ['PC3430', 'PC3530']);
+  });
 
   test('IPv4 στο κείμενο μένει IPv4', () async {
     final target = await resolveLansweeperAssetTarget(

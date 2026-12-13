@@ -132,55 +132,49 @@ void main() {
       await _deleteWorkflowTestCalls();
     });
 
-    test(
-      'Νέα κλήση χωρίς ticketId: το submitCall εκτελεί AddTicket → AddNote → EditTicket με τη σειρά, η κλήση γίνεται sent με ticketId 12345',
-      () async {
-        final callId = await _seedWorkflowCall();
-        final container = _workflowTestContainer(poster);
-        addTearDown(container.dispose);
+    test('Νέα κλήση χωρίς ticketId: το submitCall εκτελεί AddTicket → AddNote → EditTicket με τη σειρά, η κλήση γίνεται sent με ticketId 12345', () async {
+      final callId = await _seedWorkflowCall();
+      final container = _workflowTestContainer(poster);
+      addTearDown(container.dispose);
 
-        container.listen(lansweeperSyncProvider, (_, _) {});
+      container.listen(lansweeperSyncProvider, (_, _) {});
 
-        final result = await container
-            .read(lansweeperSyncProvider.notifier)
-            .submitCall(callId: callId, input: _kDefaultSubmitInput);
+      final result = await container
+          .read(lansweeperSyncProvider.notifier)
+          .submitCall(callId: callId, input: _kDefaultSubmitInput);
 
-        expect(result.success, isTrue);
-        expect(result.ticketId, _kFakeTicketId);
-        expect(poster.calls.map((c) => c.action).toList(), [
-          'AddTicket',
-          'AddNote',
-          'EditTicket',
-        ]);
+      expect(result.success, isTrue);
+      expect(result.ticketId, _kFakeTicketId);
+      expect(poster.calls.map((c) => c.action).toList(), [
+        'AddTicket',
+        'AddNote',
+        'EditTicket',
+      ]);
 
-        final db = await DatabaseHelper.instance.database;
-        final call = await CallsRepository(db).getCallById(callId);
-        expect(call!.lansweeperState, LansweeperSyncState.sent);
-        expect(call.lansweeperMainTicketId, _kFakeTicketId);
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      final call = await CallsRepository(db).getCallById(callId);
+      expect(call!.lansweeperState, LansweeperSyncState.sent);
+      expect(call.lansweeperMainTicketId, _kFakeTicketId);
+    });
 
-    test(
-      'Μετά την επιτυχή υποβολή το κείμενο του ticket γράφεται στην κλήση, χωρίς να αντικαταστήσει το ωμό issue',
-      () async {
-        final callId = await _seedWorkflowCall();
-        final container = _workflowTestContainer(poster);
-        addTearDown(container.dispose);
+    test('Μετά την επιτυχή υποβολή το κείμενο του ticket γράφεται στην κλήση, χωρίς να αντικαταστήσει το ωμό issue', () async {
+      final callId = await _seedWorkflowCall();
+      final container = _workflowTestContainer(poster);
+      addTearDown(container.dispose);
 
-        container.listen(lansweeperSyncProvider, (_, _) {});
+      container.listen(lansweeperSyncProvider, (_, _) {});
 
-        await container
-            .read(lansweeperSyncProvider.notifier)
-            .submitCall(callId: callId, input: _kDefaultSubmitInput);
+      await container
+          .read(lansweeperSyncProvider.notifier)
+          .submitCall(callId: callId, input: _kDefaultSubmitInput);
 
-        final db = await DatabaseHelper.instance.database;
-        final call = await CallsRepository(db).getCallById(callId);
-        // Νέο συμβόλαιο (v43): το κείμενο του ticket ΑΝΤΙΚΑΘΙΣΤΑ την Περιγραφή.
-        expect(call!.issue, _kDefaultSubmitInput.notes);
-        expect(call.solution, _kDefaultSubmitInput.solution);
-        expect(call.refinedSource, CallRefinedSource.ai);
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      final call = await CallsRepository(db).getCallById(callId);
+      // Νέο συμβόλαιο (v43): το κείμενο του ticket ΑΝΤΙΚΑΘΙΣΤΑ την Περιγραφή.
+      expect(call!.issue, _kDefaultSubmitInput.notes);
+      expect(call.solution, _kDefaultSubmitInput.solution);
+      expect(call.refinedSource, CallRefinedSource.ai);
+    });
 
     test(
       'Οι συνοδές κλήσεις του ίδιου ticket παίρνουν κι αυτές το κείμενο',
@@ -207,285 +201,255 @@ void main() {
       },
     );
 
-    test(
-      'Στο metadata του external link αποθηκεύονται completedSteps (περιέχει AddTicket, AddNote, EditTicket)',
-      () async {
-        final callId = await _seedWorkflowCall();
-        final container = _workflowTestContainer(poster);
-        addTearDown(container.dispose);
+    test('Στο metadata του external link αποθηκεύονται completedSteps (περιέχει AddTicket, AddNote, EditTicket)', () async {
+      final callId = await _seedWorkflowCall();
+      final container = _workflowTestContainer(poster);
+      addTearDown(container.dispose);
 
-        container.listen(lansweeperSyncProvider, (_, _) {});
+      container.listen(lansweeperSyncProvider, (_, _) {});
 
-        await container
-            .read(lansweeperSyncProvider.notifier)
-            .submitCall(callId: callId, input: _kDefaultSubmitInput);
+      await container
+          .read(lansweeperSyncProvider.notifier)
+          .submitCall(callId: callId, input: _kDefaultSubmitInput);
 
-        final db = await DatabaseHelper.instance.database;
-        final links = await CallsLansweeperRepository(
-          db,
-        ).getCallExternalLinks(callId, provider: 'lansweeper');
-        expect(links, isNotEmpty);
+      final db = await DatabaseHelper.instance.database;
+      final links = await CallsLansweeperRepository(db)
+          .getCallExternalLinks(callId, provider: 'lansweeper');
+      expect(links, isNotEmpty);
 
-        final metadata =
-            jsonDecode(links.first['metadata'] as String)
-                as Map<String, dynamic>;
-        expect(metadata['mode'], 'api_workflow');
-        final steps = (metadata['completedSteps'] as List).cast<String>();
-        expect(steps, contains('AddTicket'));
-        expect(steps, contains('AddNote'));
-        expect(steps.any((step) => step.startsWith('EditTicket')), isTrue);
-      },
-    );
+      final metadata =
+          jsonDecode(links.first['metadata'] as String) as Map<String, dynamic>;
+      expect(metadata['mode'], 'api_workflow');
+      final steps = (metadata['completedSteps'] as List).cast<String>();
+      expect(steps, contains('AddTicket'));
+      expect(steps, contains('AddNote'));
+      expect(steps.any((step) => step.startsWith('EditTicket')), isTrue);
+    });
 
-    test(
-      'Ιδιοδυναμία: κλήση με προϋπάρχον lansweeperMainTicketId (π.χ. 555) ΠΑΡΑΛΕΙΠΕΙ το AddTicket — το πρώτο καταγεγραμμένο action είναι AddNote και το ticketId παραμένει 555',
-      () async {
-        final callId = await _seedWorkflowCall(
-          lansweeperMainTicketId: _kExistingTicketId,
-        );
-        final container = _workflowTestContainer(poster);
-        addTearDown(container.dispose);
+    test('Ιδιοδυναμία: κλήση με προϋπάρχον lansweeperMainTicketId (π.χ. 555) ΠΑΡΑΛΕΙΠΕΙ το AddTicket — το πρώτο καταγεγραμμένο action είναι AddNote και το ticketId παραμένει 555', () async {
+      final callId = await _seedWorkflowCall(
+        lansweeperMainTicketId: _kExistingTicketId,
+      );
+      final container = _workflowTestContainer(poster);
+      addTearDown(container.dispose);
 
-        container.listen(lansweeperSyncProvider, (_, _) {});
+      container.listen(lansweeperSyncProvider, (_, _) {});
 
-        final result = await container
-            .read(lansweeperSyncProvider.notifier)
-            .submitCall(callId: callId, input: _kDefaultSubmitInput);
+      final result = await container
+          .read(lansweeperSyncProvider.notifier)
+          .submitCall(callId: callId, input: _kDefaultSubmitInput);
 
-        expect(result.success, isTrue);
-        expect(result.ticketId, _kExistingTicketId);
-        expect(poster.calls, isNotEmpty);
-        expect(poster.calls.map((call) => call.fields['TicketID']).toSet(), {
-          _kExistingTicketId,
-        });
-        expect(poster.calls.any((call) => call.action == 'AddTicket'), isFalse);
+      expect(result.success, isTrue);
+      expect(result.ticketId, _kExistingTicketId);
+      expect(poster.calls, isNotEmpty);
+      expect(poster.calls.map((call) => call.fields['TicketID']).toSet(), {
+        _kExistingTicketId,
+      });
+      expect(poster.calls.any((call) => call.action == 'AddTicket'), isFalse);
 
-        final db = await DatabaseHelper.instance.database;
-        final call = await CallsRepository(db).getCallById(callId);
-        expect(call!.lansweeperMainTicketId, _kExistingTicketId);
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      final call = await CallsRepository(db).getCallById(callId);
+      expect(call!.lansweeperMainTicketId, _kExistingTicketId);
+    });
 
-    test(
-      'κρατημένο αίτημα που σβήστηκε από το Lansweeper: η αποτυχία λέει «δεν βρέθηκε», η αποστολή ως νέο ανοίγει νέο αίτημα και το παλιό μένει στο ιστορικό',
-      () async {
-        final gonePoster = _TicketGoneOncePoster();
-        final callId = await _seedWorkflowCall(
-          lansweeperMainTicketId: _kExistingTicketId,
-        );
-        final container = _workflowTestContainer(gonePoster);
-        addTearDown(container.dispose);
-        container.listen(lansweeperSyncProvider, (_, _) {});
-        final notifier = container.read(lansweeperSyncProvider.notifier);
+    test('κρατημένο αίτημα που σβήστηκε από το Lansweeper: η αποτυχία λέει «δεν βρέθηκε», η αποστολή ως νέο ανοίγει νέο αίτημα και το παλιό μένει στο ιστορικό', () async {
+      final gonePoster = _TicketGoneOncePoster();
+      final callId = await _seedWorkflowCall(
+        lansweeperMainTicketId: _kExistingTicketId,
+      );
+      final container = _workflowTestContainer(gonePoster);
+      addTearDown(container.dispose);
+      container.listen(lansweeperSyncProvider, (_, _) {});
+      final notifier = container.read(lansweeperSyncProvider.notifier);
 
-        final failed = await notifier.submitCall(
-          callId: callId,
-          input: _kDefaultSubmitInput,
-        );
-        expect(failed.success, isFalse);
-        expect(failed.ticketNotFound, isTrue);
+      final failed = await notifier.submitCall(
+        callId: callId,
+        input: _kDefaultSubmitInput,
+      );
+      expect(failed.success, isFalse);
+      expect(failed.ticketNotFound, isTrue);
 
-        final retried = await notifier.submitCall(
-          callId: callId,
-          input: _kDefaultSubmitInput.asNewTicket(),
-        );
-        expect(retried.success, isTrue);
-        expect(retried.ticketCreated, isTrue);
-        expect(retried.ticketId, _kFakeTicketId);
-        expect(
-          gonePoster.calls.where((call) => call.action == 'AddTicket'),
-          hasLength(1),
-        );
+      final retried = await notifier.submitCall(
+        callId: callId,
+        input: _kDefaultSubmitInput.asNewTicket(),
+      );
+      expect(retried.success, isTrue);
+      expect(retried.ticketCreated, isTrue);
+      expect(retried.ticketId, _kFakeTicketId);
+      expect(
+        gonePoster.calls.where((call) => call.action == 'AddTicket'),
+        hasLength(1),
+      );
 
-        final db = await DatabaseHelper.instance.database;
-        final call = await CallsRepository(db).getCallById(callId);
-        expect(call!.lansweeperMainTicketId, _kFakeTicketId);
-        expect(call.lansweeperState, LansweeperSyncState.sent);
-        final history = await CallsLansweeperRepository(
-          db,
-        ).getCallExternalLinks(callId, provider: 'lansweeper');
-        expect(
-          history.map((row) => row['external_id']),
-          containsAll(<String>[_kExistingTicketId, _kFakeTicketId]),
-        );
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      final call = await CallsRepository(db).getCallById(callId);
+      expect(call!.lansweeperMainTicketId, _kFakeTicketId);
+      expect(call.lansweeperState, LansweeperSyncState.sent);
+      final history = await CallsLansweeperRepository(db)
+          .getCallExternalLinks(callId, provider: 'lansweeper');
+      expect(
+        history.map((row) => row['external_id']),
+        containsAll(<String>[_kExistingTicketId, _kFakeTicketId]),
+      );
+    });
 
-    test(
-      'αποτυχία στην αλλαγή κατάστασης: η πορεία σημειώνει ✗ στην κατάσταση, και η αποθήκευση δεν ξεκινά καν',
-      () async {
-        final callId = await _seedWorkflowCall(
-          lansweeperMainTicketId: _kExistingTicketId,
-        );
-        final container = _workflowTestContainer(_StateStepFailsPoster());
-        addTearDown(container.dispose);
-        container.listen(lansweeperSyncProvider, (_, _) {});
+    test('αποτυχία στην αλλαγή κατάστασης: η πορεία σημειώνει ✗ στην κατάσταση, και η αποθήκευση δεν ξεκινά καν', () async {
+      final callId = await _seedWorkflowCall(
+        lansweeperMainTicketId: _kExistingTicketId,
+      );
+      final container = _workflowTestContainer(_StateStepFailsPoster());
+      addTearDown(container.dispose);
+      container.listen(lansweeperSyncProvider, (_, _) {});
 
-        final result = await container
-            .read(lansweeperSyncProvider.notifier)
-            .submitCall(callId: callId, input: _kDefaultSubmitInput);
-        expect(result.success, isFalse);
+      final result = await container
+          .read(lansweeperSyncProvider.notifier)
+          .submitCall(callId: callId, input: _kDefaultSubmitInput);
+      expect(result.success, isFalse);
 
-        final steps = {
-          for (final step
-              in container.read(lansweeperSubmitProgressProvider).steps)
-            step.key: step.status,
-        };
-        expect(
-          steps[LansweeperSubmitStepKeys.note],
-          LansweeperSubmitStepStatus.done,
-        );
-        expect(
-          steps[LansweeperSubmitStepKeys.state],
-          LansweeperSubmitStepStatus.failed,
-        );
-        expect(
-          steps[LansweeperSubmitStepKeys.save],
-          LansweeperSubmitStepStatus.pending,
-        );
-      },
-    );
+      final steps = {
+        for (final step
+            in container.read(lansweeperSubmitProgressProvider).steps)
+          step.key: step.status,
+      };
+      expect(
+        steps[LansweeperSubmitStepKeys.note],
+        LansweeperSubmitStepStatus.done,
+      );
+      expect(
+        steps[LansweeperSubmitStepKeys.state],
+        LansweeperSubmitStepStatus.failed,
+      );
+      expect(
+        steps[LansweeperSubmitStepKeys.save],
+        LansweeperSubmitStepStatus.pending,
+      );
+    });
 
-    test(
-      'δεύτερη αποστολή στο ίδιο αίτημα: φεύγει μόνο ο τίτλος που άλλαξε στη φόρμα',
-      () async {
-        final callId = await _seedWorkflowCall();
-        final container = _workflowTestContainer(poster);
-        addTearDown(container.dispose);
-        container.listen(lansweeperSyncProvider, (_, _) {});
-        final notifier = container.read(lansweeperSyncProvider.notifier);
+    test('δεύτερη αποστολή στο ίδιο αίτημα: φεύγει μόνο ο τίτλος που άλλαξε στη φόρμα', () async {
+      final callId = await _seedWorkflowCall();
+      final container = _workflowTestContainer(poster);
+      addTearDown(container.dispose);
+      container.listen(lansweeperSyncProvider, (_, _) {});
+      final notifier = container.read(lansweeperSyncProvider.notifier);
 
-        await notifier.submitCall(callId: callId, input: _kDefaultSubmitInput);
-        poster.calls.clear();
-        final result = await notifier.submitCall(
-          callId: callId,
-          input: const LansweeperSubmitInput(
-            title: 'Αλλαγμένος τίτλος',
-            notes: 'Πρόβλημα δοκιμής',
-            solution: 'Λύση δοκιμής.',
-            refinedSource: CallRefinedSource.ai,
-            agentUsername: r'CORP\agent',
-          ),
-        );
+      await notifier.submitCall(callId: callId, input: _kDefaultSubmitInput);
+      poster.calls.clear();
+      final result = await notifier.submitCall(
+        callId: callId,
+        input: const LansweeperSubmitInput(
+          title: 'Αλλαγμένος τίτλος',
+          notes: 'Πρόβλημα δοκιμής',
+          solution: 'Λύση δοκιμής.',
+          refinedSource: CallRefinedSource.ai,
+          agentUsername: r'CORP\agent',
+        ),
+      );
 
-        expect(result.success, isTrue);
-        final details = poster.calls.first;
-        expect(details.action, 'EditTicket');
-        expect(details.fields['TicketID'], _kFakeTicketId);
-        expect(details.fields['Subject'], 'Αλλαγμένος τίτλος');
-        expect(details.fields.containsKey('Description'), isFalse);
-      },
-    );
+      expect(result.success, isTrue);
+      final details = poster.calls.first;
+      expect(details.action, 'EditTicket');
+      expect(details.fields['TicketID'], _kFakeTicketId);
+      expect(details.fields['Subject'], 'Αλλαγμένος τίτλος');
+      expect(details.fields.containsKey('Description'), isFalse);
+    });
 
-    test(
-      'παλιό αίτημα χωρίς καταγραφή: συγκρίνεται με τα κείμενα της κλήσης — αμετάβλητα δεν στέλνονται, αλλαγμένο πρόβλημα στέλνεται',
-      () async {
-        final callId = await _seedWorkflowCall(
-          lansweeperMainTicketId: _kExistingTicketId,
-        );
-        final container = _workflowTestContainer(poster);
-        addTearDown(container.dispose);
-        container.listen(lansweeperSyncProvider, (_, _) {});
-        final notifier = container.read(lansweeperSyncProvider.notifier);
+    test('παλιό αίτημα χωρίς καταγραφή: συγκρίνεται με τα κείμενα της κλήσης — αμετάβλητα δεν στέλνονται, αλλαγμένο πρόβλημα στέλνεται', () async {
+      final callId = await _seedWorkflowCall(
+        lansweeperMainTicketId: _kExistingTicketId,
+      );
+      final container = _workflowTestContainer(poster);
+      addTearDown(container.dispose);
+      container.listen(lansweeperSyncProvider, (_, _) {});
+      final notifier = container.read(lansweeperSyncProvider.notifier);
 
-        // Η φόρμα όπως την προσυμπληρώνει η κλήση: αυτόματος τίτλος και το
-        // πρόβλημά της.
-        await notifier.submitCall(
-          callId: callId,
-          input: const LansweeperSubmitInput(
-            title: '',
-            notes: _kWorkflowTestMarker,
-            solution: 'Λύση δοκιμής.',
-            refinedSource: CallRefinedSource.ai,
-            agentUsername: r'CORP\agent',
-          ),
-        );
-        expect(poster.calls.map((c) => c.action), ['AddNote', 'EditTicket']);
-        expect(poster.calls.last.fields.containsKey('Description'), isFalse);
+      // Η φόρμα όπως την προσυμπληρώνει η κλήση: αυτόματος τίτλος και το
+      // πρόβλημά της.
+      await notifier.submitCall(
+        callId: callId,
+        input: const LansweeperSubmitInput(
+          title: '',
+          notes: _kWorkflowTestMarker,
+          solution: 'Λύση δοκιμής.',
+          refinedSource: CallRefinedSource.ai,
+          agentUsername: r'CORP\agent',
+        ),
+      );
+      expect(poster.calls.map((c) => c.action), ['AddNote', 'EditTicket']);
+      expect(poster.calls.last.fields.containsKey('Description'), isFalse);
 
-        poster.calls.clear();
-        await notifier.submitCall(
-          callId: callId,
-          input: const LansweeperSubmitInput(
-            title: '',
-            notes: 'Νέο πρόβλημα',
-            solution: 'Λύση δοκιμής.',
-            refinedSource: CallRefinedSource.ai,
-            agentUsername: r'CORP\agent',
-          ),
-        );
-        final details = poster.calls.first;
-        expect(details.action, 'EditTicket');
-        expect(details.fields['Description'], 'Νέο πρόβλημα');
-        expect(details.fields.containsKey('Subject'), isFalse);
-      },
-    );
+      poster.calls.clear();
+      await notifier.submitCall(
+        callId: callId,
+        input: const LansweeperSubmitInput(
+          title: '',
+          notes: 'Νέο πρόβλημα',
+          solution: 'Λύση δοκιμής.',
+          refinedSource: CallRefinedSource.ai,
+          agentUsername: r'CORP\agent',
+        ),
+      );
+      final details = poster.calls.first;
+      expect(details.action, 'EditTicket');
+      expect(details.fields['Description'], 'Νέο πρόβλημα');
+      expect(details.fields.containsKey('Subject'), isFalse);
+    });
 
-    test(
-      'αίτημα που δεν είναι της κλήσης (π.χ. εκκρεμότητας): τίτλος και πρόβλημα δεν στέλνονται ποτέ',
-      () async {
-        final callId = await _seedWorkflowCall(
-          lansweeperMainTicketId: _kExistingTicketId,
-        );
-        final container = _workflowTestContainer(poster);
-        addTearDown(container.dispose);
-        container.listen(lansweeperSyncProvider, (_, _) {});
+    test('αίτημα που δεν είναι της κλήσης (π.χ. εκκρεμότητας): τίτλος και πρόβλημα δεν στέλνονται ποτέ', () async {
+      final callId = await _seedWorkflowCall(
+        lansweeperMainTicketId: _kExistingTicketId,
+      );
+      final container = _workflowTestContainer(poster);
+      addTearDown(container.dispose);
+      container.listen(lansweeperSyncProvider, (_, _) {});
 
-        await container
-            .read(lansweeperSyncProvider.notifier)
-            .submitCall(
-              callId: callId,
-              input: const LansweeperSubmitInput(
-                title: 'Νέος τίτλος',
-                notes: 'Νέο πρόβλημα',
-                solution: 'Λύση δοκιμής.',
-                refinedSource: CallRefinedSource.ai,
-                agentUsername: r'CORP\agent',
-                attachToTicketId: '777',
-              ),
-            );
+      await container
+          .read(lansweeperSyncProvider.notifier)
+          .submitCall(
+            callId: callId,
+            input: const LansweeperSubmitInput(
+              title: 'Νέος τίτλος',
+              notes: 'Νέο πρόβλημα',
+              solution: 'Λύση δοκιμής.',
+              refinedSource: CallRefinedSource.ai,
+              agentUsername: r'CORP\agent',
+              attachToTicketId: '777',
+            ),
+          );
 
-        expect(poster.calls.map((c) => c.action), ['AddNote', 'EditTicket']);
-        expect(
-          poster.calls.any((c) => c.fields.containsKey('Subject')),
-          isFalse,
-        );
-      },
-    );
+      expect(poster.calls.map((c) => c.action), ['AddNote', 'EditTicket']);
+      expect(poster.calls.any((c) => c.fields.containsKey('Subject')), isFalse);
+    });
 
-    test(
-      'Κενός agentUsername → success=false, καμία αλλαγή κατάστασης κλήσης (παραμένει unsent)',
-      () async {
-        final callId = await _seedWorkflowCall();
-        final container = _workflowTestContainer(poster);
-        addTearDown(container.dispose);
+    test('Κενός agentUsername → success=false, καμία αλλαγή κατάστασης κλήσης (παραμένει unsent)', () async {
+      final callId = await _seedWorkflowCall();
+      final container = _workflowTestContainer(poster);
+      addTearDown(container.dispose);
 
-        container.listen(lansweeperSyncProvider, (_, _) {});
+      container.listen(lansweeperSyncProvider, (_, _) {});
 
-        final result = await container
-            .read(lansweeperSyncProvider.notifier)
-            .submitCall(
-              callId: callId,
-              input: const LansweeperSubmitInput(
-                title: 'Τίτλος',
-                notes: 'Πρόβλημα',
-                solution: 'Λύση',
-                refinedSource: CallRefinedSource.ai,
-                agentUsername: '   ',
-              ),
-            );
+      final result = await container
+          .read(lansweeperSyncProvider.notifier)
+          .submitCall(
+            callId: callId,
+            input: const LansweeperSubmitInput(
+              title: 'Τίτλος',
+              notes: 'Πρόβλημα',
+              solution: 'Λύση',
+              refinedSource: CallRefinedSource.ai,
+              agentUsername: '   ',
+            ),
+          );
 
-        expect(result.success, isFalse);
-        expect(
-          result.message,
-          'Ο πράκτορας API (AgentUsername) είναι υποχρεωτικός.',
-        );
-        expect(poster.calls, isEmpty);
+      expect(result.success, isFalse);
+      expect(
+        result.message,
+        'Ο πράκτορας API (AgentUsername) είναι υποχρεωτικός.',
+      );
+      expect(poster.calls, isEmpty);
 
-        final db = await DatabaseHelper.instance.database;
-        final call = await CallsRepository(db).getCallById(callId);
-        expect(call!.lansweeperState, LansweeperSyncState.unsent);
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      final call = await CallsRepository(db).getCallById(callId);
+      expect(call!.lansweeperState, LansweeperSyncState.unsent);
+    });
   });
 }

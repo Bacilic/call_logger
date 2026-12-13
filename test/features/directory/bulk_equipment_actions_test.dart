@@ -56,7 +56,6 @@ void main() {
   Future<int> insertEquipment(
     String code, {
     int? departmentId,
-    String? type,
     String? notes,
     String? location,
     Map<String, String>? remoteParams,
@@ -66,7 +65,6 @@ void main() {
     final id = await db.insert('equipment', {
       'code_equipment': code,
       'department_id': departmentId,
-      'type': type,
       'notes': notes,
       'location': location,
       'remote_params': remoteParams == null ? null : jsonEncode(remoteParams),

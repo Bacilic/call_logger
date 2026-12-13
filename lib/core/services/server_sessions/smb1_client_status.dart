@@ -19,32 +19,36 @@ import 'package:ffi/ffi.dart';
 
 import 'server_session_models.dart';
 
-typedef _OpenScManagerNative =
-    IntPtr Function(
-      Pointer<Utf16> machineName,
-      Pointer<Utf16> databaseName,
-      Uint32 desiredAccess,
-    );
-typedef _OpenScManagerDart =
-    int Function(
-      Pointer<Utf16> machineName,
-      Pointer<Utf16> databaseName,
-      int desiredAccess,
-    );
+typedef _OpenScManagerNative = IntPtr Function(
+  Pointer<Utf16> machineName,
+  Pointer<Utf16> databaseName,
+  Uint32 desiredAccess,
+);
+typedef _OpenScManagerDart = int Function(
+  Pointer<Utf16> machineName,
+  Pointer<Utf16> databaseName,
+  int desiredAccess,
+);
 
-typedef _OpenServiceNative =
-    IntPtr Function(
-      IntPtr scManager,
-      Pointer<Utf16> serviceName,
-      Uint32 desiredAccess,
-    );
-typedef _OpenServiceDart =
-    int Function(int scManager, Pointer<Utf16> serviceName, int desiredAccess);
+typedef _OpenServiceNative = IntPtr Function(
+  IntPtr scManager,
+  Pointer<Utf16> serviceName,
+  Uint32 desiredAccess,
+);
+typedef _OpenServiceDart = int Function(
+  int scManager,
+  Pointer<Utf16> serviceName,
+  int desiredAccess,
+);
 
-typedef _QueryServiceStatusNative =
-    Int32 Function(IntPtr service, Pointer<_ServiceStatus> status);
-typedef _QueryServiceStatusDart =
-    int Function(int service, Pointer<_ServiceStatus> status);
+typedef _QueryServiceStatusNative = Int32 Function(
+  IntPtr service,
+  Pointer<_ServiceStatus> status,
+);
+typedef _QueryServiceStatusDart = int Function(
+  int service,
+  Pointer<_ServiceStatus> status,
+);
 
 typedef _CloseServiceHandleNative = Int32 Function(IntPtr handle);
 typedef _CloseServiceHandleDart = int Function(int handle);

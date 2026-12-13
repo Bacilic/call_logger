@@ -135,6 +135,53 @@ void main() {
     );
 
     testWidgets(
+      'κλικ με ποντίκι στα Windows: το κουμπί κατεβάζει τη γραμμή όπως το '
+      'Ctrl+Enter',
+      (tester) async {
+        // Στα Windows το πάτημα έξω από πεδίο κειμένου του αφαιρεί την
+        // εστίαση· τα widget tests τρέχουν εξ ορισμού ως Android, όπου αυτό
+        // δεν συμβαίνει, και ο προηγούμενος έλεγχος περνούσε χωρίς να δοκιμάζει
+        // ό,τι ζει ο χρήστης.
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        final container = await pumpApp(tester);
+        await expandFormWithPhone(tester);
+
+        await tester.tap(notesField());
+        await pumpUntilSettled(tester);
+        await tester.enterText(notesField(), '$_kProblemLine\n$_kSolutionLine');
+        await pumpUntilSettled(tester);
+
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(solutionChip()));
+        await pumpUntilSettled(tester);
+        await mouse.down(tester.getCenter(solutionChip()));
+        await tester.pump();
+        await mouse.up();
+        await pumpUntilSettled(tester);
+
+        final entry = container.read(callEntryProvider);
+        expect(
+          entry.solution,
+          _kSolutionLine,
+          reason: greekExpectMsg(
+            'Το κλικ στο κουμπί μεταφέρει τη γραμμή του κέρσορα στη Λύση',
+          ),
+        );
+        expect(
+          entry.notes.trim(),
+          _kProblemLine,
+          reason: greekExpectMsg('Στην Περιγραφή μένει μόνο το πρόβλημα'),
+        );
+
+        debugDefaultTargetPlatformOverride = null;
+      },
+      semanticsEnabled: false,
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    testWidgets(
       'δεύτερο πάτημα κλείνει την άδεια ζώνη — χωρίς κλικ αλλού',
       (tester) async {
         // Η εφαρμογή τρέχει σε Windows: εκεί το πάτημα ΕΚΤΟΣ ενός πεδίου

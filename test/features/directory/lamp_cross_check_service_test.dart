@@ -30,7 +30,11 @@ void main() {
     );
   }
 
-  LampOfficeRecord office(int id, String name, {List<String> phones = const []}) {
+  LampOfficeRecord office(
+    int id,
+    String name, {
+    List<String> phones = const [],
+  }) {
     return LampOfficeRecord(
       id: id,
       name: name,
@@ -94,9 +98,7 @@ void main() {
       final findings = compare(
         const LampCrossCheckRules(),
         users: [UserModel(id: 1, lastName: 'Πατσαρίκα', firstName: 'Άννα')],
-        lamp: snapshot(
-          owners: [owner(10, 'Πατσαρίκα', lampAnna)],
-        ),
+        lamp: snapshot(owners: [owner(10, 'Πατσαρίκα', lampAnna)]),
       );
       final finding = findings.single;
       expect(finding.kind, LampCrossCheckKind.userNameSpelling);
@@ -110,9 +112,7 @@ void main() {
       final findings = compare(
         const LampCrossCheckRules(userNameSpellingEnabled: false),
         users: [UserModel(id: 1, lastName: 'Πατσαρίκα', firstName: 'Άννα')],
-        lamp: snapshot(
-          owners: [owner(10, 'Πατσαρίκα', lampAnna)],
-        ),
+        lamp: snapshot(owners: [owner(10, 'Πατσαρίκα', lampAnna)]),
       );
       expect(findings, isEmpty);
     });
@@ -184,7 +184,9 @@ void main() {
         phones: const ['2534'],
       );
       final lamp = snapshot(
-        owners: [owner(10, 'Ψαρρά', 'Σοφία', phones: const ['2565'])],
+        owners: [
+          owner(10, 'Ψαρρά', 'Σοφία', phones: const ['2565']),
+        ],
       );
 
       final onlyLamp = compare(
@@ -230,13 +232,7 @@ void main() {
       final findings = compare(
         const LampCrossCheckRules(),
         departments: [DepartmentModel(id: 5, name: 'Ακτινολογικό')],
-        equipment: [
-          EquipmentModel(
-            id: 7,
-            code: '5151',
-            departmentId: 5,
-          ),
-        ],
+        equipment: [EquipmentModel(id: 7, code: '5151', departmentId: 5)],
         lamp: snapshot(),
       );
       expect(findings.single.catalogValue, 'Ακτινολογικό');
@@ -294,9 +290,7 @@ void main() {
     test('άλλος κάτοχος: εύρημα με τα δύο ονόματα', () {
       final findings = compare(
         const LampCrossCheckRules(equipmentOwnerEnabled: true),
-        users: [
-          UserModel(id: 1, lastName: 'Ψαρρά', firstName: 'Σοφία'),
-        ],
+        users: [UserModel(id: 1, lastName: 'Ψαρρά', firstName: 'Σοφία')],
         equipment: [EquipmentModel(id: 7, code: '3257')],
         lamp: snapshot(
           owners: [
@@ -321,9 +315,7 @@ void main() {
           equipmentOwnerEnabled: true,
           userNameSpellingEnabled: false,
         ),
-        users: [
-          UserModel(id: 1, lastName: 'Πατσαρίκα', firstName: 'Άννα'),
-        ],
+        users: [UserModel(id: 1, lastName: 'Πατσαρίκα', firstName: 'Άννα')],
         equipment: [EquipmentModel(id: 7, code: '3257')],
         lamp: snapshot(
           owners: [owner(10, 'Πατσαρίκα', lampAnna)],
@@ -343,7 +335,9 @@ void main() {
         const LampCrossCheckRules(departmentPhoneOnlyInLampEnabled: true),
         departments: [DepartmentModel(id: 5, name: 'Αιματολογικό')],
         lamp: snapshot(
-          offices: [office(20, 'Αιματολογικό', phones: const ['2565'])],
+          offices: [
+            office(20, 'Αιματολογικό', phones: const ['2565']),
+          ],
         ),
         sharedPhones: const {
           5: ['2534'],

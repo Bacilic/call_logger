@@ -13,16 +13,17 @@ import '../../../../core/utils/spell_check.dart';
 import '../../../../core/utils/user_facing_error_messages.dart';
 import '../../../history/providers/history_provider.dart';
 import '../../provider/call_entry_provider.dart';
+import '../../../directory/screens/widgets/category_undo_snackbar.dart';
 
 /// Επιστρέφει ενεργή κατηγορία αν το [text] ταιριάζει normalized, αλλιώς null.
 ({int id, String name})? categoryEntryMatchingNormalized(
   String text,
   List<({int id, String name})> entries,
 ) {
-  final key = DatabaseHelper.normalizeCategoryNameForLookup(text.trim());
+  final key = normalizeCategoryNameForLookup(text.trim());
   if (key.isEmpty) return null;
   for (final e in entries) {
-    if (DatabaseHelper.normalizeCategoryNameForLookup(e.name) == key) {
+    if (normalizeCategoryNameForLookup(e.name) == key) {
       return e;
     }
   }
@@ -41,9 +42,23 @@ List<String> categoryOptionsMatching(List<String> all, String query) {
 
 /// Πεδίο αυτόματης συμπλήρωσης κατηγορίας (`categories`) με `category_id` όταν ταιριάζει.
 class CategoryAutocompleteField extends ConsumerStatefulWidget {
-  const CategoryAutocompleteField({super.key, required this.onCategoryChanged});
+  const CategoryAutocompleteField({
+    super.key,
+    required this.onCategoryChanged,
+    this.initialText = '',
+    this.followsCallEntry = true,
+  });
 
   final void Function(String text, int? categoryId) onCategoryChanged;
+
+  /// Η κατηγορία που δείχνει το πεδίο όταν ανοίγει (π.χ. της εκκρεμότητας
+  /// που επεξεργάζεστε).
+  final String initialText;
+
+  /// Στη φόρμα κλήσης το πεδίο αδειάζει όταν αδειάσει η κλήση (νέα κλήση).
+  /// Εκτός φόρμας κλήσης (εκκρεμότητα) δεν έχει σχέση μαζί της: δεμένο, θα
+  /// έσβηνε ό,τι γράφετε, γιατί εκεί η κατηγορία της κλήσης είναι πάντα κενή.
+  final bool followsCallEntry;
 
   @override
   ConsumerState<CategoryAutocompleteField> createState() =>
@@ -61,7 +76,7 @@ class _CategoryAutocompleteFieldState
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController();
+    _controller = TextEditingController(text: widget.initialText);
     _focusNode = FocusNode();
   }
 
@@ -121,7 +136,7 @@ class _CategoryAutocompleteFieldState
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Η κατηγορία "$value" προστέθηκε')),
+          SnackBar(content: Text('Η κατηγορία «$value» προστέθηκε')),
         );
       }
       _setControllerText(_controller, value);
@@ -147,10 +162,12 @@ class _CategoryAutocompleteFieldState
     final allCategoryNames = entries.map((e) => e.name).toList();
     final categoriesReady = asyncEntries.hasValue;
 
-    final entryCategory = ref.watch(
-      callEntryProvider.select((s) => s.category),
-    );
-    if (entryCategory.isEmpty && _controller.text.isNotEmpty) {
+    final entryCategory = widget.followsCallEntry
+        ? ref.watch(callEntryProvider.select((s) => s.category))
+        : null;
+    if (entryCategory != null &&
+        entryCategory.isEmpty &&
+        _controller.text.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _controller.clear();
@@ -273,7 +290,7 @@ class _CategoryAutocompleteFieldState
                         spellCheckConfiguration:
                             platformSpellCheckConfiguration,
                         decoration: InputDecoration(
-                          labelText: 'Κατηγορία προβλήματος',
+                          labelText: 'Κατηγορία Προβλήματος',
                           border: const OutlineInputBorder(),
                           isDense: true,
                           suffixIcon: (!hasText && !showAdd)

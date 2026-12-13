@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/features/calls/models/call_model.dart';
 import 'package:call_logger/features/calls/models/call_refined_source.dart';
 import 'package:call_logger/features/calls/models/equipment_model.dart';
@@ -23,9 +22,6 @@ const _schemaOnlyColumns = <String, Set<String>>{
   'departments': {'name_key'},
   // Ευρετήριο αναζήτησης εκκρεμοτήτων — rebuild από repository layer.
   'tasks': {'search_index'},
-  // Ο τύπος εξοπλισμού καταργήθηκε 19/11/2026· η στήλη φεύγει στον
-  // Μηδενισμό έκδοσης βάσης, ώστε να μη χρειαστεί ξεχωριστή αναβάθμιση.
-  'equipment': {'type'},
 };
 
 /// Στήλες που το model **διαβάζει αλλά ποτέ δεν γράφει**.
@@ -84,7 +80,6 @@ void main() {
         p.join(dir.path, 'schema_model.db'),
       );
       db = await DatabaseHelper.instance.database;
-      await ensureDepartmentsMapHiddenColumn(db);
     });
 
     tearDownAll(() async {

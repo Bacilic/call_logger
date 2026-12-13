@@ -136,7 +136,7 @@ class TaskCardActions extends StatelessWidget {
         // ήταν χειρότερο από τη σκέτη παράθεση.
         final by = creatorName == null ? '' : '\nΆνοιξε: $creatorName';
         if (rel.isEmpty) {
-          return by.isEmpty ? 'Ανοικτή εκκρεμότητα' : 'Ανοικτή εκκρεμότητα$by';
+          return by.isEmpty ? 'Ανοιχτή εκκρεμότητα' : 'Ανοιχτή εκκρεμότητα$by';
         }
         return 'Δημιουργία: $rel$by';
       case TaskStatus.snoozed:
@@ -165,7 +165,7 @@ class TaskCardActions extends StatelessWidget {
           return 'Ολοκληρωμένη εκκρεμότητα';
         }
         if (fromLast.isEmpty) return 'Συνολικός χρόνος: $total';
-        return 'Συνολικός χρόνος: $total\nΑπό τελευταία αναβολή: $fromLast';
+        return 'Συνολικός χρόνος: $total\nΑπό την τελευταία αναβολή: $fromLast';
     }
   }
 
@@ -279,10 +279,10 @@ class TaskCardActions extends StatelessWidget {
     final callTicket = (task.linkedCallTicketId ?? '').trim();
     return CompactTooltip(
       message:
-          'Η εκκρεμότητα γεννήθηκε από την κλήση #${task.callId}.\n'
-          '${callTicket.isEmpty ? 'Η κλήση δεν έχει καταχωρηθεί ακόμα ως αίτημα στο Lansweeper.' : 'Η κλήση έχει καταχωρηθεί στο Lansweeper ως αίτημα '
-                    '#$callTicket — η αποστολή θα σας ρωτήσει αν θέλετε νέο '
-                    'ξεχωριστό αίτημα ή σημείωση σε εκείνο.'}',
+          'Η εκκρεμότητα δημιουργήθηκε από την κλήση #${task.callId}.\n'
+          '${callTicket.isEmpty ? 'Η κλήση δεν έχει καταχωριστεί ακόμη ως αίτημα στο Lansweeper.' : 'Η κλήση έχει καταχωριστεί στο Lansweeper ως αίτημα '
+                    '#$callTicket — η αποστολή θα σε ρωτήσει αν θέλεις νέο '
+                    'ξεχωριστό αίτημα ή σημείωση στο ήδη υπάρχον.'}',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
@@ -434,7 +434,7 @@ class TaskCardActions extends StatelessWidget {
         children: [
           Text(
             showSolution
-                ? 'Απόκρυψη λύσης'
+                ? 'Απόκρυψη Λύσης'
                 : (_isClosed ? 'Λύση' : 'Προηγούμενη λύση'),
           ),
           const SizedBox(width: 2),

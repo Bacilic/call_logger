@@ -51,7 +51,7 @@ String twoUnitDuration(Duration duration) {
     return _pair(minutes ~/ 60, 'ώρα', 'ώρες', minutes % 60, 'λεπτό', 'λεπτά');
   }
   final hours = _roundedDiv(seconds, Duration.secondsPerHour);
-  return _pair(hours ~/ 24, 'μέρα', 'μέρες', hours % 24, 'ώρα', 'ώρες');
+  return _pair(hours ~/ 24, 'ημέρα', 'ημέρες', hours % 24, 'ώρα', 'ώρες');
 }
 
 /// Πόσο απομένει ως τη λήξη, ή πόσο έχει περάσει από τότε.
@@ -79,12 +79,12 @@ String durationSince(DateTime from, DateTime to) {
 
   if (days > 0) {
     if (hours > 0 && minutes > 0) {
-      return '$days μ. ${_unit(hours, 'ώρα', 'ώρες')} και '
+      return '$days ημ. ${_unit(hours, 'ώρα', 'ώρες')} και '
           '${_unit(minutes, 'λεπτό', 'λεπτά')}';
     }
-    if (hours > 0) return '$days μ. και ${_unit(hours, 'ώρα', 'ώρες')}';
-    if (minutes > 0) return '$days μ. και ${_unit(minutes, 'λεπτό', 'λεπτά')}';
-    return '$days μ.';
+    if (hours > 0) return '$days ημ. και ${_unit(hours, 'ώρα', 'ώρες')}';
+    if (minutes > 0) return '$days ημ. και ${_unit(minutes, 'λεπτό', 'λεπτά')}';
+    return '$days ημ.';
   }
   if (hours > 0) return _pair(hours, 'ώρα', 'ώρες', minutes, 'λεπτό', 'λεπτά');
   return _unit(minutes, 'λεπτό', 'λεπτά');
@@ -105,6 +105,6 @@ String relativeCreatedAtLabel(DateTime now, DateTime? createdAt) {
   if (diff.inHours < 24) return 'πριν ${_unit(diff.inHours, 'ώρα', 'ώρες')}';
   final days = createdAt.calendarDaysUntil(now);
   if (days == 1) return 'χθες';
-  if (days < 7) return '$days μέρες πριν';
+  if (days < 7) return '$days ημέρες πριν';
   return DateFormat('dd/MM/yyyy').format(createdAt);
 }

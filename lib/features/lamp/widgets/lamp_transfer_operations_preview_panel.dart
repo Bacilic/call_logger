@@ -319,9 +319,8 @@ class _WarningBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 'Ελέγξτε τα πεδία με προειδοποίηση πριν την αποθήκευση.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onErrorContainer),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
           ],
@@ -364,10 +363,8 @@ class TransferFieldActionChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: colors.foreground,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: colors.foreground, fontWeight: FontWeight.w600),
       ),
     );
   }

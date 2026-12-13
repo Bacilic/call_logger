@@ -299,6 +299,48 @@ environment:
     },
   );
 
+  test('ρητή μεγάλη έκδοση: 1.0.0 σε δική της κάρτα, ακόμη κι αν το Unreleased '
+      'έχει μόνο διορθώσεις', () async {
+    await writeProjectFiles(
+      changelogJson: sampleChangelogJson(
+        withAdded: false,
+        fixed: ['Νέα διόρθωση'],
+      ),
+      pubspec: samplePubspec,
+    );
+    await seedReleaseArtifacts();
+
+    final service = buildService(
+      processRunner: (_, _, {workingDirectory, onOutput}) async => 0,
+    );
+
+    final preview = await service.preparePreview(major: true);
+    expect(preview.bumpKind, VersionBumpKind.major);
+    expect(preview.nextVersion, '1.0.0');
+    expect(preview.nextBuild, 32);
+
+    final result = await service.publish(major: true);
+
+    expect(result.status, ReleasePublishStatus.success);
+    expect(result.newVersion, '1.0.0');
+    expect(result.newBuild, 32);
+
+    final jsonList = jsonDecode(
+      await File(p.join(projectRoot.path, 'assets', 'changelog.json'))
+          .readAsString(),
+    ) as List<dynamic>;
+    expect(jsonList.first['version'], 'Unreleased');
+    expect(jsonList.first['fixed'], isEmpty);
+    expect(jsonList[1]['version'], '1.0.0');
+    expect(jsonList[1]['fixed'], ['Νέα διόρθωση']);
+    expect(jsonList[2]['version'], '0.23.1');
+    expect(jsonList[2]['fixed'], isNot(contains('Νέα διόρθωση')));
+
+    final pubspec = await File(p.join(projectRoot.path, 'pubspec.yaml'))
+        .readAsString();
+    expect(pubspec, contains('version: 1.0.0+32'));
+  });
+
   test('correct step order: seal+bump before flutter build', () async {
     await writeProjectFiles(
       changelogJson: sampleChangelogJson(),
@@ -1033,6 +1075,17 @@ environment:
       expect(
         ReleasePublisherService.nextVersion('0.26.7', VersionBumpKind.minor),
         '0.27.0',
+      );
+    });
+
+    test('major μηδενίζει minor και patch', () {
+      expect(
+        ReleasePublisherService.nextVersion('0.75.0', VersionBumpKind.major),
+        '1.0.0',
+      );
+      expect(
+        ReleasePublisherService.nextVersion('1.4.2', VersionBumpKind.major),
+        '2.0.0',
       );
     });
 

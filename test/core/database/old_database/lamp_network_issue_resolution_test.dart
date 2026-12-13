@@ -61,46 +61,43 @@ void main() {
       expect(parsed.hostname, 'LAPTOP01');
     });
 
-    test(
-      'επιτυχής αντιστοίχιση γράφει πεδία, σφραγίδα και διαγράφει την εγγραφή',
-      () async {
-        await _insertEquipment(dbPath, code: 6001);
-        final issueId = await _insertNetworkIssue(
-          dbPath,
-          rawValue:
-              'N1;172.16.0.8;6001;Dell Optiplex;11:22;30;PC6001;WG;inet;ετικέτα',
-        );
+    test('επιτυχής αντιστοίχιση γράφει πεδία, σφραγίδα και διαγράφει την εγγραφή', () async {
+      await _insertEquipment(dbPath, code: 6001);
+      final issueId = await _insertNetworkIssue(
+        dbPath,
+        rawValue:
+            'N1;172.16.0.8;6001;Dell Optiplex;11:22;30;PC6001;WG;inet;ετικέτα',
+      );
 
-        final result = await service.matchIssueToEquipment(
-          databasePath: dbPath,
-          issueId: issueId,
-          equipmentCode: 6001,
-        );
+      final result = await service.matchIssueToEquipment(
+        databasePath: dbPath,
+        issueId: issueId,
+        equipmentCode: 6001,
+      );
 
-        expect(result.success, isTrue);
-        expect(await _issueExists(dbPath, issueId), isFalse);
+      expect(result.success, isTrue);
+      expect(await _issueExists(dbPath, issueId), isFalse);
 
-        final db = await openDatabase(dbPath, singleInstance: false);
-        try {
-          final row = (await db.query(
-            'equipment',
-            where: 'code = ?',
-            whereArgs: <Object?>[6001],
-          )).single;
-          expect(row['ip_address'], '172.16.0.8');
-          expect(row['network_name'], 'PC6001');
-          expect(row['network_node'], 'N1');
-          expect(row['network_vlan'], '30');
-          expect(row['network_mac'], '11:22');
-          expect(row['network_description'], 'Dell Optiplex');
-          expect(row['network_comments'], 'ετικέτα');
-          expect(row['network_source'], contains('Χειροκίνητη αντιστοίχιση'));
-          expect(row['network_source'], contains('N1'));
-        } finally {
-          await db.close();
-        }
-      },
-    );
+      final db = await openDatabase(dbPath, singleInstance: false);
+      try {
+        final row = (await db.query(
+          'equipment',
+          where: 'code = ?',
+          whereArgs: <Object?>[6001],
+        )).single;
+        expect(row['ip_address'], '172.16.0.8');
+        expect(row['network_name'], 'PC6001');
+        expect(row['network_node'], 'N1');
+        expect(row['network_vlan'], '30');
+        expect(row['network_mac'], '11:22');
+        expect(row['network_description'], 'Dell Optiplex');
+        expect(row['network_comments'], 'ετικέτα');
+        expect(row['network_source'], contains('Χειροκίνητη αντιστοίχιση'));
+        expect(row['network_source'], contains('N1'));
+      } finally {
+        await db.close();
+      }
+    });
 
     test('ανύπαρκτος κωδικός εξοπλισμού → σφάλμα χωρίς αλλαγές', () async {
       final issueId = await _insertNetworkIssue(

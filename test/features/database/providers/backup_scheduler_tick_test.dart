@@ -92,11 +92,8 @@ void main() {
     await db.delete('operators');
     await db.delete(
       'app_settings',
-      where: 'key IN (?, ?)',
-      whereArgs: [
-        DatabaseBackupSettings.appSettingsKey,
-        ActiveBackupSettings.migrationMarkerKey,
-      ],
+      where: 'key = ?',
+      whereArgs: [DatabaseBackupSettings.appSettingsKey],
     );
   });
 

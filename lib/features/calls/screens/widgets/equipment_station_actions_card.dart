@@ -83,7 +83,7 @@ class _EquipmentStationActionsCardState
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Ενέργειες υπολογιστή',
+                'Ενέργειες Υπολογιστή',
                 style: theme.textTheme.titleSmall,
               ),
             ),
@@ -91,7 +91,7 @@ class _EquipmentStationActionsCardState
             OutlinedButton.icon(
               icon: const Icon(Icons.logout, size: 18),
               label: const Text(
-                'Αποσύνδεση χρήστη…',
+                'Αποσύνδεση Χρήστη…',
                 overflow: TextOverflow.ellipsis,
               ),
               style: OutlinedButton.styleFrom(
@@ -108,7 +108,7 @@ class _EquipmentStationActionsCardState
             OutlinedButton.icon(
               icon: const Icon(Icons.print_outlined, size: 18),
               label: const Text(
-                'Εκτυπωτές στον διακομιστή…',
+                'Εκτυπωτές στον Διακομιστή…',
                 overflow: TextOverflow.ellipsis,
               ),
               style: OutlinedButton.styleFrom(

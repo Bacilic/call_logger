@@ -134,41 +134,38 @@ void main() {
       },
     );
 
-    test(
-      '(γ) ήδη μη-NULL department_id: δεν εμφανίζεται «σε κίνδυνο» και μένει ίδιο',
-      () async {
-        final ownerDeptId = await insertDepartment('Τμήμα Κατόχου');
-        final equipmentDeptId = await insertDepartment('Τμήμα Εξοπλισμού');
-        final userId = await db.insert('users', {
-          'first_name': 'Ήδη',
-          'last_name': 'Τμήμα',
-          'department_id': ownerDeptId,
-          'is_deleted': 0,
-        });
-        const code = 'EQ-HAS-DEPT';
-        final equipmentId = await db.insert('equipment', {
-          'code_equipment': code,
-          'department_id': equipmentDeptId,
-          'is_deleted': 0,
-        });
-        await db.insert('user_equipment', {
-          'user_id': userId,
-          'equipment_id': equipmentId,
-        });
+    test('(γ) ήδη μη-NULL department_id: δεν εμφανίζεται «σε κίνδυνο» και μένει ίδιο', () async {
+      final ownerDeptId = await insertDepartment('Τμήμα Κατόχου');
+      final equipmentDeptId = await insertDepartment('Τμήμα Εξοπλισμού');
+      final userId = await db.insert('users', {
+        'first_name': 'Ήδη',
+        'last_name': 'Τμήμα',
+        'department_id': ownerDeptId,
+        'is_deleted': 0,
+      });
+      const code = 'EQ-HAS-DEPT';
+      final equipmentId = await db.insert('equipment', {
+        'code_equipment': code,
+        'department_id': equipmentDeptId,
+        'is_deleted': 0,
+      });
+      await db.insert('user_equipment', {
+        'user_id': userId,
+        'equipment_id': equipmentId,
+      });
 
-        final atRisk = await repo.findExclusiveEquipmentForUserDelete([userId]);
-        expect(atRisk, isEmpty);
+      final atRisk = await repo.findExclusiveEquipmentForUserDelete([userId]);
+      expect(atRisk, isEmpty);
 
-        await repo.deleteUsers([userId]);
+      await repo.deleteUsers([userId]);
 
-        final row = (await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [equipmentId],
-        )).single;
-        expect(row['department_id'], equipmentDeptId);
-      },
-    );
+      final row = (await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [equipmentId],
+      )).single;
+      expect(row['department_id'], equipmentDeptId);
+    });
 
     test(
       '(δ) δεύτερος κάτοχος εκτός διαγραφόμενων: δεν εμφανίζεται «σε κίνδυνο»',

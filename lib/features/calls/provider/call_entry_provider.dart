@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/database/calls_repository.dart';
 import '../../../core/database/sqlite_types.dart';
 import '../../../core/errors/call_save_exception.dart';
@@ -265,6 +266,8 @@ class CallEntryNotifier extends Notifier<CallEntryState> {
           equipmentText: taskFields.equipmentText,
           departmentText: taskFields.departmentText,
           categoryName: categoryName,
+          categoryId: state.categoryId,
+          categoryText: categoryName,
         );
       }
 
@@ -362,6 +365,8 @@ class CallEntryNotifier extends Notifier<CallEntryState> {
             equipmentText: taskFields.equipmentText,
             departmentText: taskFields.departmentText,
             categoryName: categoryName,
+            categoryId: state.categoryId,
+            categoryText: categoryName,
           );
       final db = await DatabaseHelper.instance.database;
       final taskService = ref.read(taskServiceProvider);

@@ -42,7 +42,6 @@ void main() {
     }) async {
       await db.insert('equipment', {
         'code_equipment': code,
-        'type': 'Desktop',
         'is_deleted': isDeleted ? 1 : 0,
         'remote_params':
             rawRemoteParams ??

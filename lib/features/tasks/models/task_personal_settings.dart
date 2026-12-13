@@ -44,18 +44,18 @@ class TaskPersonalSettings {
     String yesNo(bool v) => v ? 'Ναι' : 'Όχι';
     return [
       if (notifyHandovers != initial.notifyHandovers)
-        'Ειδοποίηση όταν κάποιος αγγίξει εκκρεμότητά μου: '
+        'Ειδοποίηση όταν κάποιος επεξεργαστεί την εκκρεμότητά μου: '
             '${yesNo(initial.notifyHandovers)} -> ${yesNo(notifyHandovers)}',
       if (showBadge != initial.showBadge)
-        'Μετρητής στο μενού Εκκρεμοτήτων: '
+        'Εμφάνιση μετρητή στο μενού Εκκρεμοτήτων: '
             '${yesNo(initial.showBadge)} -> ${yesNo(showBadge)}',
       if (printPreview != initial.printPreview)
-        'Προεπισκόπηση πριν την εκτύπωση: '
+        'Προεπισκόπηση πριν την εκτύπωση εκκρεμότητας: '
             '${yesNo(initial.printPreview)} -> ${yesNo(printPreview)}',
       if (palette != initial.palette)
-        'Χρώματα εκκρεμοτήτων: ${initial.palette.label} -> ${palette.label}',
+        'Χρώματα Εκκρεμοτήτων: ${initial.palette.label} → ${palette.label}',
       if (dueSoon != initial.dueSoon)
-        'Κοντά στη λήξη: ${initial.dueSoon.label} -> ${dueSoon.label}',
+        'Κοντά στη Λήξη: ${initial.dueSoon.label} → ${dueSoon.label}',
     ];
   }
 }

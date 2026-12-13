@@ -42,7 +42,6 @@ void main() {
     Future<int> insertEquipment(String code, {int? departmentId}) {
       return db.insert('equipment', {
         'code_equipment': code,
-        'type': 'Desktop',
         'department_id': departmentId,
         'is_deleted': 0,
       });

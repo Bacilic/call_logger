@@ -37,67 +37,61 @@ void main() {
   });
 
   group('Λάμπα · επίλυση set_master_self_reference', () {
-    test(
-      'αναλυτής επιστρέφει πρόταση όταν row_number είναι NULL αλλά το message έχει code=',
-      () async {
-        await _insertEquipment(dbPath, code: 1234, setMaster: null);
-        await _insertIssue(
-          dbPath,
-          issueType: 'set_master_self_reference',
-          rawValue: '1234',
-          columnName: 'set_master',
-          rowNumber: null,
-          message: 'Το set_master δείχνει στον ίδιο εξοπλισμό (code=1234).',
-        );
+    test('αναλυτής επιστρέφει πρόταση όταν row_number είναι NULL αλλά το message έχει code=', () async {
+      await _insertEquipment(dbPath, code: 1234, setMaster: null);
+      await _insertIssue(
+        dbPath,
+        issueType: 'set_master_self_reference',
+        rawValue: '1234',
+        columnName: 'set_master',
+        rowNumber: null,
+        message: 'Το set_master δείχνει στον ίδιο εξοπλισμό (code=1234).',
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.setMasterSelfReference,
-        );
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.setMasterSelfReference,
+      );
 
-        expect(proposals, hasLength(1));
-        expect(proposals.single.row, 1234);
-        expect(proposals.single.metadata['code'], 1234);
-        expect(proposals.single.metadata['operation'], 'clear_set_master');
-      },
-    );
+      expect(proposals, hasLength(1));
+      expect(proposals.single.row, 1234);
+      expect(proposals.single.metadata['code'], 1234);
+      expect(proposals.single.metadata['operation'], 'clear_set_master');
+    });
 
-    test(
-      'clear_set_master είναι idempotent όταν set_master είναι ήδη NULL και αφαιρεί data_issues',
-      () async {
-        await _insertEquipment(dbPath, code: 1234, setMaster: null);
-        final issueId = await _insertIssue(
-          dbPath,
-          issueType: 'set_master_self_reference',
-          rawValue: '1234',
-          columnName: 'set_master',
-          rowNumber: null,
-          message: 'Το set_master δείχνει στον ίδιο εξοπλισμό (code=1234).',
-        );
+    test('clear_set_master είναι idempotent όταν set_master είναι ήδη NULL και αφαιρεί data_issues', () async {
+      await _insertEquipment(dbPath, code: 1234, setMaster: null);
+      final issueId = await _insertIssue(
+        dbPath,
+        issueType: 'set_master_self_reference',
+        rawValue: '1234',
+        columnName: 'set_master',
+        rowNumber: null,
+        message: 'Το set_master δείχνει στον ίδιο εξοπλισμό (code=1234).',
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.setMasterSelfReference,
-        );
-        expect(proposals, hasLength(1));
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.setMasterSelfReference,
+      );
+      expect(proposals, hasLength(1));
 
-        final result = await service.applyDecisions(
-          databasePath: dbPath,
-          decisions: <LampIssueResolutionDecision>[
-            LampIssueResolutionDecision(proposal: proposals.single),
-          ],
-        );
+      final result = await service.applyDecisions(
+        databasePath: dbPath,
+        decisions: <LampIssueResolutionDecision>[
+          LampIssueResolutionDecision(proposal: proposals.single),
+        ],
+      );
 
-        expect(result.resolved, 1);
-        expect(result.unresolved, 0);
-        expect(await _equipmentSetMaster(dbPath, 1234), isNull);
-        expect(
-          await _countIssues(dbPath, issueType: 'set_master_self_reference'),
-          0,
-        );
-        expect(await _issueExists(dbPath, issueId), isFalse);
-      },
-    );
+      expect(result.resolved, 1);
+      expect(result.unresolved, 0);
+      expect(await _equipmentSetMaster(dbPath, 1234), isNull);
+      expect(
+        await _countIssues(dbPath, issueType: 'set_master_self_reference'),
+        0,
+      );
+      expect(await _issueExists(dbPath, issueId), isFalse);
+    });
   });
 }
 

@@ -20,7 +20,7 @@ void main() {
     test('λάθος IP: η ίδια διάγνωση με τους υπολογιστές του Καταλόγου', () {
       expect(floorPlanIpError('10.10.300.1'), contains('255'));
       expect(floorPlanIpError('10.10.1'), contains('4 αριθμούς'));
-      expect(floorPlanIpError('1Ο.10.1.1'), contains('"Ο"'));
+      expect(floorPlanIpError('1Ο.10.1.1'), contains('«Ο»'));
       expect(floorPlanIpError('switch-2'), isNotNull);
     });
   });

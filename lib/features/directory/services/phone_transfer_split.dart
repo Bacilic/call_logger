@@ -102,6 +102,21 @@ String? forcedPhoneStayMessage({
       '${_whereItStays(sourceDepartmentName, single: single)}';
 }
 
+/// Η γραμμή του «+» της φόρμας κλήσης όταν ένα εσωτερικό δεν συνδέθηκε με
+/// καλούντα εταιρείας ή εξωτερικής μονάδας.
+///
+/// Ο αριθμός λέγεται ονομαστικά: χωρίς τη γραμμή ο χρήστης θα νόμιζε ότι το
+/// «+» τα πέρασε όλα.
+String internalPhoneNotLinkedMessage({
+  required String phone,
+  required String callerName,
+  String? departmentName,
+}) {
+  final department = (departmentName ?? '').trim();
+  final who = department.isEmpty ? callerName : '$callerName ($department)';
+  return '$who: το $phone είναι εσωτερικό του νοσοκομείου και δεν συνδέθηκε';
+}
+
 /// Ένα εσωτερικό του κέντρου μας σε τμήμα που παύει να είναι του νοσοκομείου.
 class InternalPhoneLeavingHospital {
   const InternalPhoneLeavingHospital({

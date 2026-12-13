@@ -310,8 +310,8 @@ class _ReleasePublisherCardState extends ConsumerState<ReleasePublisherCard> {
     await _validateAndPersistFolder(offerCreateIfMissing: true);
   }
 
-  Future<void> _publish() =>
-      _runPublisherAction((service) => service.publish());
+  Future<void> _publish({bool major = false}) =>
+      _runPublisherAction((service) => service.publish(major: major));
 
   Future<void> _writeInstallerOnly() =>
       _runPublisherAction((service) => service.writeInstallerOnly());
@@ -385,6 +385,7 @@ class _ReleasePublisherCardState extends ConsumerState<ReleasePublisherCard> {
   static String _bumpKindLabel(VersionBumpKind kind) => switch (kind) {
     VersionBumpKind.patch => 'patch',
     VersionBumpKind.minor => 'minor',
+    VersionBumpKind.major => 'major',
   };
 
   Future<void> _onPublishPressed() async {
@@ -454,39 +455,78 @@ class _ReleasePublisherCardState extends ConsumerState<ReleasePublisherCard> {
       return;
     }
 
-    final bumpLabel = _bumpKindLabel(preview.bumpKind);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => DraggableDialogShell(
-        title: const Text('Επιβεβαίωση δημοσίευσης'),
-        builder: (titleHandle) => AlertDialog(
-          key: const Key('release_confirm_dialog'),
-          title: titleHandle,
-          content: Text(
-            'Δημοσίευση: ${preview.currentVersion}+${preview.currentBuild} → '
-            '${preview.nextVersion}+${preview.nextBuild}, με '
-            '${preview.unreleasedEntryCount} καταχωρήσεις ιστορικού.\n\n'
-            'Θα δημοσιευτεί ως $bumpLabel → ${preview.nextVersion}\n\n'
-            'Συνέχεια;',
-          ),
-          actions: [
-            TextButton(
-              key: const Key('release_confirm_cancel'),
-              autofocus: true,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Ακύρωση'),
-            ),
-            FilledButton(
-              key: const Key('release_confirm_publish'),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Δημοσίευση'),
-            ),
-          ],
-        ),
-      ),
+    // Η «νέα μεγάλη έκδοση» είναι ρητή επιλογή του δημοσιεύοντος — το
+    // αυτόματο patch/minor του Unreleased δεν ανεβάζει ποτέ τον πρώτο αριθμό.
+    final majorVersion = ReleasePublisherService.nextVersion(
+      preview.currentVersion,
+      VersionBumpKind.major,
     );
-    if (confirmed == true && mounted) {
-      await _publish();
+    final choice = await showDialog<_PublishConfirmChoice>(
+      context: context,
+      builder: (ctx) {
+        var major = false;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final nextVersion = major ? majorVersion : preview.nextVersion;
+            final bumpLabel = _bumpKindLabel(
+              major ? VersionBumpKind.major : preview.bumpKind,
+            );
+            return DraggableDialogShell(
+              title: const Text('Επιβεβαίωση δημοσίευσης'),
+              builder: (titleHandle) => AlertDialog(
+                key: const Key('release_confirm_dialog'),
+                title: titleHandle,
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Δημοσίευση: ${preview.currentVersion}+'
+                      '${preview.currentBuild} → '
+                      '$nextVersion+${preview.nextBuild}, με '
+                      '${preview.unreleasedEntryCount} καταχωρήσεις '
+                      'ιστορικού.\n\n'
+                      'Θα δημοσιευτεί ως $bumpLabel → $nextVersion',
+                    ),
+                    const SizedBox(height: 12),
+                    CheckboxListTile(
+                      key: const Key('release_confirm_major'),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: major,
+                      onChanged: (v) =>
+                          setDialogState(() => major = v ?? false),
+                      title: Text('Νέα μεγάλη έκδοση ($majorVersion)'),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Συνέχεια;'),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    key: const Key('release_confirm_cancel'),
+                    autofocus: true,
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Ακύρωση'),
+                  ),
+                  FilledButton(
+                    key: const Key('release_confirm_publish'),
+                    onPressed: () => Navigator.of(ctx).pop(
+                      major
+                          ? _PublishConfirmChoice.major
+                          : _PublishConfirmChoice.automatic,
+                    ),
+                    child: const Text('Δημοσίευση'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (choice != null && mounted) {
+      await _publish(major: choice == _PublishConfirmChoice.major);
     }
   }
 
@@ -495,13 +535,105 @@ class _ReleasePublisherCardState extends ConsumerState<ReleasePublisherCard> {
     final folder = _folderController.text.trim();
     final template = await SettingsService().catalogs
         .getPublishCliCommandTemplate();
+    if (publishCliTemplateHasMajor(template)) {
+      final choice = await _confirmMajorCopy(folder);
+      if (!mounted) return;
+      if (choice == _MajorCopyChoice.edit) {
+        await _openCliSettingsDialog();
+        return;
+      }
+      if (choice != _MajorCopyChoice.copy) return;
+    }
     final command = buildPublishCliCommand(template, folder);
-    await Clipboard.setData(ClipboardData(text: command));
+    final copied = await _writeClipboardVerified(command);
     if (!mounted) return;
+    // Μήνυμα σε κάθε πάτημα: η σταθερή ένδειξη της κάρτας δεν άλλαζε στο
+    // δεύτερο κλικ και το κουμπί έμοιαζε νεκρό.
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: Key(
+            copied ? 'release_copy_cli_copied' : 'release_copy_cli_failed',
+          ),
+          content: Text(
+            copied
+                ? 'Η εντολή αντιγράφηκε στο πρόχειρο:\n$command'
+                : 'Η εντολή ΔΕΝ αντιγράφηκε στο πρόχειρο — μάλλον το κρατά '
+                      'ανοιχτό άλλο πρόγραμμα. Δοκιμάστε ξανά σε λίγο.',
+          ),
+        ),
+      );
     setState(() {
-      _localNoticeIsError = false;
-      _localNotice = 'Η εντολή αντιγράφηκε στο πρόχειρο:\n$command';
+      _localNoticeIsError = !copied;
+      // Σε αποτυχία η εντολή μένει γραμμένη στην κάρτα, για πληκτρολόγηση.
+      _localNotice = copied
+          ? null
+          : 'Η αντιγραφή απέτυχε. Η εντολή είναι:\n$command';
     });
+  }
+
+  /// Η αντιγραφή γίνεται συχνά μηχανικά: ένα ξεχασμένο `--major` στο πρότυπο
+  /// θα άλλαζε τη βασική έκδοση χωρίς να το καταλάβει κανείς.
+  Future<_MajorCopyChoice?> _confirmMajorCopy(String folder) async {
+    String? from;
+    String? to;
+    try {
+      final preview = await _createService(folder).preparePreview(major: true);
+      from = preview.currentVersion.split('.').first;
+      to = preview.nextVersion.split('.').first;
+    } catch (_) {
+      // Χωρίς αριθμούς η προειδοποίηση εξακολουθεί να ισχύει.
+    }
+    if (!mounted) return null;
+    final change = from != null && to != null ? 'από $from.χ.χ σε $to.χ.χ' : '';
+    return showDialog<_MajorCopyChoice>(
+      context: context,
+      builder: (ctx) => DraggableDialogShell(
+        title: const Text('Νέα μεγάλη έκδοση'),
+        builder: (titleHandle) => AlertDialog(
+          key: const Key('release_copy_major_warning'),
+          title: titleHandle,
+          content: Text(
+            'Έχετε ορίσει να αλλάξετε βασική έκδοση'
+            '${change.isEmpty ? '' : ' $change'}. '
+            'Η παράμετρος «--major» υπάρχει στην εντολή σας, να γίνει η '
+            'αντιγραφή στο πρόχειρο;',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('release_copy_major_copy'),
+              onPressed: () => Navigator.of(ctx).pop(_MajorCopyChoice.copy),
+              child: const Text('Αντιγραφή'),
+            ),
+            TextButton(
+              key: const Key('release_copy_major_cancel'),
+              autofocus: true,
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Ακύρωση'),
+            ),
+            FilledButton(
+              key: const Key('release_copy_major_edit'),
+              onPressed: () => Navigator.of(ctx).pop(_MajorCopyChoice.edit),
+              child: const Text('Επεξεργασία'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Γράφει στο πρόχειρο και το ξαναδιαβάζει: στα Windows η εγγραφή αποτυγχάνει
+  /// όταν άλλο πρόγραμμα κρατά ανοιχτό το πρόχειρο, ή «πετυχαίνει» αλλά το
+  /// περιεχόμενο αντικαθίσταται από λογισμικό ασφαλείας.
+  Future<bool> _writeClipboardVerified(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      final back = await Clipboard.getData(Clipboard.kTextPlain);
+      return back?.text == text;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _openCliSettingsDialog() async {
@@ -598,7 +730,8 @@ class _ReleasePublisherCardState extends ConsumerState<ReleasePublisherCard> {
               'κοινόχρηστο φάκελο ενημερώσεων '
               '(μαζί με τον εγκαταστάτη: install_call_logger.bat). '
               'Ο τύπος αύξησης (patch/minor) προκύπτει αυτόματα από το '
-              'περιεχόμενο του Unreleased.',
+              'περιεχόμενο του Unreleased· νέα μεγάλη έκδοση (X.0.0) επιλέγεται '
+              'ρητά στο παράθυρο επιβεβαίωσης.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -938,3 +1071,9 @@ class _PublishCliSettingsDialogState extends State<_PublishCliSettingsDialog> {
     );
   }
 }
+
+/// Απάντηση της προειδοποίησης για `--major` πριν από την αντιγραφή εντολής.
+enum _MajorCopyChoice { copy, edit }
+
+/// Απάντηση του διαλόγου επιβεβαίωσης δημοσίευσης.
+enum _PublishConfirmChoice { automatic, major }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+
 import '../config/app_config.dart';
 import '../utils/bundled_dictionary_assets.dart';
 import '../database/database_helper.dart';

@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../helpers/schema_version_test_stamps.dart';
+
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
@@ -64,7 +66,7 @@ void main() {
         });
       }
       await batch.commit(noResult: true);
-      await db.execute('PRAGMA user_version = 59');
+      await stampCurrentGeneration(db);
       await db.close();
 
       if (corrupt) {
@@ -141,7 +143,7 @@ void main() {
   test('πλήρης βάση της Καταγραφής επαναφέρεται', () {
     const profile = DatabaseFileProfile(
       kind: DatabaseFileKind.callLogger,
-      userVersion: 59,
+      userVersion: kDatabaseSchemaVersion,
     );
     expect(judgeBackupDatabase(profile).restorable, isTrue);
     expect(judgeBackupDatabase(profile).reason, isNull);
@@ -175,13 +177,25 @@ void main() {
   });
 
   test('παλαιότερη έκδοση σχήματος ΔΕΝ είναι λόγος απόρριψης', () {
-    // Το αρχείο «maria.db» του σεναρίου: έκδοση 17 με πλήρες σχήμα. Η
-    // αναβάθμιση είναι δουλειά των μεταπτώσεων, όχι του κριτή.
+    // Η αναβάθμιση είναι δουλειά των μεταπτώσεων, όχι του κριτή.
     const profile = DatabaseFileProfile(
       kind: DatabaseFileKind.callLogger,
-      userVersion: 17,
+      userVersion: kPreviousSchemaVersion,
     );
     expect(judgeBackupDatabase(profile).restorable, isTrue);
+  }, skip: kSkipUntilPreviousSchemaVersionExists);
+
+  test('βάση από πριν την εφαρμογή 1.0 απορρίπτεται, με οδηγία μετατροπής', () {
+    // Η 1.0 ξεκίνησε νέα αρίθμηση σχήματος. Ένα παλιό αντίγραφο δεν
+    // επαναφέρεται: μετατρέπεται πρώτα με το εργαλείο μετατροπής.
+    final profile = DatabaseFileProfile(
+      kind: DatabaseFileKind.legacyCallLogger,
+      userVersion: 84,
+    );
+    final verdict = judgeBackupDatabase(profile);
+    expect(verdict.restorable, isFalse);
+    expect(verdict.requiresConfirmation, isFalse);
+    expect(verdict.reason, contains('εργαλείο μετατροπής'));
   });
 
   test('ελλιπής βάση απορρίπτεται, ονομάζοντας τους πίνακες που λείπουν', () {
@@ -219,13 +233,10 @@ void main() {
     },
   );
 
-  test(
-    'αρχείο που δεν ελέγχθηκε απορρίπτεται — δεν δίνεται το όφελος της αμφιβολίας',
-    () {
-      const profile = DatabaseFileProfile(kind: DatabaseFileKind.undetermined);
-      expect(judgeBackupDatabase(profile).restorable, isFalse);
-    },
-  );
+  test('αρχείο που δεν ελέγχθηκε απορρίπτεται — δεν δίνεται το όφελος της αμφιβολίας', () {
+    const profile = DatabaseFileProfile(kind: DatabaseFileKind.undetermined);
+    expect(judgeBackupDatabase(profile).restorable, isFalse);
+  });
 
   test('χωρίς προφίλ καθόλου, δεν επαναφέρεται', () {
     final verdict = judgeBackupDatabase(null);

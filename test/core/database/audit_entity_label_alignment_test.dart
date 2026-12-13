@@ -4,15 +4,12 @@
 //
 //   flutter test test/core/database/audit_entity_label_alignment_test.dart
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:call_logger/core/database/audit_action_labels.dart';
 import 'package:call_logger/core/database/audit_service.dart';
 import 'package:call_logger/core/database/calls_lansweeper_repository.dart';
-import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/directory_audit_helpers.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_table_labels.dart';
 import 'package:call_logger/core/utils/search_text_normalizer.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,152 +94,6 @@ void main() {
     });
   });
 
-  group('Αναβάθμιση v51 — παλιές εγγραφές υπαλλήλων', () {
-    late Database db;
-
-    setUpAll(() async {
-      initSqfliteFfiForTests();
-      db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await db.execute('''
-        CREATE TABLE audit_log (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          action TEXT,
-          timestamp TEXT,
-          user_performing TEXT,
-          details TEXT,
-          entity_type TEXT,
-          entity_id INTEGER,
-          entity_name TEXT,
-          search_text TEXT,
-          old_values_json TEXT,
-          new_values_json TEXT
-        )
-      ''');
-    });
-
-    tearDown(() async {
-      await db.delete('audit_log');
-    });
-
-    tearDownAll(() async {
-      await db.close();
-    });
-
-    /// Εγγραφή όπως γραφόταν πριν τη μετονομασία: ενέργεια και ευρετήριο
-    /// κουβαλούν ακόμη τη λέξη «χρήστης».
-    Future<int> insertLegacyUserRow() {
-      return db.insert('audit_log', {
-        'action': 'ΤΡΟΠΟΠΟΙΗΣΗ ΧΡΗΣΤΗ',
-        'timestamp': '2026-08-20T10:00:00.000',
-        'user_performing': 'Βασίλης',
-        'entity_type': AuditEntityTypes.user,
-        'entity_id': 7,
-        'entity_name': 'Δήμητρα Παπαδοπούλου',
-        'new_values_json': jsonEncode({'department_text': 'Ακτινολογικό'}),
-        'search_text': SearchTextNormalizer.normalizeForSearch(
-          'Δήμητρα Παπαδοπούλου χρηστης τμημα Ακτινολογικό',
-        ),
-      });
-    }
-
-    Future<int> matchesFor(String term) async {
-      final page = await AuditService(db).queryPage(
-        offset: 0,
-        limit: 50,
-        keywordNormalized: SearchTextNormalizer.normalizeForSearch(term),
-      );
-      return page.total;
-    }
-
-    test(
-      'πριν την αναβάθμιση, το ευρετήριο κρατά ακόμη το «χρήστης»',
-      () async {
-        await insertLegacyUserRow();
-
-        expect(
-          await matchesFor('χρήστης'),
-          1,
-          reason:
-              'Το αποθηκευμένο ευρετήριο κρατά την παλιά λέξη — αυτό '
-              'διορθώνει η v51.',
-        );
-      },
-    );
-
-    test('μετά την αναβάθμιση, βρίσκεται με τη λέξη της οθόνης', () async {
-      await insertLegacyUserRow();
-
-      await migrateDatabaseToV51(db);
-
-      expect(await matchesFor('υπάλληλος'), 1);
-      expect(
-        await matchesFor('χρήστης'),
-        0,
-        reason:
-            'Καθαρή αντικατάσταση: το «χρήστης» ανήκει πλέον στα προφίλ της '
-            'εφαρμογής, όχι στους υπαλλήλους του καταλόγου.',
-      );
-    });
-
-    test('μετά την αναβάθμιση, η ενέργεια λέει «ΥΠΑΛΛΗΛΟΥ»', () async {
-      final id = await insertLegacyUserRow();
-      final createdId = await db.insert('audit_log', {
-        'action': 'ΔΗΜΙΟΥΡΓΙΑ ΧΡΗΣΤΗ',
-        'timestamp': '2026-08-20T09:00:00.000',
-        'user_performing': 'Βασίλης',
-        'entity_type': AuditEntityTypes.user,
-        'entity_id': 8,
-        'entity_name': 'Νέος Υπάλληλος',
-      });
-
-      await migrateDatabaseToV51(db);
-
-      final rows = await db.query(
-        'audit_log',
-        columns: ['id', 'action'],
-        where: 'id IN (?, ?)',
-        whereArgs: [id, createdId],
-        orderBy: 'id',
-      );
-      expect(rows.map((r) => r['action']), [
-        'ΤΡΟΠΟΠΟΙΗΣΗ ΥΠΑΛΛΗΛΟΥ',
-        'ΔΗΜΙΟΥΡΓΙΑ ΥΠΑΛΛΗΛΟΥ',
-      ]);
-    });
-
-    test('η αναβάθμιση ξανατρέχει χωρίς παρενέργειες', () async {
-      await insertLegacyUserRow();
-
-      await migrateDatabaseToV51(db);
-      final afterFirst = await db.query('audit_log');
-
-      await migrateDatabaseToV51(db);
-      final afterSecond = await db.query('audit_log');
-
-      expect(
-        afterSecond.single['search_text'],
-        afterFirst.single['search_text'],
-      );
-      expect(afterSecond.single['action'], afterFirst.single['action']);
-    });
-
-    test('η αναβάθμιση δεν χάνει το περιεχόμενο της εγγραφής', () async {
-      final id = await insertLegacyUserRow();
-
-      await migrateDatabaseToV51(db);
-
-      final row = (await db.query(
-        'audit_log',
-        where: 'id = ?',
-        whereArgs: [id],
-      )).single;
-      expect(row['entity_name'], 'Δήμητρα Παπαδοπούλου');
-      expect(row['user_performing'], 'Βασίλης');
-      expect(row['new_values_json'], contains('Ακτινολογικό'));
-      expect(await matchesFor('Ακτινολογικό'), 1);
-    });
-  });
-
   group('Ενέργεια ως «Οντότητα - Ενέργεια»', () {
     test('καμία ενέργεια του κώδικα δεν φτάνει ωμή στην οθόνη', () {
       // Κάθε ενέργεια που γράφει η εφαρμογή στο ιστορικό, μαζεμένη από τον
@@ -260,10 +111,10 @@ void main() {
         AuditActions.modifyOperator,
         AuditActions.createOperator,
         ...AuditActions.genericModifyActions,
-        DatabaseHelper.auditActionDelete,
-        DatabaseHelper.auditActionRestore,
-        DatabaseHelper.auditActionBulkDelete,
-        DatabaseHelper.auditActionIntegrityFix,
+        kAuditActionDelete,
+        kAuditActionRestore,
+        kAuditActionBulkDelete,
+        kAuditActionIntegrityFix,
         kAuditCallAssociationAction,
         for (final state in ['sent', 'unsent', 'excluded', 'failed', '?'])
           lansweeperAuditAction(state),

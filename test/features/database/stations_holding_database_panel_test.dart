@@ -19,15 +19,18 @@ void main() {
     DateTime? lastSeen,
     bool dead = false,
     String? operator,
+    String version = '0.58.0',
+    bool stoppedAtStartupError = false,
   }) => SessionLivenessMark(
     station: station,
-    version: '0.58.0',
+    version: version,
     startedAt: startedAt ?? DateTime(2026, 9, 28, 8),
     lastSeen: lastSeen ?? DateTime(2026, 9, 28, 10),
     instance: instance,
     listensForShutdownRequests: listens,
     databaseConnectionDead: dead,
     operatorName: operator,
+    stoppedAtStartupError: stoppedAtStartupError,
   );
 
   late Map<String, StationShutdownRequest> folder;
@@ -289,12 +292,63 @@ void main() {
     tester,
   ) async {
     holders = [
-      holder(listens: false, startedAt: DateTime(2026, 9, 28, 10, 0, 10)),
+      holder(
+        listens: false,
+        version: '0.74.0',
+        startedAt: DateTime(2026, 9, 28, 10, 0, 10),
+      ),
     ];
     await pump(tester);
 
     expect(find.textContaining('ξεκινά ακόμη'), findsOneWidget);
     expect(find.textContaining('παλιά έκδοση'), findsNothing);
+  });
+
+  // Περιστατικό 09/12/2026: «ξεκινά ακόμη» για εφαρμογή που δεν θα ακούσει ποτέ.
+  testWidgets('έκδοση πριν από τα αιτήματα κλεισίματος: «παλιά έκδοση» ήδη '
+      'από την εκκίνηση', (tester) async {
+    holders = [
+      holder(
+        listens: false,
+        version: '0.58.0',
+        startedAt: DateTime(2026, 9, 28, 10, 0, 10),
+      ),
+    ];
+    await pump(tester);
+
+    expect(find.textContaining('παλιά έκδοση'), findsOneWidget);
+    expect(find.textContaining('ξεκινά ακόμη'), findsNothing);
+  });
+
+  testWidgets('έκδοση που ακούει αλλά δεν ολοκλήρωσε την εκκίνηση: όχι '
+      '«παλιά έκδοση»', (tester) async {
+    holders = [
+      holder(
+        listens: false,
+        version: '0.59.0',
+        startedAt: DateTime(2026, 9, 28, 9, 57),
+      ),
+    ];
+    await pump(tester);
+
+    expect(find.textContaining('Δεν ολοκλήρωσε την εκκίνηση'), findsOneWidget);
+    expect(find.textContaining('παλιά έκδοση'), findsNothing);
+  });
+
+  testWidgets('εφαρμογή στην οθόνη σφάλματος εκκίνησης: το λέει, όχι «ξεκινά '
+      'ακόμη»', (tester) async {
+    holders = [
+      holder(
+        listens: false,
+        version: '0.74.0',
+        stoppedAtStartupError: true,
+        startedAt: DateTime(2026, 9, 28, 10, 0, 10),
+      ),
+    ];
+    await pump(tester);
+
+    expect(find.textContaining('οθόνη σφάλματος εκκίνησης'), findsOneWidget);
+    expect(find.textContaining('ξεκινά ακόμη'), findsNothing);
   });
 
   testWidgets(

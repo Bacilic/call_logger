@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../helpers/schema_version_test_stamps.dart';
 import '../../test_setup.dart';
 
 Future<Uint8List> _bytes(String path) => File(path).readAsBytes();
@@ -57,7 +58,7 @@ void main() {
     final source = p.join(tempDir.path, 'old_schema.db');
     await DatabaseHelper.instance.createNewDatabaseFile(source);
     final writer = await openDatabase(source, singleInstance: false);
-    await writer.rawQuery('PRAGMA user_version = 30');
+    await writer.rawQuery('PRAGMA user_version = $kPreviousSchemaVersion');
     await writer.close();
 
     final result = await createUpgradeCopy(source, now: DateTime(2026, 7, 25));
@@ -83,7 +84,7 @@ void main() {
           return v.first['user_version'];
         });
     expect(sourceVersion, 30);
-  });
+  }, skip: kSkipUntilPreviousSchemaVersionExists);
 
   test('αντιγράφονται τα sidecars όταν υπάρχουν', () async {
     final source = p.join(tempDir.path, 'with_wal.db');
@@ -119,9 +120,8 @@ void main() {
     final source = p.join(tempDir.path, 'clash.db');
     await DatabaseHelper.instance.createNewDatabaseFile(source);
     final now = DateTime(2026, 7, 25, 14, 32, 7);
-    await File(
-      p.join(tempDir.path, 'clash_αναβαθμισμένη_25-07-2026.db'),
-    ).writeAsString('occupied');
+    await File(p.join(tempDir.path, 'clash_αναβαθμισμένη_25-07-2026.db'))
+        .writeAsString('occupied');
 
     final result = await createUpgradeCopy(source, now: now);
     expect(result.isSuccess, isTrue);

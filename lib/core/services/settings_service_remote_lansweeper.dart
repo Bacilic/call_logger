@@ -15,9 +15,6 @@ class SettingsServiceRemoteLansweeper {
   static const String _keyLansweeperApiKey = 'lansweeper_api_key';
   static const String _legacyKeyLansweeperUrl = 'lansweeper_url';
 
-  /// Μία φορά: migration legacy remote_tools → arguments_json (placeholders v2).
-  static const String _keyRemoteToolsV2Migrated = 'remote_tools_v2_migrated';
-
   static Future<String?> Function(String key)? get _getAppSetting =>
       SettingsService.appSettingReader;
   static Future<void> Function(String key, String value)? get _setAppSetting =>
@@ -87,21 +84,6 @@ class SettingsServiceRemoteLansweeper {
       ProfileSettingKeys.callsShowEmptyRemoteLaunchers,
       value,
     );
-  }
-
-  /// Έχει ολοκληρωθεί το one-shot migration legacy remote_tools → arguments_json.
-  Future<bool> getRemoteToolsV2Migrated() async {
-    final value = _getAppSetting != null
-        ? await _getAppSetting!(_keyRemoteToolsV2Migrated)
-        : null;
-    if (value == null || value.trim().isEmpty) return false;
-    final lower = value.trim().toLowerCase();
-    return lower == '1' || lower == 'true';
-  }
-
-  Future<void> setRemoteToolsV2Migrated(bool value) async {
-    if (_setAppSetting == null) return;
-    await _setAppSetting!(_keyRemoteToolsV2Migrated, value ? '1' : '0');
   }
 
   /// URL API Lansweeper (`lansweeper_api_url`). Legacy `lansweeper_url` μόνο αν περιέχει `api.aspx`.

@@ -26,6 +26,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../helpers/schema_version_test_stamps.dart';
+
 // ───────────────────────── Κατασκευαστές βάσεων ─────────────────────────
 
 /// Οι επτά πίνακες που κάνουν μια βάση «της Καταγραφής Κλήσεων».
@@ -42,7 +44,7 @@ const _coreTables = <String, String>{
 /// Βάση της Καταγραφής Κλήσεων με ελεγχόμενη έκδοση σχήματος και περιεχόμενο.
 Future<void> makeCallLoggerDb(
   String path, {
-  int version = 59,
+  int version = kDatabaseSchemaVersion,
   Iterable<String> omitTables = const [],
   int calls = 3,
 }) async {
@@ -60,7 +62,7 @@ Future<void> makeCallLoggerDb(
         });
       }
     }
-    await db.execute('PRAGMA user_version = $version');
+    await stampCurrentGeneration(db, version: version);
   } finally {
     await db.close();
   }
@@ -132,7 +134,10 @@ Future<void> writeZip(String zipPath, Map<String, List<int>> entries) async {
   await File(zipPath).writeAsBytes(ZipEncoder().encode(archive), flush: true);
 }
 
-List<int> manifestBytes({int? schemaVersion = 59, String? dbName}) {
+List<int> manifestBytes({
+  int? schemaVersion = kDatabaseSchemaVersion,
+  String? dbName,
+}) {
   return utf8.encode(
     jsonEncode(<String, Object?>{
       'originalDatabasePath': r'F:\Data Base\call_logger.db',
@@ -285,6 +290,33 @@ void main() {
       note('Β7 μόνο Λάμπα', decision.failureMessage ?? '—');
       expect(decision.kind, BackupZipCandidateSelectionKind.none);
     });
+
+    test(
+      'Β7β · αντίγραφο από πριν την εφαρμογή 1.0 δεν επαναφέρεται',
+      () async {
+        // Η βάση της 0.74.0: όλοι οι πίνακες, έκδοση 84, κανένα σήμα γενιάς.
+        final old = at('νοσοκομείο_084.db');
+        await makeCallLoggerDb(old, calls: 4);
+        final writer = await databaseFactory.openDatabase(old);
+        await writer.execute('PRAGMA application_id = 0');
+        await writer.execute('PRAGMA user_version = 84');
+        await writer.close();
+        final path = at('παλιό_αντίγραφο.zip');
+        await writeZip(path, {
+          'call_logger.db': await File(old).readAsBytes(),
+          BackupZipManifest.zipEntryName: manifestBytes(schemaVersion: 84),
+        });
+
+        final inv = await inventoryBackupZip(path);
+        final decision = decideBackupZipCandidateSelection(inv);
+
+        expect(decision.kind, BackupZipCandidateSelectionKind.none);
+        expect(
+          inv.rejectedCandidates.single.reason,
+          contains('εργαλείο μετατροπής'),
+        );
+      },
+    );
 
     test('Β8 · υβρίδιο, κενή, ξένη, ελλιπής — όλες μαζί', () async {
       final hybrid = at('υβρίδιο.db');
@@ -450,28 +482,10 @@ void main() {
       return profileDatabaseFile(path);
     }
 
-    test('Γ1 · τρέχουσα έκδοση 59', () async {
-      final v = judgeBackupDatabase(await profileOf(59));
-      note('Γ1 v59', v.restorable ? 'ΕΠΙΤΡΕΠΕΤΑΙ' : 'ΜΠΛΟΚ: ${v.reason}');
+    test('Γ1 · τρέχουσα έκδοση', () async {
+      final v = judgeBackupDatabase(await profileOf(kDatabaseSchemaVersion));
+      note('Γ1 τρέχουσα', v.restorable ? 'ΕΠΙΤΡΕΠΕΤΑΙ' : 'ΜΠΛΟΚ: ${v.reason}');
       expect(v.restorable, isTrue);
-    });
-
-    test('Γ2 · ετικέτα 17 σε σχήμα που δεν είναι του 17', () async {
-      // Τα επτά ονόματα πινάκων λένε «βάση της Καταγραφής». Ο αριθμός λέει
-      // «έκδοση 17». Καμία από τις δύο ενδείξεις δεν ξέρει ότι οι μεταπτώσεις
-      // 18→60 θα ζητήσουν πίνακες που το αρχείο δεν έχει — αυτό το ξέρει μόνο
-      // ένα πραγματικό άνοιγμα.
-      final path = at('έκδοση_17.db');
-      await makeCallLoggerDb(path, version: 17);
-      final profile = await profileDatabaseFile(path);
-      final trial = await trialOpenDatabase(path);
-      final v = judgeBackupDatabase(profile, openTrial: trial);
-      note(
-        'Γ2 v17 με ασύμβατο σχήμα',
-        'χωρίς δοκιμή=${judgeBackupDatabase(profile).restorable ? "ΕΠΙΤΡΕΠΕΤΑΙ" : "ΜΠΛΟΚ"} · '
-            'με δοκιμή=${v.restorable ? "ΕΠΙΤΡΕΠΕΤΑΙ" : "ΜΠΛΟΚ: ${v.reason}"}',
-      );
-      expect(v.restorable, isFalse);
     });
 
     test('Γ3 · ΝΕΟΤΕΡΗ έκδοση 99 — τι λέει ο κριτής;', () async {
@@ -746,35 +760,32 @@ void main() {
       await File(path).writeAsBytes(bytes, flush: true);
     }
 
-    test(
-      'Η1 · αλλοιωμένη βάση αναγνωρίζεται, παρότι το σχήμα είναι άψογο',
-      () async {
-        final path = at('σάπια.db');
-        await makeCallLoggerDb(path, calls: 400);
-        await corruptMiddle(path);
+    test('Η1 · αλλοιωμένη βάση αναγνωρίζεται, παρότι το σχήμα είναι άψογο', () async {
+      final path = at('σάπια.db');
+      await makeCallLoggerDb(path, calls: 400);
+      await corruptMiddle(path);
 
-        final profile = await profileDatabaseFile(path);
-        final verdict = judgeBackupDatabase(profile);
-        note(
-          'Η1 αλλοιωμένη βάση',
-          'είδος=${profile.kind} ακεραιότητα=${profile.contentIntegrity} → '
-              '${verdict.requiresConfirmation ? "ΘΕΛΕΙ ΕΠΙΒΕΒΑΙΩΣΗ" : (verdict.restorable ? "ΕΠΙΤΡΕΠΕΤΑΙ" : "ΜΠΛΟΚ")}',
-        );
+      final profile = await profileDatabaseFile(path);
+      final verdict = judgeBackupDatabase(profile);
+      note(
+        'Η1 αλλοιωμένη βάση',
+        'είδος=${profile.kind} ακεραιότητα=${profile.contentIntegrity} → '
+            '${verdict.requiresConfirmation ? "ΘΕΛΕΙ ΕΠΙΒΕΒΑΙΩΣΗ" : (verdict.restorable ? "ΕΠΙΤΡΕΠΕΤΑΙ" : "ΜΠΛΟΚ")}',
+      );
 
-        expect(
-          profile.kind,
-          DatabaseFileKind.callLogger,
-          reason: 'Οι επτά πίνακες είναι όλοι εκεί — γι αυτό ξέφευγε',
-        );
-        expect(profile.contentIsCorrupt, isTrue);
-        expect(
-          verdict.requiresConfirmation,
-          isTrue,
-          reason: 'Δεν επαναφέρεται πια σιωπηλά',
-        );
-        expect(verdict.technicalDetail, isNotNull);
-      },
-    );
+      expect(
+        profile.kind,
+        DatabaseFileKind.callLogger,
+        reason: 'Οι επτά πίνακες είναι όλοι εκεί — γι αυτό ξέφευγε',
+      );
+      expect(profile.contentIsCorrupt, isTrue);
+      expect(
+        verdict.requiresConfirmation,
+        isTrue,
+        reason: 'Δεν επαναφέρεται πια σιωπηλά',
+      );
+      expect(verdict.technicalDetail, isNotNull);
+    });
 
     test(
       'Η2 · αλλοιωμένη βάση μέσα σε αντίγραφο — φτάνει ως τον χρήστη;',
@@ -882,10 +893,10 @@ void main() {
       }
     }
 
-    test('Ζ1 · έκδοση 59 ανοίγει κανονικά', () async {
-      final path = at('v59.db');
+    test('Ζ1 · τρέχουσα έκδοση ανοίγει κανονικά', () async {
+      final path = at('v$kDatabaseSchemaVersion.db');
       await makeCallLoggerDb(path, version: kDatabaseSchemaVersion);
-      note('Ζ1 v59', await openLikeTheApp(path));
+      note('Ζ1 τρέχουσα', await openLikeTheApp(path));
     });
 
     test('Ζ2 · έκδοση 0 με πλήρες σχήμα — ο κριτής την πέρασε', () async {
@@ -915,33 +926,14 @@ void main() {
       await db.close();
     }
 
-    test('Ζ4 · πραγματικό σχήμα με ετικέτα έκδοσης 17 — αντέχουν οι '
-        'μεταπτώσεις να ξανατρέξουν;', () async {
-      final path = at('πραγματική_v17.db');
-      await makeRealSchemaDb(path, stamp: 17);
-      note('Ζ4 πραγματικό σχήμα, ετικέτα v17', await openLikeTheApp(path));
-    });
-
-    test('Ζ5 · πραγματικό σχήμα με ετικέτα έκδοσης 58', () async {
-      final path = at('πραγματική_v58.db');
-      await makeRealSchemaDb(path, stamp: kDatabaseSchemaVersion - 1);
-      note('Ζ5 πραγματικό σχήμα, ετικέτα v58', await openLikeTheApp(path));
-    });
-
-    test('Ζ6 · οι 7 πίνακες υπάρχουν αλλά το σχήμα δεν είναι της έκδοσης '
-        'που δηλώνει', () async {
-      // Το ρεαλιστικό «αρχείο από αλλού»: κάποιος έφτιαξε πίνακες με τα σωστά
-      // ονόματα (εξαγωγή από εργαλείο, χειροκίνητη επισκευή) και το αρχείο
-      // δηλώνει μια έκδοση που δεν αντιστοιχεί στο περιεχόμενό του.
-      final path = at('ψεύτικη_v17.db');
-      await makeCallLoggerDb(path, version: 17);
-      final verdict = judgeBackupDatabase(await profileDatabaseFile(path));
+    test('Ζ5 · πραγματικό σχήμα με ετικέτα της προηγούμενης έκδοσης', () async {
+      final path = at('πραγματική_προηγούμενη.db');
+      await makeRealSchemaDb(path, stamp: kPreviousSchemaVersion);
       note(
-        'Ζ6 κρίση επαναφοράς',
-        verdict.restorable ? 'ΕΠΙΤΡΕΠΕΤΑΙ' : 'ΜΠΛΟΚ: ${verdict.reason}',
+        'Ζ5 πραγματικό σχήμα, προηγούμενη ετικέτα',
+        await openLikeTheApp(path),
       );
-      note('Ζ6 άνοιγμα μετά την επαναφορά', await openLikeTheApp(path));
-    });
+    }, skip: kSkipUntilPreviousSchemaVersionExists);
 
     test('Ζ3 · έκδοση από το μέλλον — ο κριτής τη σταματά πριν την '
         'αντιγραφή', () async {

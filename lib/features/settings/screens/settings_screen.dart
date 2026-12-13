@@ -774,7 +774,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               },
               title: const Text('Απόκρυψη παλιάς Βάσης Δεδομένων (Λάμπα)'),
               subtitle: const Text(
-                'Κρύβει το στοιχείο πλοήγησης «Λάμπα» (μετατροπή Excel, παλιά βάση εξοπλισμού).',
+                'Κρύβει το στοιχείο πλοήγησης «Λάμπα» (παλιά βάση εξοπλισμού).',
               ),
             ),
             SwitchListTile(

@@ -13,6 +13,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα συμπεριφοράς χρηστών πριν από Φάση Γ.2δ (UserRepository).
 void main() {
   group('UserRepository behavior — lock πριν εξαγωγή', () {
@@ -101,181 +103,168 @@ void main() {
       expect(users.single['phones'], [phoneActive]);
     });
 
-    test(
-      'insertUser: τηλέφωνα + εξοπλισμό + τμήμα → users/user_phones/user_equipment + audit',
-      () async {
-        const phoneNumber = '2346111103';
-        const eqCode = 'PC-USER-INSERT';
-        final deptId = await insertDepartment('Τμήμα Insert User');
+    test('insertUser: τηλέφωνα + εξοπλισμό + τμήμα → users/user_phones/user_equipment + audit', () async {
+      const phoneNumber = '2346111103';
+      const eqCode = 'PC-USER-INSERT';
+      final deptId = await insertDepartment('Τμήμα Insert User');
 
-        final equipmentId = await db.insert('equipment', {
-          'code_equipment': eqCode,
-          'is_deleted': 0,
-        });
+      final equipmentId = await db.insert('equipment', {
+        'code_equipment': eqCode,
+        'is_deleted': 0,
+      });
 
-        await db.delete('audit_log');
-        final userId = await repo.insertUser(
-          firstName: 'Νέος',
-          lastName: 'Χρήστης',
-          phones: [phoneNumber],
-          departmentId: deptId,
-          location: 'Αίθουσα 1',
+      await db.delete('audit_log');
+      final userId = await repo.insertUser(
+        firstName: 'Νέος',
+        lastName: 'Χρήστης',
+        phones: [phoneNumber],
+        departmentId: deptId,
+        location: 'Αίθουσα 1',
+        skipPhonePolicyValidation: true,
+      );
+
+      await db.insert('user_equipment', {
+        'user_id': userId,
+        'equipment_id': equipmentId,
+      });
+
+      final userRow = await db.query(
+        'users',
+        where: 'id = ?',
+        whereArgs: [userId],
+      );
+      expect(userRow.single['department_id'], deptId);
+      expect(userRow.single['location'], 'Αίθουσα 1');
+
+      expect(
+        await db.query(
+          'user_phones',
+          where: 'user_id = ?',
+          whereArgs: [userId],
+        ),
+        hasLength(1),
+      );
+      expect(
+        await db.query(
+          'user_equipment',
+          where: 'user_id = ?',
+          whereArgs: [userId],
+        ),
+        hasLength(1),
+      );
+
+      final createAudit = await db.query(
+        'audit_log',
+        where: 'action = ? AND entity_type = ? AND entity_id = ?',
+        whereArgs: [AuditActions.createUser, AuditEntityTypes.user, userId],
+      );
+      expect(createAudit, hasLength(1));
+      final nv = decodeJson(createAudit.single['new_values_json'] as String?);
+      expect(nv?['linked_phone_numbers'], [phoneNumber]);
+      expect(nv?['department_id'], deptId);
+    });
+
+    test('insertUser: δημιουργία τμήματος από όνομα μία φορά εντός ίδιας transaction', () async {
+      const deptName = 'Νέο Τμήμα Από Όνομα';
+
+      await db.delete('audit_log');
+      await db.transaction((txn) async {
+        await repo.insertUser(
+          firstName: 'Txn',
+          lastName: 'Dept',
+          department: deptName,
+          executor: txn,
           skipPhonePolicyValidation: true,
         );
+      });
 
-        await db.insert('user_equipment', {
-          'user_id': userId,
-          'equipment_id': equipmentId,
-        });
+      final deptRows = await db.query('departments');
+      expect(deptRows, hasLength(1));
+      expect(deptRows.single['name'], deptName);
 
-        final userRow = await db.query(
-          'users',
-          where: 'id = ?',
-          whereArgs: [userId],
-        );
-        expect(userRow.single['department_id'], deptId);
-        expect(userRow.single['location'], 'Αίθουσα 1');
-
-        expect(
-          await db.query(
-            'user_phones',
-            where: 'user_id = ?',
-            whereArgs: [userId],
-          ),
-          hasLength(1),
-        );
-        expect(
-          await db.query(
-            'user_equipment',
-            where: 'user_id = ?',
-            whereArgs: [userId],
-          ),
-          hasLength(1),
-        );
-
-        final createAudit = await db.query(
-          'audit_log',
-          where: 'action = ? AND entity_type = ? AND entity_id = ?',
-          whereArgs: [AuditActions.createUser, AuditEntityTypes.user, userId],
-        );
-        expect(createAudit, hasLength(1));
-        final nv = decodeJson(createAudit.single['new_values_json'] as String?);
-        expect(nv?['linked_phone_numbers'], [phoneNumber]);
-        expect(nv?['department_id'], deptId);
-      },
-    );
-
-    test(
-      'insertUser: δημιουργία τμήματος από όνομα μία φορά εντός ίδιας transaction',
-      () async {
-        const deptName = 'Νέο Τμήμα Από Όνομα';
-
-        await db.delete('audit_log');
-        await db.transaction((txn) async {
+      await expectLater(
+        db.transaction((txn) async {
           await repo.insertUser(
-            firstName: 'Txn',
+            firstName: 'Rollback',
             lastName: 'Dept',
-            department: deptName,
+            department: 'Τμήμα Rollback',
             executor: txn,
             skipPhonePolicyValidation: true,
           );
-        });
+          throw StateError('rollback dept');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        final deptRows = await db.query('departments');
-        expect(deptRows, hasLength(1));
-        expect(deptRows.single['name'], deptName);
+      expect(
+        await db.query(
+          'departments',
+          where: 'name = ?',
+          whereArgs: ['Τμήμα Rollback'],
+        ),
+        isEmpty,
+      );
+    });
 
-        await expectLater(
-          db.transaction((txn) async {
-            await repo.insertUser(
-              firstName: 'Rollback',
-              lastName: 'Dept',
-              department: 'Τμήμα Rollback',
-              executor: txn,
-              skipPhonePolicyValidation: true,
-            );
-            throw StateError('rollback dept');
-          }),
-          throwsA(isA<StateError>()),
-        );
+    test('updateUser: αλλαγή ονόματος/τμήματος/τηλεφώνων → link-delta audit + old/new department', () async {
+      const oldPhone = '2346111104';
+      const newPhone = '2346111105';
+      final oldDeptId = await insertDepartment('Παλιό Τμήμα User');
+      final newDeptId = await insertDepartment('Νέο Τμήμα User');
 
-        expect(
-          await db.query(
-            'departments',
-            where: 'name = ?',
-            whereArgs: ['Τμήμα Rollback'],
-          ),
-          isEmpty,
-        );
-      },
-    );
+      final userId = await repo.insertUser(
+        firstName: 'Παλιό',
+        lastName: 'Όνομα',
+        phones: [oldPhone],
+        departmentId: oldDeptId,
+        skipPhonePolicyValidation: true,
+      );
 
-    test(
-      'updateUser: αλλαγή ονόματος/τμήματος/τηλεφώνων → link-delta audit + old/new department',
-      () async {
-        const oldPhone = '2346111104';
-        const newPhone = '2346111105';
-        final oldDeptId = await insertDepartment('Παλιό Τμήμα User');
-        final newDeptId = await insertDepartment('Νέο Τμήμα User');
+      await db.delete('audit_log');
+      await repo.updateUser(
+        userId,
+        {
+          'first_name': 'Νέο',
+          'department_id': newDeptId,
+          'phones': [newPhone],
+        },
+        skipPhonePolicyValidation: true,
+        expected: null,
+      );
 
-        final userId = await repo.insertUser(
-          firstName: 'Παλιό',
-          lastName: 'Όνομα',
-          phones: [oldPhone],
-          departmentId: oldDeptId,
-          skipPhonePolicyValidation: true,
-        );
+      final userRow = await db.query(
+        'users',
+        where: 'id = ?',
+        whereArgs: [userId],
+      );
+      expect(userRow.single['first_name'], 'Νέο');
+      expect(userRow.single['department_id'], newDeptId);
 
-        await db.delete('audit_log');
-        await repo.updateUser(
-          userId,
-          {
-            'first_name': 'Νέο',
-            'department_id': newDeptId,
-            'phones': [newPhone],
-          },
-          skipPhonePolicyValidation: true,
-          expected: null,
-        );
+      final updateAudit = await db.query(
+        'audit_log',
+        where: 'action = ? AND entity_type = ? AND entity_id = ?',
+        whereArgs: [AuditActions.modifyUser, AuditEntityTypes.user, userId],
+      );
+      expect(updateAudit, hasLength(1));
 
-        final userRow = await db.query(
-          'users',
-          where: 'id = ?',
-          whereArgs: [userId],
-        );
-        expect(userRow.single['first_name'], 'Νέο');
-        expect(userRow.single['department_id'], newDeptId);
+      final oldV = decodeJson(updateAudit.single['old_values_json'] as String?);
+      final newV = decodeJson(updateAudit.single['new_values_json'] as String?);
+      expect(oldV?['department_id'], oldDeptId);
+      expect(oldV?['department_text'], 'Παλιό Τμήμα User');
+      expect(newV?['department_id'], newDeptId);
+      expect(newV?['department_text'], 'Νέο Τμήμα User');
+      expect(oldV?['linked_phone_numbers'], [oldPhone]);
+      expect(newV?['linked_phone_numbers'], [newPhone]);
 
-        final updateAudit = await db.query(
-          'audit_log',
-          where: 'action = ? AND entity_type = ? AND entity_id = ?',
-          whereArgs: [AuditActions.modifyUser, AuditEntityTypes.user, userId],
-        );
-        expect(updateAudit, hasLength(1));
-
-        final oldV = decodeJson(
-          updateAudit.single['old_values_json'] as String?,
-        );
-        final newV = decodeJson(
-          updateAudit.single['new_values_json'] as String?,
-        );
-        expect(oldV?['department_id'], oldDeptId);
-        expect(oldV?['department_text'], 'Παλιό Τμήμα User');
-        expect(newV?['department_id'], newDeptId);
-        expect(newV?['department_text'], 'Νέο Τμήμα User');
-        expect(oldV?['linked_phone_numbers'], [oldPhone]);
-        expect(newV?['linked_phone_numbers'], [newPhone]);
-
-        // Η σύνδεση τηλεφώνου καταγράφεται πλέον μόνο στην πλευρά χρήστη
-        // (όχι ξεχωριστό audit «σύνδεση υπαλλήλου» στο entity τηλεφώνου).
-        final phoneLinkAudits = await db.query(
-          'audit_log',
-          where: "entity_type = ? AND details LIKE '%σύνδεση υπαλλήλου%'",
-          whereArgs: [AuditEntityTypes.phone],
-        );
-        expect(phoneLinkAudits, isEmpty);
-      },
-    );
+      // Η σύνδεση τηλεφώνου καταγράφεται πλέον μόνο στην πλευρά χρήστη
+      // (όχι ξεχωριστό audit «σύνδεση υπαλλήλου» στο entity τηλεφώνου).
+      final phoneLinkAudits = await db.query(
+        'audit_log',
+        where: "entity_type = ? AND details LIKE '%σύνδεση υπαλλήλου%'",
+        whereArgs: [AuditEntityTypes.phone],
+      );
+      expect(phoneLinkAudits, isEmpty);
+    });
 
     test('replaceUserPhones: υπάρχων + νέος αριθμός', () async {
       const existingNumber = '2346111106';
@@ -356,11 +345,7 @@ void main() {
         final deleteAudit = await db.query(
           'audit_log',
           where: 'action = ? AND entity_type = ? AND entity_id = ?',
-          whereArgs: [
-            DatabaseHelper.auditActionDelete,
-            AuditEntityTypes.user,
-            userId,
-          ],
+          whereArgs: [kAuditActionDelete, AuditEntityTypes.user, userId],
         );
         expect(deleteAudit, hasLength(1));
 
@@ -378,101 +363,84 @@ void main() {
         final restoreAudit = await db.query(
           'audit_log',
           where: 'action = ? AND entity_type = ? AND entity_id = ?',
-          whereArgs: [
-            DatabaseHelper.auditActionRestore,
-            AuditEntityTypes.user,
-            userId,
-          ],
+          whereArgs: [kAuditActionRestore, AuditEntityTypes.user, userId],
         );
         expect(restoreAudit, hasLength(1));
       },
     );
 
-    test(
-      'phone assignment policy: επιτρέπεται ίδιο τμήμα· απορρίπτεται cross-department',
-      () async {
-        const sharedPhone = '2346111109';
-        final deptA = await insertDepartment('Τμήμα Policy A');
-        final deptB = await insertDepartment('Τμήμα Policy B');
+    test('phone assignment policy: επιτρέπεται ίδιο τμήμα· απορρίπτεται cross-department', () async {
+      const sharedPhone = '2346111109';
+      final deptA = await insertDepartment('Τμήμα Policy A');
+      final deptB = await insertDepartment('Τμήμα Policy B');
 
-        await phones.addDepartmentDirectPhone(deptA, sharedPhone);
-        await reloadLookup();
+      await phones.addDepartmentDirectPhone(deptA, sharedPhone);
+      await reloadLookup();
 
-        final allowedId = await repo.insertUser(
-          firstName: 'Επιτρεπτός',
+      final allowedId = await repo.insertUser(
+        firstName: 'Επιτρεπτός',
+        lastName: 'Χρήστης',
+        phones: [sharedPhone],
+        departmentId: deptA,
+      );
+      expect(allowedId, greaterThan(0));
+
+      await reloadLookup();
+
+      await expectLater(
+        repo.insertUser(
+          firstName: 'Απορριπτέος',
           lastName: 'Χρήστης',
           phones: [sharedPhone],
-          departmentId: deptA,
-        );
-        expect(allowedId, greaterThan(0));
+          departmentId: deptB,
+        ),
+        throwsA(isA<PhoneDepartmentPolicyException>()),
+      );
+    });
 
-        await reloadLookup();
+    test('ατομικότητα: αποτυχία μέσα σε εξωτερική transaction κάνει rollback insertUser', () async {
+      await expectLater(
+        db.transaction((txn) async {
+          await repo.insertUser(
+            firstName: 'Rollback',
+            lastName: 'Insert',
+            phones: ['2346111110'],
+            executor: txn,
+            skipPhonePolicyValidation: true,
+          );
+          throw StateError('rollback insert');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        await expectLater(
-          repo.insertUser(
-            firstName: 'Απορριπτέος',
-            lastName: 'Χρήστης',
-            phones: [sharedPhone],
-            departmentId: deptB,
-          ),
-          throwsA(isA<PhoneDepartmentPolicyException>()),
-        );
-      },
-    );
+      expect(await db.query('users'), isEmpty);
+      expect(await db.query('user_phones'), isEmpty);
+    });
 
-    test(
-      'ατομικότητα: αποτυχία μέσα σε εξωτερική transaction κάνει rollback insertUser',
-      () async {
-        await expectLater(
-          db.transaction((txn) async {
-            await repo.insertUser(
-              firstName: 'Rollback',
-              lastName: 'Insert',
-              phones: ['2346111110'],
-              executor: txn,
-              skipPhonePolicyValidation: true,
-            );
-            throw StateError('rollback insert');
-          }),
-          throwsA(isA<StateError>()),
-        );
+    test('ατομικότητα: αποτυχία μέσα σε εξωτερική transaction κάνει rollback updateUser', () async {
+      final userId = await repo.insertUser(
+        firstName: 'Rollback',
+        lastName: 'Update',
+        skipPhonePolicyValidation: true,
+      );
 
-        expect(await db.query('users'), isEmpty);
-        expect(await db.query('user_phones'), isEmpty);
-      },
-    );
+      await expectLater(
+        db.transaction((txn) async {
+          await repo.updateUser(
+            userId,
+            {'notes': 'θα γίνει rollback'},
+            executor: txn,
+            skipPhonePolicyValidation: true,
+            expected: null,
+          );
+          throw StateError('rollback update');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-    test(
-      'ατομικότητα: αποτυχία μέσα σε εξωτερική transaction κάνει rollback updateUser',
-      () async {
-        final userId = await repo.insertUser(
-          firstName: 'Rollback',
-          lastName: 'Update',
-          skipPhonePolicyValidation: true,
-        );
-
-        await expectLater(
-          db.transaction((txn) async {
-            await repo.updateUser(
-              userId,
-              {'notes': 'θα γίνει rollback'},
-              executor: txn,
-              skipPhonePolicyValidation: true,
-              expected: null,
-            );
-            throw StateError('rollback update');
-          }),
-          throwsA(isA<StateError>()),
-        );
-
-        final row = await db.query(
-          'users',
-          where: 'id = ?',
-          whereArgs: [userId],
-        );
-        expect(row.single['notes'], isNull);
-      },
-    );
+      final row = await db.query('users', where: 'id = ?', whereArgs: [userId]);
+      expect(row.single['notes'], isNull);
+    });
 
     test('τα ονόματα για το Ιστορικό γράφονται «Όνομα Επώνυμο», όπως οι '
         'εγγραφές του ίδιου υπαλλήλου', () async {

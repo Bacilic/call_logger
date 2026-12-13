@@ -125,7 +125,7 @@ void main() {
         await tester.tap(_completeButtonForTask(_kCharSplitTaskTitle));
         await pumpUntilSettled(tester);
 
-        expect(find.text('Ολοκλήρωση εκκρεμότητας'), findsOneWidget);
+        expect(find.text('Ολοκλήρωση Εκκρεμότητας'), findsOneWidget);
         const solution = 'Λύση δοκιμής χαρακτηρισμού';
         final solutionField = find.descendant(
           of: find.byType(AlertDialog),
@@ -135,7 +135,7 @@ void main() {
         await tester.enterText(solutionField, solution);
         await pumpUntilSettled(tester);
         await tester.tap(
-          find.widgetWithText(FilledButton, 'Κλείσιμο εκκρεμότητας'),
+          find.widgetWithText(FilledButton, 'Κλείσιμο Εκκρεμότητας'),
         );
       });
 
@@ -153,7 +153,7 @@ void main() {
       await pumpUntilDialogCloses(
         tester,
         isOpen: () =>
-            find.text('Ολοκλήρωση εκκρεμότητας').evaluate().isNotEmpty,
+            find.text('Ολοκλήρωση Εκκρεμότητας').evaluate().isNotEmpty,
         failMessage:
             'ο διάλογος ολοκλήρωσης δεν έκλεισε — η εγγραφή στη βάση δεν '
             'ολοκληρώθηκε',
@@ -162,7 +162,7 @@ void main() {
       await tester.runAsync(() => container.read(tasksProvider.future));
 
       // Το snackbar εμφανίζεται ΜΟΝΟ αν η αλυσίδα του _onComplete έφτασε ως το τέλος.
-      expect(find.text('Εκκρεμότητα ολοκληρώθηκε.'), findsOneWidget);
+      expect(find.text('Η εκκρεμότητα ολοκληρώθηκε'), findsOneWidget);
 
       final row = await tester.runAsync(() => _readTaskRow(taskId));
       expect(row?['status'], 'closed');
@@ -188,10 +188,10 @@ void main() {
       await pumpUntilSettled(tester);
 
       expect(find.text('Αναβολή'), findsWidgets);
-      expect(find.text('+1 ώρα'), findsOneWidget);
-      expect(find.text('+1 ώρα εντός ωρών'), findsOneWidget);
-      expect(find.text('Επόμενη εργάσιμη'), findsOneWidget);
-      expect(find.text('Άλλη ημερομηνία…'), findsOneWidget);
+      expect(find.text('+1 Ώρα'), findsOneWidget);
+      expect(find.text('+1 Ώρα εντός Ωρών'), findsOneWidget);
+      expect(find.text('Επόμενη Εργάσιμη'), findsOneWidget);
+      expect(find.text('Άλλη Ημερομηνία…'), findsOneWidget);
       await flushCallLoggerSqfliteLockTimers(tester);
     });
 
@@ -216,11 +216,11 @@ void main() {
         await tester.tap(find.text('Διαγραφή'));
         await pumpUntilSettled(tester);
 
-        expect(find.text('Διαγραφή εκκρεμότητας'), findsOneWidget);
+        expect(find.text('Διαγραφή Εκκρεμότητας'), findsOneWidget);
         await tester.tap(find.widgetWithText(FilledButton, 'Ναι'));
         await pumpUntilSettled(tester);
 
-        expect(find.textContaining('θα διαγραφεί σε:'), findsOneWidget);
+        expect(find.textContaining('θα διαγραφεί σε '), findsOneWidget);
         expect(find.text('Αναίρεση'), findsOneWidget);
 
         await tester.tap(find.text('Αναίρεση'));

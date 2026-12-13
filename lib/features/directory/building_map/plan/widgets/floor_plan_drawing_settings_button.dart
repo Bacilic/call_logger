@@ -13,6 +13,8 @@ class FloorPlanDrawingSettingsButton extends StatelessWidget {
     required this.onChanged,
     required this.maxLengthMeters,
     required this.onMaxLengthChanged,
+    required this.minDoorWidthCm,
+    required this.onMinDoorWidthChanged,
     required this.layersPerFloor,
     required this.onLayersPerFloorChanged,
   });
@@ -27,6 +29,18 @@ class FloorPlanDrawingSettingsButton extends StatelessWidget {
   /// Το ανώτατο μήκος τοίχου/επίπλου, σε μέτρα.
   final double maxLengthMeters;
   final ValueChanged<double> onMaxLengthChanged;
+
+  /// Το ελάχιστο πλάτος πόρτας, σε εκατοστά.
+  final double minDoorWidthCm;
+  final ValueChanged<double> onMinDoorWidthChanged;
+
+  Future<void> _editMinDoorWidth(BuildContext context) async {
+    final cm = await showDialog<double>(
+      context: context,
+      builder: (_) => _MinDoorWidthDialog(initial: minDoorWidthCm),
+    );
+    if (cm != null) onMinDoorWidthChanged(cm);
+  }
 
   Future<void> _editMaxLength(BuildContext context) async {
     final meters = await showDialog<double>(
@@ -93,6 +107,18 @@ class FloorPlanDrawingSettingsButton extends StatelessWidget {
             ),
           ),
         ),
+        CompactTooltip(
+          message:
+              'Πόρτα μικρότερη από αυτό μεγαλώνει ως εκεί όταν τη σχεδιάζετε '
+              'ή της αλλάζετε μέγεθος — εκτός αν δεν χωρά ανάμεσα στους '
+              'τοίχους. Οι πόρτες που υπάρχουν ήδη δεν αλλάζουν.',
+          child: MenuItemButton(
+            onPressed: () => _editMinDoorWidth(context),
+            child: Text(
+              'Ελάχιστο πλάτος πόρτας: ${_formatCm(minDoorWidthCm)} εκ.',
+            ),
+          ),
+        ),
       ],
       builder: (context, controller, _) => IconButton(
         tooltip: 'Ρυθμίσεις χάρτη',
@@ -151,6 +177,75 @@ class _MaxLengthDialogState extends State<_MaxLengthDialog> {
               '${formatCmAsMeters(kFloorPlanDefaultMaxLengthMeters * 100)}',
           helperMaxLines: 2,
           errorText: _error,
+        ),
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Ακύρωση'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Αποθήκευση')),
+      ],
+    );
+  }
+}
+
+/// Εκατοστά για προβολή: «90», «92,5».
+String _formatCm(double cm) => cm == cm.roundToDouble()
+    ? '${cm.round()}'
+    : cm.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Ζητά το ελάχιστο πλάτος πόρτας σε εκατοστά· `null` όταν ακυρωθεί.
+class _MinDoorWidthDialog extends StatefulWidget {
+  const _MinDoorWidthDialog({required this.initial});
+
+  final double initial;
+
+  @override
+  State<_MinDoorWidthDialog> createState() => _MinDoorWidthDialogState();
+}
+
+class _MinDoorWidthDialogState extends State<_MinDoorWidthDialog> {
+  late final _text = TextEditingController(text: _formatCm(widget.initial));
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final parsed = parseMinDoorWidthCm(_text.text);
+    final cm = parsed.cm;
+    if (cm == null) {
+      setState(() => _error = parsed.error);
+      return;
+    }
+    Navigator.of(context).pop(cm);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ελάχιστο πλάτος πόρτας'),
+      content: TextField(
+        controller: _text,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: 'Εκατοστά',
+          helperText:
+              'Από ${kFloorPlanMinDoorWidthLowestCm.round()} έως '
+              '${kFloorPlanMinDoorWidthHighestCm.round()} εκ. Προεπιλογή: '
+              '${kFloorPlanDefaultMinDoorWidthCm.round()} εκ.',
+          helperMaxLines: 2,
+          errorText: _error,
+          errorMaxLines: 2,
         ),
         onChanged: (_) {
           if (_error != null) setState(() => _error = null);

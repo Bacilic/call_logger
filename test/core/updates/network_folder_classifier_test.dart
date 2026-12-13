@@ -103,44 +103,36 @@ void main() {
     },
   );
 
-  test(
-    'shares empty or throw → non-shared local is localOnly; impossible is unknown',
-    () async {
-      final emptyShares = classifier(
-        localSharesProvider: () async => <String>[],
-      );
-      expect(
-        await emptyShares.classify(r'C:\private\folder'),
-        NetworkFolderKind.localOnly,
-      );
+  test('shares empty or throw → non-shared local is localOnly; impossible is unknown', () async {
+    final emptyShares = classifier(localSharesProvider: () async => <String>[]);
+    expect(
+      await emptyShares.classify(r'C:\private\folder'),
+      NetworkFolderKind.localOnly,
+    );
 
-      final throwingShares = classifier(
-        localSharesProvider: () async =>
-            throw TimeoutException('simulated timeout'),
-      );
-      expect(
-        await throwingShares.classify(r'D:\local\only'),
-        NetworkFolderKind.localOnly,
-      );
+    final throwingShares = classifier(
+      localSharesProvider: () async =>
+          throw TimeoutException('simulated timeout'),
+    );
+    expect(
+      await throwingShares.classify(r'D:\local\only'),
+      NetworkFolderKind.localOnly,
+    );
 
-      final nonWindows = classifier(isWindows: () => false);
-      expect(
-        await nonWindows.classify(r'C:\anything'),
-        NetworkFolderKind.unknown,
-      );
+    final nonWindows = classifier(isWindows: () => false);
+    expect(
+      await nonWindows.classify(r'C:\anything'),
+      NetworkFolderKind.unknown,
+    );
 
-      final emptyPath = classifier();
-      expect(await emptyPath.classify('   '), NetworkFolderKind.unknown);
+    final emptyPath = classifier();
+    expect(await emptyPath.classify('   '), NetworkFolderKind.unknown);
 
-      final throwingDrive = classifier(
-        driveTypeResolver: (_) async => throw StateError('ffi failed'),
-      );
-      expect(
-        await throwingDrive.classify(r'C:\foo'),
-        NetworkFolderKind.unknown,
-      );
-    },
-  );
+    final throwingDrive = classifier(
+      driveTypeResolver: (_) async => throw StateError('ffi failed'),
+    );
+    expect(await throwingDrive.classify(r'C:\foo'), NetworkFolderKind.unknown);
+  });
 
   // Συμβόλαιο: «όποιος βάζει προθεσμία σε εξωτερική διεργασία, οφείλει και να
   // την τερματίζει στη λήξη». Το παλιό Process.run(...).timeout(...) παρατούσε

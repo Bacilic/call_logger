@@ -57,17 +57,10 @@ class SmartEntityPhoneHelperAndError extends StatelessWidget {
         if (header.phoneError != null)
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: GestureDetector(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Προς υλοποίηση...')),
-                );
-              },
-              child: Text(
-                header.phoneError!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
+            child: Text(
+              header.phoneError!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
               ),
             ),
           ),

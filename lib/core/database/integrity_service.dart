@@ -2,9 +2,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'audit_service.dart';
 import 'building_map_repository.dart';
-import 'database_helper.dart';
 import 'directory_support.dart';
 import 'user_repository.dart';
+import 'audit_action_labels.dart';
 
 /// Orchestrator επιδιορθώσεων ακεραιότητας καταλόγου και εκκρεμοτήτων.
 class IntegrityService {
@@ -99,7 +99,7 @@ class IntegrityService {
       if (changed == 0) return;
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionDelete,
+        action: kAuditActionDelete,
         userPerforming: user,
         details: 'tasks id=$id',
         entityType: AuditEntityTypes.task,
@@ -142,7 +142,7 @@ class IntegrityService {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: user,
         details: details,
         entityType: AuditEntityTypes.phone,
@@ -180,7 +180,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.call,
@@ -208,7 +208,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.phone,
@@ -236,7 +236,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.phone,
@@ -264,7 +264,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.equipment,
@@ -312,7 +312,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.phone,
@@ -356,7 +356,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.phone,
@@ -385,7 +385,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.department,
@@ -408,7 +408,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.user,
@@ -445,7 +445,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.user,
@@ -569,7 +569,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.phone,
@@ -609,7 +609,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.equipment,
@@ -650,7 +650,7 @@ class IntegrityService {
       final ap = _support.auditPerformingUser();
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         userPerforming: ap,
         details: details,
         entityType: AuditEntityTypes.department,

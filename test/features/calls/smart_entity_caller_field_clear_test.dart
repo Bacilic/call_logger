@@ -118,7 +118,7 @@ void main() {
       await tester.enterText(_callerTextField(), _kCallerText);
       await tester.pump();
 
-      final clearButton = find.byTooltip('Καθαρισμός Καλούντα');
+      final clearButton = find.byTooltip('Καθαρισμός καλούντος');
       expect(
         clearButton,
         findsOneWidget,

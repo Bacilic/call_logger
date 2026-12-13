@@ -24,7 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _kDialogTitle = 'Νέα εκκρεμότητα για εσάς';
+const _kDialogTitle = 'Νέα εκκρεμότητα για εσένα';
 
 /// Αποθήκη που δεν καταφέρνει να γράψει — η βάση δεν απαντά τη στιγμή που ο
 /// χρήστης πατά «Εντάξει».
@@ -239,7 +239,10 @@ void main() {
     await tester.tap(find.text('Εντάξει'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('δεν αποθηκεύτηκε'), findsOneWidget);
+    expect(
+      find.textContaining('Αποτυχία αποθήκευσης της απάντησης'),
+      findsOneWidget,
+    );
     expect(find.text(_kDialogTitle), findsNothing);
 
     container.invalidate(taskNotificationsProvider);

@@ -306,7 +306,6 @@ Future<int> _seedFantasmaDepartmentAssetsScenario() async {
 
   final userEquipmentId = await db.insert('equipment', {
     'code_equipment': _kUserEquipmentCode,
-    'type': 'Desktop',
     'is_deleted': 0,
   });
   await db.insert('user_equipment', {
@@ -1403,7 +1402,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(SmartEntityCallerField),
-            matching: find.text('Καμία αντιστοιχία'),
+            matching: find.text('Δεν βρέθηκε αντιστοιχία'),
           ),
           findsOneWidget,
           reason: greekExpectMsg(

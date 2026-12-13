@@ -201,25 +201,22 @@ void main() {
       expect(descriptions, contains('Βλάσης Οικονόμου'));
     });
 
-    test(
-      'εξοπλισμός: η κλήση που τον αναφέρει μόνο ως κείμενο μετράει στην τελευταία χρήση',
-      () async {
-        final equipmentId = await db.insert('equipment', {
-          'code_equipment': '3601',
-          'is_deleted': 0,
-        });
-        // Συνδεδεμένη κλήση: παλιά. Κλήση μόνο με κείμενο: πρόσφατη.
-        await insertCall(equipmentId: equipmentId, date: '2022-04-05');
-        await insertCall(equipmentText: '3601', date: '2026-06-12');
+    test('εξοπλισμός: η κλήση που τον αναφέρει μόνο ως κείμενο μετράει στην τελευταία χρήση', () async {
+      final equipmentId = await db.insert('equipment', {
+        'code_equipment': '3601',
+        'is_deleted': 0,
+      });
+      // Συνδεδεμένη κλήση: παλιά. Κλήση μόνο με κείμενο: πρόσφατη.
+      await insertCall(equipmentId: equipmentId, date: '2022-04-05');
+      await insertCall(equipmentText: '3601', date: '2026-06-12');
 
-        final descriptions = await equipment.equipmentReferenceDescriptions(
-          equipmentId,
-        );
-        expect(
-          descriptions,
-          contains('2 κλήσεις ιστορικού (τελευταία 12/06/2026)'),
-        );
-      },
-    );
+      final descriptions = await equipment.equipmentReferenceDescriptions(
+        equipmentId,
+      );
+      expect(
+        descriptions,
+        contains('2 κλήσεις ιστορικού (τελευταία 12/06/2026)'),
+      );
+    });
   });
 }

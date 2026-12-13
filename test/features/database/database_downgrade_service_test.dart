@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
+import 'package:call_logger/core/database/schema_minimum_reader.dart';
 import 'package:call_logger/features/database/services/database_downgrade_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -116,6 +117,28 @@ void main() {
       expect(await _readUserVersion(dbPath), fileVersion);
     },
   );
+
+  test('ίδια δομή, αλλαγμένο νόημα → άρνηση που λέει τι θα χαλούσε', () async {
+    // Η νεότερη έκδοση δεν άλλαξε ούτε πίνακα ούτε στήλη· άλλαξε όμως το
+    // πώς διαβάζονται τα δεδομένα, και το δήλωσε μέσα στη βάση.
+    final fileVersion = databaseSchemaVersionV1 + 1;
+    final dbPath = await _createNewerDb(
+      tempDir,
+      'meaning.db',
+      fileVersion: fileVersion,
+      mutate: (db) => raiseMinimumReaderSchema(
+        db,
+        version: fileVersion,
+        reason: 'τα κλειδιά API σφραγίστηκαν',
+      ),
+    );
+
+    final outcome = await downgradeDatabaseFileToAppVersion(dbPath);
+
+    expect(outcome.isSuccess, isFalse);
+    expect(outcome.errorMessage, contains('τα κλειδιά API σφραγίστηκαν'));
+    expect(await _readUserVersion(dbPath), fileVersion);
+  });
 
   test(
     'υποβάθμιση αντιγράφου → το πρωτότυπο ανέγγιχτο, το αντίγραφο έτοιμο',

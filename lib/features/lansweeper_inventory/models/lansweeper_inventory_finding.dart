@@ -31,6 +31,7 @@ class LansweeperCheckSubject {
     this.assetId,
     this.ip,
     this.model,
+    this.outsideHospital = false,
   });
 
   final LansweeperSubjectKind kind;
@@ -46,6 +47,11 @@ class LansweeperCheckSubject {
   /// Μόνο για τις συσκευές του χάρτη· ο εξοπλισμός δεν έχει IP ή μοντέλο.
   final String? ip;
   final String? model;
+
+  /// Εξοπλισμός εταιρείας ή εξωτερικής μονάδας. Αν λείπει από την αναφορά
+  /// δεν είναι εύρημα (απόφαση Διευθυντή 08/12/2026)· αν υπάρχει, ελέγχεται
+  /// κανονικά.
+  final bool outsideHospital;
 
   bool get hasNetworkFields => kind == LansweeperSubjectKind.mapObject;
 }

@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 void main() {
   group('DatabaseIntegrityFixService', () {
     late DatabaseIntegrityFixService fixService;
@@ -369,7 +371,7 @@ void main() {
       final auditRows = await db.query(
         'audit_log',
         where: 'action = ?',
-        whereArgs: [DatabaseHelper.auditActionIntegrityFix],
+        whereArgs: [kAuditActionIntegrityFix],
       );
       expect(auditRows.length, greaterThanOrEqualTo(findings.length));
     });
@@ -431,7 +433,7 @@ void main() {
       final auditRows = await db.query(
         'audit_log',
         where: 'action = ?',
-        whereArgs: [DatabaseHelper.auditActionIntegrityFix],
+        whereArgs: [kAuditActionIntegrityFix],
         orderBy: 'id DESC',
         limit: 1,
       );
@@ -566,7 +568,7 @@ void main() {
       final audits = await db.query(
         'audit_log',
         where: 'action = ? AND entity_id = ?',
-        whereArgs: [DatabaseHelper.auditActionIntegrityFix, phoneId],
+        whereArgs: [kAuditActionIntegrityFix, phoneId],
       );
       expect(audits, isNotEmpty);
     });
@@ -606,7 +608,7 @@ void main() {
       final audits = await db.query(
         'audit_log',
         where: 'action = ? AND entity_id = ?',
-        whereArgs: [DatabaseHelper.auditActionIntegrityFix, equipmentId],
+        whereArgs: [kAuditActionIntegrityFix, equipmentId],
       );
       expect(audits, isNotEmpty);
     });
@@ -659,7 +661,7 @@ void main() {
         final audits = await db.query(
           'audit_log',
           where: 'action = ? AND entity_id = ?',
-          whereArgs: [DatabaseHelper.auditActionIntegrityFix, equipmentId],
+          whereArgs: [kAuditActionIntegrityFix, equipmentId],
         );
         expect(audits, isNotEmpty);
       },
@@ -715,7 +717,7 @@ void main() {
       final audits = await db.query(
         'audit_log',
         where: 'action = ? AND entity_id = ?',
-        whereArgs: [DatabaseHelper.auditActionIntegrityFix, deptId],
+        whereArgs: [kAuditActionIntegrityFix, deptId],
       );
       expect(audits, isNotEmpty);
     });

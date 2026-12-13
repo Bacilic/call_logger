@@ -8,21 +8,8 @@ import '../utils/department_display_utils.dart';
 import '../utils/department_floor_sync.dart';
 import '../utils/search_text_normalizer.dart';
 import 'calls_search_index.dart';
-import 'database_helper.dart';
 import 'directory_support.dart';
-
-/// Αποτέλεσμα επαναϋπολογισμού `departments.name_key`.
-class DepartmentNameKeyBackfillResult {
-  const DepartmentNameKeyBackfillResult({
-    required this.updated,
-    required this.skippedCollision,
-    required this.alreadyCorrect,
-  });
-
-  final int updated;
-  final int skippedCollision;
-  final int alreadyCorrect;
-}
+import 'audit_action_labels.dart';
 
 /// Πόσα ενεργά τμήματα ανήκουν σε κάθε κτίριο, και πόσα σε κανένα.
 class BuildingUsage {
@@ -310,7 +297,7 @@ class DepartmentRepository {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionRestore,
+        action: kAuditActionRestore,
         userPerforming: user,
         details: 'departments id=$id',
         entityType: AuditEntityTypes.department,
@@ -384,91 +371,6 @@ class DepartmentRepository {
     );
     // Στοχευμένη εγγραφή στηλών χάρτη: δεν υπάρχει καρτέλα, ούτε αφετηρία.
     return updateDepartment(departmentId, merged, expected: null);
-  }
-
-  /// One-time / συντήρηση: γεμίζει `floor_id` από αριθμητικό `map_floor` όπου λείπει (χωρίς αλλαγή `building`).
-  Future<int> backfillDepartmentFloorIdsFromMapFloor() async {
-    final rows = await db.query(
-      'departments',
-      columns: ['id', 'map_floor'],
-      where: 'floor_id IS NULL',
-    );
-    var count = 0;
-    for (final r in rows) {
-      final mf = r['map_floor'] as String?;
-      final fid = int.tryParse(mf?.trim() ?? '');
-      if (fid == null) continue;
-      await updateDepartment(r['id'] as int, {'floor_id': fid}, expected: null);
-      count++;
-    }
-    return count;
-  }
-
-  /// Επαναϋπολογίζει `name_key` για όλα τα τμήματα (ενεργά και soft-deleted)
-  /// ως [SearchTextNormalizer.normalizeForSearch] του `name`.
-  Future<DepartmentNameKeyBackfillResult>
-  backfillAllDepartmentNameKeys() async {
-    final rows = await db.query(
-      'departments',
-      columns: ['id', 'name', 'name_key'],
-      orderBy: 'id ASC',
-    );
-
-    final assignedKeys = <String, int>{};
-    for (final r in rows) {
-      final id = r['id'] as int?;
-      if (id == null) continue;
-      final name = (r['name'] as String?)?.trim() ?? '';
-      final nameKey = (r['name_key'] as String?)?.trim() ?? '';
-      final expected = SearchTextNormalizer.normalizeForSearch(name);
-      if (expected.isNotEmpty && nameKey == expected) {
-        assignedKeys[expected] = id;
-      }
-    }
-
-    var updated = 0;
-    var skippedCollision = 0;
-    var alreadyCorrect = 0;
-
-    for (final r in rows) {
-      final id = r['id'] as int?;
-      if (id == null) continue;
-      final name = (r['name'] as String?)?.trim() ?? '';
-      final nameKey = (r['name_key'] as String?)?.trim() ?? '';
-      final expected = SearchTextNormalizer.normalizeForSearch(name);
-      if (expected.isEmpty) continue;
-      if (nameKey == expected) {
-        alreadyCorrect++;
-        continue;
-      }
-
-      final existingOwner = assignedKeys[expected];
-      if (existingOwner != null && existingOwner != id) {
-        skippedCollision++;
-        continue;
-      }
-
-      try {
-        final n = await db.update(
-          'departments',
-          {'name_key': expected},
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-        if (n > 0) {
-          assignedKeys[expected] = id;
-          updated++;
-        }
-      } catch (_) {
-        skippedCollision++;
-      }
-    }
-
-    return DepartmentNameKeyBackfillResult(
-      updated: updated,
-      skippedCollision: skippedCollision,
-      alreadyCorrect: alreadyCorrect,
-    );
   }
 
   static void _applyDepartmentNameKeyFromName(Map<String, dynamic> map) {
@@ -805,7 +707,7 @@ class DepartmentRepository {
         if (updated == 0) continue;
         await AuditService.log(
           txn,
-          action: DatabaseHelper.auditActionDelete,
+          action: kAuditActionDelete,
           userPerforming: user,
           details: 'departments id=$id',
           entityType: AuditEntityTypes.department,

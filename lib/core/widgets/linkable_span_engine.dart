@@ -94,9 +94,8 @@ class LinkableSpanEngine {
 
     final message = LinkableTargetOpener.messageFor(outcome, target);
     if (message != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

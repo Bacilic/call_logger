@@ -8,7 +8,6 @@
 
 import 'package:call_logger/core/database/audit_diff_helper.dart';
 import 'package:call_logger/core/database/audit_service.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_table_labels.dart';
 import 'package:call_logger/core/database/operator_audit.dart';
 import 'package:call_logger/core/database/operator_repository.dart';
@@ -110,9 +109,8 @@ void main() {
     test('βρίσκεται με τη λέξη της οθόνης', () async {
       await createProfile(name: 'Ολγα');
 
-      final page = await AuditService(
-        db,
-      ).queryPage(offset: 0, limit: 10, keywordNormalized: 'χρηστησ');
+      final page = await AuditService(db)
+          .queryPage(offset: 0, limit: 10, keywordNormalized: 'χρηστησ');
       expect(page.total, 1);
     });
 
@@ -241,48 +239,6 @@ void main() {
 
       expect(await auditRows(), isEmpty);
     });
-  });
-
-  group('Η αναβάθμιση v51 δεν αγγίζει τα προφίλ', () {
-    test('η «ΤΡΟΠΟΠΟΙΗΣΗ ΧΡΗΣΤΗ» των προφίλ μένει ως έχει', () async {
-      final created = await createProfile();
-      await db.delete('audit_log');
-      await management.save(
-        created,
-        displayName: 'Μετονομασμένος',
-        windowsAccount: null,
-        isAdmin: created.isAdmin,
-        isActive: created.isActive,
-      );
-
-      await migrateDatabaseToV51(db);
-
-      expect(
-        (await auditRows()).single['action'],
-        AuditActions.modifyOperator,
-        reason:
-            'Η v51 μετονομάζει «ΧΡΗΣΤΗ» σε «ΥΠΑΛΛΗΛΟΥ» για τον κατάλογο. Αν '
-            'δεν κοίταζε τον τύπο, θα βάφτιζε και τα προφίλ — και θα έλεγαν '
-            'για πάντα το λάθος πράγμα.',
-      );
-    });
-
-    test(
-      'η «ΤΡΟΠΟΠΟΙΗΣΗ ΧΡΗΣΤΗ» των υπαλλήλων μετονομάζεται κανονικά',
-      () async {
-        await db.insert('audit_log', {
-          'action': 'ΤΡΟΠΟΠΟΙΗΣΗ ΧΡΗΣΤΗ',
-          'timestamp': '2026-08-20T10:00:00.000',
-          'entity_type': AuditEntityTypes.user,
-          'entity_id': 7,
-          'entity_name': 'Δήμητρα Παπαδοπούλου',
-        });
-
-        await migrateDatabaseToV51(db);
-
-        expect((await auditRows()).single['action'], AuditActions.modifyUser);
-      },
-    );
   });
 
   group('Οι ισχύουσες τιμές των δικαιωμάτων', () {

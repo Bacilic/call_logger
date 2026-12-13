@@ -61,24 +61,27 @@ void main() {
       );
     });
 
-    test('γραφείο, υπάλληλος, μοντέλο και σύμβαση λέγονται με το όνομά τους', () {
-      const expected = <String, String>{
-        'offices': 'Κωδικός γραφείου',
-        'owners': 'Κωδικός υπαλλήλου',
-        'model': 'Κωδικός μοντέλου',
-        'contracts': 'Κωδικός σύμβασης',
-        'equipment': 'Κωδικός εξοπλισμού',
-      };
-      expected.forEach((sheet, label) {
-        expect(
-          lampProposalPreviewLine(
-            _minimalProposal(sheet: sheet),
-            _modelColumnLabel,
-          ),
-          startsWith('- $label=2350'),
-          reason: 'ο πίνακας «$sheet» πρέπει να λέγεται «$label»',
-        );
-      });
-    });
+    test(
+      'γραφείο, υπάλληλος, μοντέλο και σύμβαση λέγονται με το όνομά τους',
+      () {
+        const expected = <String, String>{
+          'offices': 'Κωδικός γραφείου',
+          'owners': 'Κωδικός υπαλλήλου',
+          'model': 'Κωδικός μοντέλου',
+          'contracts': 'Κωδικός σύμβασης',
+          'equipment': 'Κωδικός εξοπλισμού',
+        };
+        expected.forEach((sheet, label) {
+          expect(
+            lampProposalPreviewLine(
+              _minimalProposal(sheet: sheet),
+              _modelColumnLabel,
+            ),
+            startsWith('- $label=2350'),
+            reason: 'ο πίνακας «$sheet» πρέπει να λέγεται «$label»',
+          );
+        });
+      },
+    );
   });
 }

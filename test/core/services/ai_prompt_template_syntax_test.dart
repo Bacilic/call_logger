@@ -70,8 +70,7 @@ void main() {
       expect(
         validation.errors,
         isNot(contains(startsWith('Άγνωστο placeholder'))),
-        reason:
-            'Το JSON blueprint δεν πρέπει να εμφανίζεται ως άγνωστο placeholder',
+        reason: 'Το JSON blueprint δεν πρέπει να εμφανίζεται ως άγνωστο placeholder',
       );
     });
 

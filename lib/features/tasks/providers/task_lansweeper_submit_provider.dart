@@ -112,7 +112,7 @@ class TaskLansweeperSubmitNotifier extends AsyncNotifier<void> {
         _publish(const AsyncData(null));
         return const LansweeperCommandResult(
           success: false,
-          message: 'Δεν βρέθηκε η εκκρεμότητα για αποστολή.',
+          message: 'Η εκκρεμότητα προς αποστολή δεν βρέθηκε',
         );
       }
       final task = Task.fromMap(row);
@@ -211,7 +211,7 @@ class TaskLansweeperSubmitNotifier extends AsyncNotifier<void> {
         progress.stepStarted(LansweeperSubmitStepKeys.save);
         await writeRepo.markSubmitted(taskId: taskId, ticketId: ticketId);
         progressSucceeded = true;
-        progressSummary = 'Καταχωρήθηκε · αίτημα $ticketId';
+        progressSummary = 'Καταχωρίστηκε · αίτημα $ticketId';
         _publish(const AsyncData(null));
         _refreshTasks();
         return LansweeperCommandResult(

@@ -11,8 +11,9 @@ import 'database_table_labels.dart';
 import 'database_v1_schema.dart';
 
 /// Βήμα ελέγχου ακεραιότητας με count + διαγνωστικό query.
-typedef _IntegrityCheckRunner =
-    Future<List<DatabaseIntegrityFinding>> Function(Database db);
+typedef _IntegrityCheckRunner = Future<List<DatabaseIntegrityFinding>> Function(
+  Database db,
+);
 
 class _IntegrityCheckStep {
   const _IntegrityCheckStep({
@@ -186,8 +187,7 @@ WHERE COALESCE(is_deleted, 0) = 0 AND call_id IS NOT NULL
         checkType: IntegrityCheckType.departmentsInvalidNameKey,
         name: IntegrityCheckType.departmentsInvalidNameKey.displayNameEl,
         tableScopeLabel: 'συνολικά τμήματα',
-        countSql:
-            'SELECT COUNT(*) FROM departments WHERE COALESCE(is_deleted, 0) = 0',
+        countSql: 'SELECT COUNT(*) FROM departments WHERE COALESCE(is_deleted, 0) = 0',
         run: _checkDepartmentsInvalidNameKey,
       ),
       _IntegrityCheckStep(

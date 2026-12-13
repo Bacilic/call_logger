@@ -11,6 +11,8 @@ import '../../../core/database/phone_repository.dart';
 import '../../../core/database/user_repository.dart';
 import '../../../core/services/lookup_service.dart';
 import '../../../core/utils/user_facing_error_messages.dart';
+import '../../directory/models/catalog_validation_rules.dart';
+import '../../directory/providers/catalog_validation_provider.dart';
 import '../../directory/providers/directory_cache_refresh.dart';
 import 'association_caller_flows.dart';
 import 'association_questions.dart';
@@ -43,6 +45,11 @@ class SmartEntitySelectorAssociation {
   set state(SmartEntitySelectorState value) => host.selectorState = value;
 
   Ref get ref => host.selectorRef;
+
+  /// «Τι είναι εσωτερικό» — η ίδια γνώση με το κουμπί του «+».
+  CatalogValidationRules get _rules =>
+      ref.read(catalogValidationRulesProvider).value ??
+      const CatalogValidationRules();
 
   /// Μηδενίζει τον κύκλο γρήγορης εκκρεμότητας (νέα φόρμα/καθαρισμός/submit).
   void resetQuickTaskCycle() {
@@ -96,8 +103,8 @@ class SmartEntitySelectorAssociation {
       host.lastQuickAddUndo = record;
       final cause = humanizeUserFacingError(e).trim();
       final causeSentence = cause.endsWith('.') ? cause : '$cause.';
-      return 'Η αναίρεση δεν έγινε: $causeSentence '
-          'Δεν σβήστηκε τίποτα — δοκιμάστε ξανά.';
+      return 'Αποτυχία αναίρεσης: $causeSentence '
+          'Δεν διαγράφηκε τίποτα. Δοκίμασε ξανά.';
     }
 
     if (taskId != null) {
@@ -151,7 +158,7 @@ class SmartEntitySelectorAssociation {
       final departmentId = await _resolveOrphanDepartmentId(plan);
       if (departmentId == null) {
         return const OrphanQuickAddResult.failed(
-          'Δεν βρέθηκε/δημιουργήθηκε τμήμα.',
+          'Δεν βρέθηκε ούτε δημιουργήθηκε τμήμα',
         );
       }
 
@@ -190,7 +197,7 @@ class SmartEntitySelectorAssociation {
         : null;
     final equipmentText = s.equipmentText.trim();
     final equipmentCode = equipmentText.isEmpty ? null : equipmentText;
-    final needsShared = s.orphanNeedsSharedFlags(lookup);
+    final needsShared = s.orphanNeedsSharedFlags(lookup, rules: _rules);
 
     final db = await DatabaseHelper.instance.database;
 
@@ -260,7 +267,8 @@ class SmartEntitySelectorAssociation {
     if (!ref.mounted) {
       return const OrphanQuickAddResult(
         requiresConfirmation: false,
-        message: 'Η συσχέτιση ολοκληρώθηκε αλλά το container δεν είναι ενεργό.',
+        message:
+            'Η συσχέτιση ολοκληρώθηκε, αλλά η φόρμα έκλεισε πριν ενημερωθεί',
       );
     }
 
@@ -340,7 +348,7 @@ class SmartEntitySelectorAssociation {
     BuildContext? context,
   }) async {
     final lookup = ref.read(lookupServiceProvider).value?.service;
-    if (!state.needsAssociation(lookup)) return null;
+    if (!state.needsAssociation(lookup, rules: _rules)) return null;
 
     final db = await DatabaseHelper.instance.database;
     final auditSince = await host.maxAuditLogId(db);

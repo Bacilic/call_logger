@@ -87,60 +87,52 @@ void main() {
         },
       );
 
-      test(
-        'legacy fallback από kLansweeperUrlSettingKey όταν το api κλειδί είναι μη-endpoint',
-        () async {
-          await (await _settingsRepo()).saveSetting(
-            kLansweeperApiUrlSettingKey,
-            _kNonApiUrl,
-          );
-          await (await _settingsRepo()).saveSetting(
-            kLansweeperUrlSettingKey,
-            kExampleLansweeperApiUrl,
-          );
+      test('legacy fallback από kLansweeperUrlSettingKey όταν το api κλειδί είναι μη-endpoint', () async {
+        await (await _settingsRepo()).saveSetting(
+          kLansweeperApiUrlSettingKey,
+          _kNonApiUrl,
+        );
+        await (await _settingsRepo()).saveSetting(
+          kLansweeperUrlSettingKey,
+          kExampleLansweeperApiUrl,
+        );
 
-          final container = _testContainer();
-          addTearDown(container.dispose);
+        final container = _testContainer();
+        addTearDown(container.dispose);
 
-          container.listen(lansweeperApiUrlProvider, (_, _) {});
-          await _pumpUntil(
-            () =>
-                container.read(lansweeperApiUrlProvider) ==
-                kExampleLansweeperApiUrl,
-          );
+        container.listen(lansweeperApiUrlProvider, (_, _) {});
+        await _pumpUntil(
+          () =>
+              container.read(lansweeperApiUrlProvider) ==
+              kExampleLansweeperApiUrl,
+        );
 
-          expect(
-            container.read(lansweeperApiUrlProvider),
-            kExampleLansweeperApiUrl,
-          );
-        },
-      );
+        expect(
+          container.read(lansweeperApiUrlProvider),
+          kExampleLansweeperApiUrl,
+        );
+      });
 
-      test(
-        'setApiKey αποθηκεύει και επιστρέφει τιμή (ενδεικτικό hydrate/set/save)',
-        () async {
-          const apiKey = 'test-api-key-123';
+      test('setApiKey αποθηκεύει και επιστρέφει τιμή (ενδεικτικό hydrate/set/save)', () async {
+        const apiKey = 'test-api-key-123';
 
-          final container = _testContainer();
-          addTearDown(container.dispose);
+        final container = _testContainer();
+        addTearDown(container.dispose);
 
-          container.listen(lansweeperApiKeyProvider, (_, _) {});
-          container.read(lansweeperApiKeyProvider);
-          await _pumpHydration();
+        container.listen(lansweeperApiKeyProvider, (_, _) {});
+        container.read(lansweeperApiKeyProvider);
+        await _pumpHydration();
 
-          await container
-              .read(lansweeperApiKeyProvider.notifier)
-              .setApiKey(apiKey);
+        await container
+            .read(lansweeperApiKeyProvider.notifier)
+            .setApiKey(apiKey);
 
-          expect(container.read(lansweeperApiKeyProvider), apiKey);
-          expect(
-            await (await _settingsRepo()).getSetting(
-              kLansweeperApiKeySettingKey,
-            ),
-            apiKey,
-          );
-        },
-      );
+        expect(container.read(lansweeperApiKeyProvider), apiKey);
+        expect(
+          await (await _settingsRepo()).getSetting(kLansweeperApiKeySettingKey),
+          apiKey,
+        );
+      });
     });
 
     group('lansweeperTicketFormUrlProvider', () {
@@ -169,26 +161,22 @@ void main() {
         },
       );
 
-      test(
-        'fallback σε apiRaw όταν λείπει ticketRaw και το api δεν είναι endpoint',
-        () async {
-          await (await _settingsRepo()).saveSetting(
-            kLansweeperApiUrlSettingKey,
-            _kNonApiUrl,
-          );
+      test('fallback σε apiRaw όταν λείπει ticketRaw και το api δεν είναι endpoint', () async {
+        await (await _settingsRepo()).saveSetting(
+          kLansweeperApiUrlSettingKey,
+          _kNonApiUrl,
+        );
 
-          final container = _testContainer();
-          addTearDown(container.dispose);
+        final container = _testContainer();
+        addTearDown(container.dispose);
 
-          container.listen(lansweeperTicketFormUrlProvider, (_, _) {});
-          await _pumpUntil(
-            () =>
-                container.read(lansweeperTicketFormUrlProvider) == _kNonApiUrl,
-          );
+        container.listen(lansweeperTicketFormUrlProvider, (_, _) {});
+        await _pumpUntil(
+          () => container.read(lansweeperTicketFormUrlProvider) == _kNonApiUrl,
+        );
 
-          expect(container.read(lansweeperTicketFormUrlProvider), _kNonApiUrl);
-        },
-      );
+        expect(container.read(lansweeperTicketFormUrlProvider), _kNonApiUrl);
+      });
 
       test(
         'προεπιλογή kDefaultLansweeperUrl όταν λείπουν και τα δύο',

@@ -13,6 +13,7 @@ final spellCheckServiceProvider = FutureProvider<LexiconSpellCheckService>((
   ref.watch(coreLexiconProvider);
   final dict = ref.watch(greekDictionaryServiceProvider);
   final svc = LexiconSpellCheckService();
+  ref.onDispose(svc.dispose);
   await svc.init(lexiconVariants: dict.stripKeyToVariantsMap);
   return svc;
 });

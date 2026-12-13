@@ -77,23 +77,20 @@ void main() {
       };
     }
 
-    test(
-      'νέο τμήμα με office_phones → αποθηκεύονται και τα δύο στο department_phones',
-      () async {
-        final result = await service.save(
-          target: LampTransferTarget.department,
-          formValues: departmentForm(phones: '2310501000, 2310501001'),
-          selectedCandidateId: null,
-        );
+    test('νέο τμήμα με office_phones → αποθηκεύονται και τα δύο στο department_phones', () async {
+      final result = await service.save(
+        target: LampTransferTarget.department,
+        formValues: departmentForm(phones: '2310501000, 2310501001'),
+        selectedCandidateId: null,
+      );
 
-        final db = await DatabaseHelper.instance.database;
-        final phoneRepo = PhoneRepository(db);
-        final phonesMap = await phoneRepo.getDepartmentDirectPhonesMap();
-        final saved = phonesMap[result.id] ?? const <String>[];
-        expect(saved, containsAll(['2310501000', '2310501001']));
-        expect(saved.length, 2);
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      final phoneRepo = PhoneRepository(db);
+      final phonesMap = await phoneRepo.getDepartmentDirectPhonesMap();
+      final saved = phonesMap[result.id] ?? const <String>[];
+      expect(saved, containsAll(['2310501000', '2310501001']));
+      expect(saved.length, 2);
+    });
 
     test(
       'ενημέρωση υπάρχοντος → προ-γέμισμα με ένωση υπαρχόντων ∪ office_phones',

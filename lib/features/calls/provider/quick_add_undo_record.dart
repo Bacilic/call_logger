@@ -99,19 +99,25 @@ String quickAddUndoSummary(QuickAddUndoRecord record) {
   ];
   final moved = record.movedEquipment;
   final returned = moved == null
-      ? ''
-      : ' Ο εξοπλισμός ${moved.equipmentCode} επέστρεψε στον προηγούμενο '
-            'κάτοχό του.';
+      ? null
+      : 'ο εξοπλισμός ${moved.equipmentCode} επέστρεψε στον προηγούμενο '
+            'κάτοχό του';
   if (parts.isEmpty) {
-    return returned.isEmpty
-        ? 'Δεν υπήρχε τίποτα να αναιρεθεί.'
-        : 'Αναιρέθηκε:$returned';
+    return returned == null
+        ? 'Δεν υπάρχει τίποτα προς αναίρεση'
+        : 'Αναίρεση: $returned';
   }
+  final String deleted;
   if (parts.length == 1) {
-    return 'Αναιρέθηκε: διαγράφηκε ${parts.single}.$returned';
+    deleted = 'Αναίρεση: διαγράφηκε ${parts.single}';
+  } else {
+    final last = parts.removeLast();
+    deleted = 'Αναίρεση: διαγράφηκαν ${parts.join(', ')} και $last';
   }
-  final last = parts.removeLast();
-  return 'Αναιρέθηκε: διαγράφηκαν ${parts.join(', ')} και $last.$returned';
+  if (returned == null) return deleted;
+  // Δύο προτάσεις: τελεία και στο τέλος.
+  final sentence = returned[0].toUpperCase() + returned.substring(1);
+  return '$deleted. $sentence.';
 }
 
 /// Εκτελεί την αναίρεση μιας γρήγορης καταχώρησης.

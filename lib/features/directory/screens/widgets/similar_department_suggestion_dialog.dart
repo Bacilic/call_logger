@@ -79,9 +79,8 @@ class SimilarDepartmentSuggestionDialog extends StatelessWidget {
               typed,
             ),
             emphasized: true,
-            onTap: () => Navigator.of(
-              context,
-            ).pop(SimilarDepartmentDialogResult.pickExisting(m.department)),
+            onTap: () => Navigator.of(context)
+                .pop(SimilarDepartmentDialogResult.pickExisting(m.department)),
           ),
       ],
     );
@@ -123,15 +122,15 @@ class SimilarDepartmentSuggestionDialog extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).pop(const SimilarDepartmentDialogResult.cancelled()),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pop(const SimilarDepartmentDialogResult.cancelled()),
             child: const Text('Ακύρωση'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(
-              context,
-            ).pop(const SimilarDepartmentDialogResult.createNew()),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pop(const SimilarDepartmentDialogResult.createNew()),
             child: const Text('Όχι, δημιουργία νέου τμήματος'),
           ),
         ],

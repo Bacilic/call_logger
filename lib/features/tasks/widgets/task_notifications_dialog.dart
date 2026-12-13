@@ -79,22 +79,21 @@ class _TaskNotificationsDialogState
     }
     final parts = <String>[
       if (counts[TaskNotificationKind.assigned] case final n?)
-        n == 1 ? '1 ανατέθηκε σε εσάς' : '$n ανατέθηκαν σε εσάς',
+        n == 1 ? '1 ανατέθηκε σε εσένα' : '$n ανατέθηκαν σε εσένα',
       if (counts[TaskNotificationKind.unassigned] case final n?)
-        n == 1 ? '1 δεν είναι πια δική σας' : '$n δεν είναι πια δικές σας',
+        n == 1 ? '1 δεν είναι πλέον δική σου' : '$n δεν είναι πλέον δικές σου',
       if (counts[TaskNotificationKind.closed] case final n?)
-        n == 1 ? '1 δική σας έκλεισε' : '$n δικές σας έκλεισαν',
+        n == 1 ? '1 δική σου έκλεισε' : '$n δικές σου έκλεισαν',
     ];
     return parts.join(' · ');
   }
 
   String get _title {
-    if (!_isSingle) return 'Όσο λείπατε';
+    if (!_isSingle) return 'Όσο Έλειπες';
     return switch (_all.single.kind) {
-      TaskNotificationKind.assigned => 'Νέα εκκρεμότητα για εσάς',
-      TaskNotificationKind.unassigned =>
-        'Μια εκκρεμότητα δεν είναι πια δική σας',
-      TaskNotificationKind.closed => 'Μια εκκρεμότητά σας έκλεισε',
+      TaskNotificationKind.assigned => 'Νέα εκκρεμότητα για εσένα',
+      TaskNotificationKind.unassigned => 'Μια εκκρεμότητά σου αποδεσμεύτηκε',
+      TaskNotificationKind.closed => 'Μια εκκρεμότητά σου έκλεισε',
     };
   }
 
@@ -191,7 +190,7 @@ class _TaskNotificationsDialogState
             // πολλές δεν υπάρχει μία να ανοίξει. Ο πληθυντικός έλεγε
             // «Άνοιγμα» και απλώς άλλαζε οθόνη.
             child: Text(
-              _isSingle ? 'Άνοιγμα εκκρεμότητας' : 'Μετάβαση στις Εκκρεμότητες',
+              _isSingle ? 'Άνοιγμα Εκκρεμότητας' : 'Μετάβαση στις Εκκρεμότητες',
             ),
           ),
           FilledButton(

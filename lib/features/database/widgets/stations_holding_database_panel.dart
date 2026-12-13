@@ -81,6 +81,7 @@ class StationsHoldingDatabasePanel extends StatefulWidget {
     this.takeDenial,
     this.now,
     this.myStation,
+    this.fileSchemaVersion,
   });
 
   /// Κάθε πότε ξαναρωτιέται ο φάκελος. Σύντομο: διαβάζει ήδη γραμμένα αρχεία,
@@ -104,6 +105,10 @@ class StationsHoldingDatabasePanel extends StatefulWidget {
 
   /// Η βάση δεν ανοίγει επειδή κάποιος την κρατά — όχι μπλόκο αναβάθμισης.
   final bool lockedDatabase;
+
+  /// Η έκδοση του αρχείου που περιμένει αναβάθμιση. Η λίστα δείχνει τους
+  /// ίδιους που μετρά ο φρουρός: όποιος δεν τη διαβάζει ήδη, δεν εμποδίζει.
+  final int? fileSchemaVersion;
 
   @override
   State<StationsHoldingDatabasePanel> createState() =>
@@ -173,7 +178,10 @@ class _StationsHoldingDatabasePanelState
     _refreshing = true;
     try {
       final holders =
-          await (widget.loadHolders ?? otherStationsHoldingDatabase)();
+          await (widget.loadHolders ??
+              () => otherStationsHoldingDatabase(
+                fileSchemaVersion: widget.fileSchemaVersion,
+              ))();
       final pending = <String, StationShutdownRequest>{};
       for (final holder in holders) {
         final key = _keyOf(holder);
@@ -341,7 +349,13 @@ class _StationsHoldingDatabasePanelState
     return suspects.isEmpty ? listening : suspects;
   }
 
+  /// Μπορεί ακόμη να αρχίσει να ακούει: πρόσφατη εκκίνηση, **και** τίποτα δεν
+  /// λέει ότι δεν θα φτάσει ποτέ εκεί (οθόνη σφάλματος, έκδοση πριν από τη
+  /// λειτουργία). Αλλιώς το «περιμένετε» κρατά τον συνάδελφο σε αναμονή χωρίς
+  /// τέλος (περιστατικό 09/12/2026).
   bool _isStillStarting(SessionLivenessMark holder) =>
+      !holder.stoppedAtStartupError &&
+      holder.versionSupportsShutdownRequests != false &&
       _now.difference(holder.startedAt) < _kStillStarting;
 
   @override
@@ -449,7 +463,7 @@ class _StationsHoldingDatabasePanelState
             ? 'Περιμένετε λίγα δευτερόλεπτα: τα κουμπιά εμφανίζονται μόλις '
                   'κάποια εφαρμογή μπορεί να λάβει αίτημα κλεισίματος.'
             : 'Καμία από αυτές τις εφαρμογές δεν μπορεί να λάβει αίτημα '
-                  'κλεισίματος — τρέχουν παλιά έκδοση. Χρειάζεται τηλέφωνο.',
+                  'κλεισίματος. Χρειάζεται τηλέφωνο.',
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
           fontStyle: FontStyle.italic,
@@ -592,10 +606,27 @@ class _StationLine extends StatelessWidget {
                   'κλείνει μόνη της σε ένα λεπτό.';
       case ShutdownRequestStage.none:
         if (!holder.listensForShutdownRequests) {
-          return stillStarting
-              ? '$station ξεκινά ακόμη — σε λίγα δευτερόλεπτα θα μπορεί να '
-                    'λάβει αίτημα κλεισίματος.'
-              : 'Δεν λαμβάνει αίτημα κλεισίματος — παλιά έκδοση.';
+          if (holder.stoppedAtStartupError) {
+            return 'Σταμάτησε στην οθόνη σφάλματος εκκίνησης και δεν λαμβάνει '
+                'αίτημα κλεισίματος — κλείστε την από εκείνον τον υπολογιστή.';
+          }
+          final supports = holder.versionSupportsShutdownRequests;
+          if (supports == false) {
+            return 'Δεν λαμβάνει αίτημα κλεισίματος — παλιά έκδοση.';
+          }
+          if (stillStarting) {
+            return '$station ξεκινά ακόμη — σε λίγα δευτερόλεπτα θα μπορεί να '
+                'λάβει αίτημα κλεισίματος.';
+          }
+          // Η έκδοση ξέρει να ακούει, αλλά η εκκίνηση δεν ολοκληρώθηκε ποτέ:
+          // σχεδόν πάντα εφαρμογή σταματημένη σε οθόνη σφάλματος, από έκδοση
+          // που δεν το δήλωνε ακόμη. «Παλιά έκδοση» θα ήταν ψέμα.
+          if (supports == true) {
+            return 'Δεν ολοκλήρωσε την εκκίνηση — ίσως έμεινε σε οθόνη '
+                'σφάλματος — και δεν λαμβάνει αίτημα κλεισίματος. Κλείστε την '
+                'από εκείνον τον υπολογιστή.';
+          }
+          return 'Δεν λαμβάνει αίτημα κλεισίματος — παλιά έκδοση.';
         }
         return 'Μπορεί να λάβει αίτημα κλεισίματος.';
     }

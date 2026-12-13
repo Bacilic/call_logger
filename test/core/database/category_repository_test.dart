@@ -8,6 +8,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα συμπεριφοράς κατηγοριών πριν από Φάση Γ.1α (CategoryRepository).
 void main() {
   group('CategoryRepository behavior — lock πριν εξαγωγή', () {
@@ -54,22 +56,19 @@ void main() {
       },
     );
 
-    test(
-      'getCategoryNames / getActiveCategoryRows: τονισμένο κεφαλαίο και πεζά στη θέση τους',
-      () async {
-        await db.insert('categories', {'name': 'Ήχος', 'is_deleted': 0});
-        await db.insert('categories', {'name': 'email', 'is_deleted': 0});
-        await db.insert('categories', {'name': 'Αναβάθμιση', 'is_deleted': 0});
-        await db.insert('categories', {'name': 'Zebra', 'is_deleted': 0});
+    test('getCategoryNames / getActiveCategoryRows: τονισμένο κεφαλαίο και πεζά στη θέση τους', () async {
+      await db.insert('categories', {'name': 'Ήχος', 'is_deleted': 0});
+      await db.insert('categories', {'name': 'email', 'is_deleted': 0});
+      await db.insert('categories', {'name': 'Αναβάθμιση', 'is_deleted': 0});
+      await db.insert('categories', {'name': 'Zebra', 'is_deleted': 0});
 
-        const expected = ['email', 'Zebra', 'Αναβάθμιση', 'Ήχος'];
-        expect(await repo.getCategoryNames(), expected);
-        expect(
-          (await repo.getActiveCategoryRows()).map((r) => r['name']),
-          expected,
-        );
-      },
-    );
+      const expected = ['email', 'Zebra', 'Αναβάθμιση', 'Ήχος'];
+      expect(await repo.getCategoryNames(), expected);
+      expect(
+        (await repo.getActiveCategoryRows()).map((r) => r['name']),
+        expected,
+      );
+    });
 
     test(
       'findActiveCategoryByNormalizedName: κανονικοποίηση ονόματος',
@@ -146,11 +145,7 @@ void main() {
         final auditRows = await db.query(
           'audit_log',
           where: 'entity_type = ? AND entity_id = ? AND action = ?',
-          whereArgs: [
-            AuditEntityTypes.category,
-            softId,
-            DatabaseHelper.auditActionRestore,
-          ],
+          whereArgs: [AuditEntityTypes.category, softId, kAuditActionRestore],
         );
         expect(auditRows, hasLength(1));
         expect(
@@ -252,10 +247,7 @@ void main() {
       final deleteAudits = await db.query(
         'audit_log',
         where: 'action = ? AND entity_type = ?',
-        whereArgs: [
-          DatabaseHelper.auditActionDelete,
-          AuditEntityTypes.category,
-        ],
+        whereArgs: [kAuditActionDelete, AuditEntityTypes.category],
       );
       expect(deleteAudits, hasLength(2));
 
@@ -280,7 +272,7 @@ void main() {
       final restoreAudits = await db.query(
         'audit_log',
         where: 'action = ? AND entity_id = ?',
-        whereArgs: [DatabaseHelper.auditActionRestore, id1],
+        whereArgs: [kAuditActionRestore, id1],
       );
       expect(restoreAudits, hasLength(1));
       expect(restoreAudits.single['user_performing'], 'Admin Κατηγοριών');
@@ -318,20 +310,23 @@ void main() {
       },
     );
 
-    test('insertCategoryAndGetId: η νέα κατηγορία γράφεται στο Ιστορικό', () async {
-      final r = await repo.insertCategoryAndGetId(
-        'Δίκτυο Σάρωσης',
-        rebuildSearchIndexInTxn: noopRebuild,
-      );
+    test(
+      'insertCategoryAndGetId: η νέα κατηγορία γράφεται στο Ιστορικό',
+      () async {
+        final r = await repo.insertCategoryAndGetId(
+          'Δίκτυο Σάρωσης',
+          rebuildSearchIndexInTxn: noopRebuild,
+        );
 
-      final audits = await db.query(
-        'audit_log',
-        where: 'entity_type = ? AND entity_id = ?',
-        whereArgs: [AuditEntityTypes.category, r.id],
-      );
-      expect(audits, hasLength(1));
-      expect(audits.single['action'], 'ΔΗΜΙΟΥΡΓΙΑ ΚΑΤΗΓΟΡΙΑΣ');
-      expect(audits.single['entity_name'], 'Δίκτυο Σάρωσης');
-    });
+        final audits = await db.query(
+          'audit_log',
+          where: 'entity_type = ? AND entity_id = ?',
+          whereArgs: [AuditEntityTypes.category, r.id],
+        );
+        expect(audits, hasLength(1));
+        expect(audits.single['action'], 'ΔΗΜΙΟΥΡΓΙΑ ΚΑΤΗΓΟΡΙΑΣ');
+        expect(audits.single['entity_name'], 'Δίκτυο Σάρωσης');
+      },
+    );
   });
 }

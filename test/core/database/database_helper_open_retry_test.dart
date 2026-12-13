@@ -57,19 +57,16 @@ void main() {
   });
 
   group('DatabaseHelper open retry — anti-deadlock', () {
-    test(
-      '2η προσπάθεια δεν κρεμάει όταν η 1η αποτύχει (μονοπάτι Απελευθέρωση lock)',
-      () async {
-        DatabaseHelper.testSimulatedRetriableOpenFailures = 1;
+    test('2η προσπάθεια δεν κρεμάει όταν η 1η αποτύχει (μονοπάτι Απελευθέρωση lock)', () async {
+      DatabaseHelper.testSimulatedRetriableOpenFailures = 1;
 
-        final db = await _withInitWatchdog(
-          DatabaseHelper.instance.initializeDatabase(),
-        );
+      final db = await _withInitWatchdog(
+        DatabaseHelper.instance.initializeDatabase(),
+      );
 
-        expect(db.isOpen, isTrue);
-        expect(await db.rawQuery('SELECT 1'), isNotEmpty);
-      },
-    );
+      expect(db.isOpen, isTrue);
+      expect(await db.rawQuery('SELECT 1'), isNotEmpty);
+    });
 
     test(
       'αποτυχία και των δύο προσπαθειών επιστρέφει DatabaseInitException',

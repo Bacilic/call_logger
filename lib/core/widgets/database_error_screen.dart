@@ -291,6 +291,9 @@ class _DatabaseErrorScreenState extends ConsumerState<DatabaseErrorScreen>
   void initState() {
     super.initState();
     _detailsScrollController = ScrollController();
+    // Από εδώ η εφαρμογή δεν ακούει αιτήματα κλεισίματος ως την έξοδο από
+    // την οθόνη: ο συνάδελφος πρέπει να το διαβάσει έτσι, όχι «ξεκινά ακόμη».
+    CrashLogService.instanceOrNull?.markStoppedAtStartupError(true);
     _loadRecentExistingPaths();
     _startRecoveryForCurrentResult();
   }
@@ -425,11 +428,13 @@ class _DatabaseErrorScreenState extends ConsumerState<DatabaseErrorScreen>
       context: context,
       result: widget.result,
       onSuccess: widget.onRetry,
+      closeAfterLaunchingNewer: true,
     );
   }
 
   @override
   void dispose() {
+    CrashLogService.instanceOrNull?.markStoppedAtStartupError(false);
     _detailsScrollController.dispose();
     super.dispose();
   }
@@ -1043,7 +1048,11 @@ class _DatabaseErrorScreenState extends ConsumerState<DatabaseErrorScreen>
                         // φαίνεται το πεδίο να αδειάζει χωρίς «Επαναδοκιμή».
                         if (_isSchemaUpgradeBlocked) ...[
                           const SizedBox(height: 16),
-                          const StationsHoldingDatabasePanel(),
+                          StationsHoldingDatabasePanel(
+                            fileSchemaVersion: parseSchemaMismatchVersions(
+                              widget.result,
+                            ).fileVersion,
+                          ),
                         ] else ...[
                           // Η βάση μπορεί να την κρατά άλλος σταθμός: το
                           // ερώτημα του χρήστη είναι «ποιος», και η απάντηση

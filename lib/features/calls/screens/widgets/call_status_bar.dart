@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/utils/call_duration_format.dart';
+import '../../../../core/widgets/compact_tooltip.dart';
 import '../../provider/call_entry_provider.dart';
 import '../../provider/notes_field_hint_provider.dart';
 
@@ -65,9 +66,8 @@ class CallStatusBar extends ConsumerWidget {
       data: (showActiveTimer) {
         Widget timerContent;
         if (showActiveTimer) {
-          timerContent = Tooltip(
-            message:
-                'Διπλό κλικ για προσαρμοσμένο χρόνο. Σταματήστε το χρονόμετρο',
+          timerContent = CompactTooltip(
+            message: 'Διπλό κλικ για προσαρμογή του χρόνου. Πρώτα σταμάτησε το χρονόμετρο.',
             child: GestureDetector(
               onDoubleTap: () {
                 if (!isTimerRunning && durationSeconds > 0) {
@@ -84,9 +84,8 @@ class CallStatusBar extends ConsumerWidget {
             ),
           );
         } else {
-          timerContent = Tooltip(
-            message:
-                'Διπλό κλικ για προσαρμοσμένο χρόνο. Σταματήστε το χρονόμετρο',
+          timerContent = CompactTooltip(
+            message: 'Διπλό κλικ για προσαρμογή του χρόνου. Πρώτα σταμάτησε το χρονόμετρο.',
             child: GestureDetector(
               onDoubleTap: () {
                 if (!isTimerRunning && durationSeconds > 0) {
@@ -170,7 +169,7 @@ class CallStatusBar extends ConsumerWidget {
   /// Μέγιστη χειροκίνητη διάρκεια: μία βάρδια (8 ώρες).
 
   static const String _invalidDurationMessage =
-      'Η τιμή δεν είναι έγκυρη. Διορθώστε ή πατήστε: Ακύρωση.';
+      'Η τιμή δεν είναι έγκυρη. Διόρθωσέ την ή πάτησε «Ακύρωση».';
 
   /// Επιστρέφει λεπτά ως [double] ή null αν η μορφή δεν επιτρέπει ασφαλή ανάλυση.
   static double? _parseMinutesInput(String raw) {
@@ -198,11 +197,10 @@ class CallStatusBar extends ConsumerWidget {
         String? errorText;
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            final errorStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            );
+            final errorStyle = Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: Theme.of(context).colorScheme.error);
             return AlertDialog(
-              title: const Text('Προσαρμογή χρόνου (λεπτά)'),
+              title: const Text('Προσαρμογή Χρόνου (λεπτά)'),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -253,7 +251,7 @@ class CallStatusBar extends ConsumerWidget {
                         context: ctx,
                         builder: (confirmCtx) => AlertDialog(
                           content: const Text(
-                            'Η διάρκεια κλήσης θα μηδενιστεί. Συνέχεια;',
+                            'Η διάρκεια της κλήσης θα μηδενιστεί. Συνέχεια;',
                           ),
                           actions: [
                             TextButton(

@@ -374,53 +374,56 @@ void main() {
   });
 
   group('Διαγραφή καλούντα — η λίστα του τμήματος επανέρχεται', () {
-    test('επιλογή Χριστίνας → διαγραφή με «×» → ξανά οι δύο υπάλληλοι', () async {
-      final container = await _containerTwoEmployees();
-      addTearDown(container.dispose);
-      final n = container.read(callSmartEntityProvider.notifier);
+    test(
+      'επιλογή Χριστίνας → διαγραφή με «×» → ξανά οι δύο υπάλληλοι',
+      () async {
+        final container = await _containerTwoEmployees();
+        addTearDown(container.dispose);
+        final n = container.read(callSmartEntityProvider.notifier);
 
-      n.selectDepartment(
-        DepartmentModel(id: _kAimodosiaId, name: _kAimodosiaName),
-      );
-      final candidates = container
-          .read(callSmartEntityProvider)
-          .callerCandidates;
-      expect(
-        candidates,
-        hasLength(2),
-        reason: greekExpectMsg('Προϋπόθεση: δύο υπάλληλοι στη λίστα'),
-      );
+        n.selectDepartment(
+          DepartmentModel(id: _kAimodosiaId, name: _kAimodosiaName),
+        );
+        final candidates = container
+            .read(callSmartEntityProvider)
+            .callerCandidates;
+        expect(
+          candidates,
+          hasLength(2),
+          reason: greekExpectMsg('Προϋπόθεση: δύο υπάλληλοι στη λίστα'),
+        );
 
-      n.setCaller(
-        candidates.firstWhere((u) => (u.name ?? '').contains('Χριστίνα')),
-      );
-      expect(
-        container.read(callSmartEntityProvider).callerCandidates,
-        isEmpty,
-        reason: greekExpectMsg('Μετά την επιλογή η λίστα κλείνει'),
-      );
+        n.setCaller(
+          candidates.firstWhere((u) => (u.name ?? '').contains('Χριστίνα')),
+        );
+        expect(
+          container.read(callSmartEntityProvider).callerCandidates,
+          isEmpty,
+          reason: greekExpectMsg('Μετά την επιλογή η λίστα κλείνει'),
+        );
 
-      n.clearCaller();
-      final s = container.read(callSmartEntityProvider);
+        n.clearCaller();
+        final s = container.read(callSmartEntityProvider);
 
-      expect(
-        s.callerCandidates,
-        hasLength(2),
-        reason: greekExpectMsg(
-          'Με συμπληρωμένο τμήμα, το άδειο πεδίο ξαναδείχνει τους υπαλλήλους του',
-        ),
-      );
-      expect(
-        s.selectedDepartmentId,
-        _kAimodosiaId,
-        reason: greekExpectMsg('Το τμήμα μένει ανέγγιχτο'),
-      );
-      expect(
-        s.selectedPhone,
-        _kSofiaPhone,
-        reason: greekExpectMsg('Το τηλέφωνο μένει ανέγγιχτο'),
-      );
-    });
+        expect(
+          s.callerCandidates,
+          hasLength(2),
+          reason: greekExpectMsg(
+            'Με συμπληρωμένο τμήμα, το άδειο πεδίο ξαναδείχνει τους υπαλλήλους του',
+          ),
+        );
+        expect(
+          s.selectedDepartmentId,
+          _kAimodosiaId,
+          reason: greekExpectMsg('Το τμήμα μένει ανέγγιχτο'),
+        );
+        expect(
+          s.selectedPhone,
+          _kSofiaPhone,
+          reason: greekExpectMsg('Το τηλέφωνο μένει ανέγγιχτο'),
+        );
+      },
+    );
 
     test('η ίδια ροή με backspace μέχρι το κενό', () async {
       final container = await _containerTwoEmployees();
@@ -689,25 +692,22 @@ void main() {
       },
     );
 
-    test(
-      'φρουρός: κατοχύρωση εξοπλισμού χωρίς κάτοχο → τηλέφωνο τμήματος',
-      () async {
-        final container = await _container();
-        addTearDown(container.dispose);
-        final n = container.read(callSmartEntityProvider.notifier);
+    test('φρουρός: κατοχύρωση εξοπλισμού χωρίς κάτοχο → τηλέφωνο τμήματος', () async {
+      final container = await _container();
+      addTearDown(container.dispose);
+      final n = container.read(callSmartEntityProvider.notifier);
 
-        n.performEquipmentLookupByCode(_kOrthopedikoEquipment);
-        final s = container.read(callSmartEntityProvider);
+      n.performEquipmentLookupByCode(_kOrthopedikoEquipment);
+      final s = container.read(callSmartEntityProvider);
 
-        expect(s.selectedDepartmentId, _kOrthopedikoId);
-        expect(
-          s.selectedPhone,
-          _kOrthopedikoPhone,
-          reason: greekExpectMsg(
-            'Η κατοχύρωση κωδικού είναι επικύρωση οντότητας — η υπόδειξη ισχύει',
-          ),
-        );
-      },
-    );
+      expect(s.selectedDepartmentId, _kOrthopedikoId);
+      expect(
+        s.selectedPhone,
+        _kOrthopedikoPhone,
+        reason: greekExpectMsg(
+          'Η κατοχύρωση κωδικού είναι επικύρωση οντότητας — η υπόδειξη ισχύει',
+        ),
+      );
+    });
   });
 }

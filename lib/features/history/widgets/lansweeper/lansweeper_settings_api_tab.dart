@@ -96,9 +96,8 @@ class _LansweeperSettingsApiTabState
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               insecureUrlWarning,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.error,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
             ),
           ),
         Align(
@@ -175,9 +174,8 @@ class _LansweeperSettingsApiTabState
             child: Text(
               'Η τιμή δεν μοιάζει με έγκυρη ταυτότητα (domain\\username ή '
               'email). Ελέγξτε τη μορφή πριν τον έλεγχο API.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.error,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
             ),
           ),
         const SizedBox(height: 10),

@@ -150,7 +150,7 @@ List<SmartEntityEquipmentSuggestion> buildInitialEquipmentSuggestions(
       combined.add(
         SmartEntityEquipmentSuggestion(
           equipment: equipment,
-          sourceLabel: 'Τηλ. + Όνομα',
+          sourceLabel: 'Τηλέφωνο + Όνομα',
         ),
       );
     }

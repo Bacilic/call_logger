@@ -7,6 +7,7 @@
 
 import 'dart:io';
 
+import 'package:call_logger/core/database/audit_service.dart';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/servers_repository.dart';
 import 'package:call_logger/core/models/managed_server.dart';
@@ -56,6 +57,34 @@ void main() {
         ),
       );
     }
+
+    test('Ιστορικό: όνομα για προσθήκη, προεπιλογή και διαγραφή — ποτέ ο '
+        'κωδικός', () async {
+      await db.delete('audit_log');
+      final a = await add('DC1', '10.0.0.1', password: 'μυστικό-123');
+      await add('DC2', '10.0.0.2');
+      await repo.setDefault(a);
+      await repo.softDelete(a);
+
+      final rows = await db.query(
+        'audit_log',
+        where: 'entity_type = ?',
+        whereArgs: [AuditEntityTypes.server],
+        orderBy: 'id',
+      );
+      expect(
+        [for (final r in rows) '${r['action']} · ${r['entity_name']}'],
+        [
+          '${AuditActions.createServer} · DC1',
+          '${AuditActions.createServer} · DC2',
+          '${AuditActions.defaultServer} · DC1',
+          '${AuditActions.deleteServer} · DC1',
+        ],
+      );
+      for (final r in rows) {
+        expect(r.values.join(' '), isNot(contains('μυστικό-123')));
+      }
+    });
 
     test('η προσθήκη δίνει διαδοχική σειρά ταξινόμησης', () async {
       await add('Πρώτος', '10.0.0.1');

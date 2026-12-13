@@ -24,19 +24,16 @@ void main() {
       expect(read?.problem, 'Πρόβλημα');
     });
 
-    test(
-      'κρατά τον νεότερο σύνδεσμο του ΙΔΙΟΥ αιτήματος και προσπερνά όσους δεν κατέγραψαν κείμενα',
-      () {
-        final read = LansweeperTicketTexts.latestFromLinks([
-          _link('18308', {'mode': 'manual'}),
-          _link('17000', {'ticketSubject': 'Άλλο', 'ticketProblem': 'Άλλο'}),
-          _link('18308', {'ticketSubject': 'Νέος', 'ticketProblem': 'Νέο'}),
-          _link('18308', {'ticketSubject': 'Παλιός', 'ticketProblem': 'Παλιό'}),
-        ], '18308');
+    test('κρατά τον νεότερο σύνδεσμο του ΙΔΙΟΥ αιτήματος και προσπερνά όσους δεν κατέγραψαν κείμενα', () {
+      final read = LansweeperTicketTexts.latestFromLinks([
+        _link('18308', {'mode': 'manual'}),
+        _link('17000', {'ticketSubject': 'Άλλο', 'ticketProblem': 'Άλλο'}),
+        _link('18308', {'ticketSubject': 'Νέος', 'ticketProblem': 'Νέο'}),
+        _link('18308', {'ticketSubject': 'Παλιός', 'ticketProblem': 'Παλιό'}),
+      ], '18308');
 
-        expect(read?.subject, 'Νέος');
-      },
-    );
+      expect(read?.subject, 'Νέος');
+    });
 
     test('χωρίς καταγραφή ή με χαλασμένα μεταδεδομένα: «δεν ξέρουμε»', () {
       expect(

@@ -14,7 +14,6 @@ import '../../features/directory/providers/category_directory_provider.dart';
 import '../../features/directory/providers/department_directory_provider.dart';
 import '../../features/directory/providers/directory_provider.dart';
 import '../../features/directory/providers/equipment_directory_provider.dart';
-import '../../features/tasks/providers/task_service_provider.dart';
 import '../../features/tasks/providers/tasks_provider.dart';
 import '../database/active_database_generation.dart';
 import '../database/shared_database_refresh.dart';
@@ -95,7 +94,6 @@ void invalidateDatabaseScopedCachesOn(ProviderContainer container) {
     // Επικύρωσης ή φόρμα καταλόγου) → «setState() called during build».
     container.invalidate(catalogValidationRulesProvider);
     flushCatalogValidationProviderChainOn(container);
-    container.read(taskServiceProvider).resetSnoozeHistoryColumnCache();
     // Άμεσο flush του lookup ΕΚΤΟΣ φάσης build: το single-flight lock της
     // αρχικοποίησης ([runDatabaseInitChecks]) σειριοποιεί τυχόν παράλληλο άνοιγμα.
     container.read(lookupServiceProvider);

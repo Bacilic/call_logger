@@ -33,9 +33,8 @@ class LansweeperTicketSubmitConfigNotifier
     try {
       final db = await DatabaseHelper.instance.database;
       if (!ref.mounted) return;
-      final raw = await SettingsRepository(
-        db,
-      ).getSetting(kLansweeperTicketSubmitConfigSettingKey);
+      final raw = await SettingsRepository(db)
+          .getSetting(kLansweeperTicketSubmitConfigSettingKey);
       if (!ref.mounted) return;
       if (raw == null) {
         state = LansweeperTicketSubmitConfig.defaults();

@@ -28,8 +28,8 @@ class TaskConflictSummary {
   static String deleteWarning(Task fresh) {
     final solution = fresh.solutionNotes?.trim();
     return solution != null && solution.isNotEmpty
-        ? 'Αν τη διαγράψετε, θα χαθεί και η λύση που γράφτηκε.'
-        : 'Αν τη διαγράψετε, θα χαθεί και η αλλαγή που έγινε.';
+        ? 'Αν τη διαγράψεις, θα χαθεί και η λύση που γράφτηκε'
+        : 'Αν τη διαγράψεις, θα χαθεί και η αλλαγή που έγινε';
   }
 
   /// Η λύση που υπάρχει **τώρα** στη βάση, αν υπάρχει.
@@ -57,7 +57,7 @@ class TaskConflictSummary {
     } else if (justClosed) {
       verb = 'ολοκλήρωσε';
     } else {
-      verb = 'άλλαξε';
+      verb = 'τροποποίησε';
     }
 
     final solution = fresh.solutionNotes?.trim();
@@ -80,8 +80,8 @@ class TaskConflictSummary {
           'Κατάσταση τώρα στη βάση: ${freshStatus.displayLabelEl}',
       freshSolution: hasSolution ? solution : null,
       overwriteWarning: losses.isEmpty
-          ? 'Αν κρατήσετε τη δική σας εικόνα, η ξένη αλλαγή θα αντικατασταθεί.'
-          : 'Αν κρατήσετε τη δική σας εικόνα, θα χαθεί ${losses.join(' και ')}.',
+          ? 'Αν διατηρήσεις τη δική σου εκδοχή, η αλλαγή του άλλου χρήστη θα αντικατασταθεί'
+          : 'Αν διατηρήσεις τη δική σου εκδοχή, θα χαθεί ${losses.join(' και ')}',
     );
   }
 }

@@ -62,9 +62,9 @@ class LampMixedScriptAnalyzer {
       final currentValue = rows.first[column];
       if (currentValue is! String || !currentValue.contains(word)) continue;
 
-      final finding = findMixedScriptWords(
-        word,
-      ).where((f) => f.word == word).firstOrNull;
+      final finding = findMixedScriptWords(word)
+          .where((f) => f.word == word)
+          .firstOrNull;
       if (finding == null) continue;
 
       final suggestion = finding.suggestion;

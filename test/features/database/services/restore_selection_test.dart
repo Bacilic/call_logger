@@ -71,15 +71,12 @@ void main() {
       expect(restoreEntryIsWanted(_lamp('lampa.db'), none), isFalse);
     });
 
-    test(
-      'άγνωστη εγγραφή περνά ακόμη και με άδειες επιλογές — το φίλτρο δεν κρίνει εγκυρότητα',
-      () {
-        expect(
-          restoreEntryIsWanted('Hospital.db', const <RestorePortablePart>{}),
-          isTrue,
-        );
-      },
-    );
+    test('άγνωστη εγγραφή περνά ακόμη και με άδειες επιλογές — το φίλτρο δεν κρίνει εγκυρότητα', () {
+      expect(
+        restoreEntryIsWanted('Hospital.db', const <RestorePortablePart>{}),
+        isTrue,
+      );
+    });
   });
 
   group('τι δηλώνει η επιλογή του χρήστη', () {

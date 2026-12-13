@@ -80,9 +80,8 @@ void main() {
     });
 
     test('το σημάδι ζωής κρατά τη δήλωση όταν ανανεώνεται', () {
-      final refreshed = mark(
-        lastSeen: DateTime(2026, 9, 28, 10),
-      ).seenAt(DateTime(2026, 9, 28, 10, 1));
+      final refreshed = mark(lastSeen: DateTime(2026, 9, 28, 10))
+          .seenAt(DateTime(2026, 9, 28, 10, 1));
 
       expect(refreshed.listensForShutdownRequests, isTrue);
       expect(refreshed.lastSeen, DateTime(2026, 9, 28, 10, 1));

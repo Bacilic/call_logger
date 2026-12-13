@@ -17,6 +17,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα κατασκευής standalone repositories (Φάση Γ.4 / Tier 1).
 void main() {
   group('Repository standalone construction — single-arg db', () {
@@ -106,68 +108,11 @@ void main() {
           'is_deleted': 1,
         });
 
-        final counts = await EquipmentRepository(
-          db,
-        ).getEquipmentDefaultRemoteToolUsageCounts();
+        final counts = await EquipmentRepository(db)
+            .getEquipmentDefaultRemoteToolUsageCounts();
         expect(counts[7], 2);
       },
     );
-
-    test(
-      'DepartmentRepository(db).backfillDepartmentFloorIdsFromMapFloor()',
-      () async {
-        final floorId = await db.insert('building_map_floors', {
-          'sort_order': 0,
-          'label': 'Όροφος Backfill',
-          'image_path': 'f.png',
-          'rotation_degrees': 0.0,
-        });
-        final deptId = await db.insert('departments', {
-          'name': 'Τμήμα Map Floor',
-          'name_key': SearchTextNormalizer.normalizeForSearch(
-            'Τμήμα Map Floor',
-          ),
-          'is_deleted': 0,
-          'map_floor': floorId.toString(),
-          'floor_id': null,
-        });
-
-        final count = await DepartmentRepository(
-          db,
-        ).backfillDepartmentFloorIdsFromMapFloor();
-        expect(count, 1);
-
-        final row = await db.query(
-          'departments',
-          where: 'id = ?',
-          whereArgs: [deptId],
-        );
-        expect(row.single['floor_id'], floorId);
-      },
-    );
-
-    test('DepartmentRepository(db).backfillAllDepartmentNameKeys()', () async {
-      final canonicalKey = SearchTextNormalizer.normalizeForSearch(
-        'ΤΜΗΜΑ ΠΛΗΡΟΦΟΡΙΚΗΣ',
-      );
-      await db.insert('departments', {
-        'name': 'ΤΜΗΜΑ ΠΛΗΡΟΦΟΡΙΚΗΣ',
-        'name_key': canonicalKey,
-        'is_deleted': 0,
-      });
-      await db.insert('departments', {
-        'name': 'Τμήμα Πληροφορικής',
-        'name_key': 'τμήμα πληροφορικής',
-        'is_deleted': 0,
-      });
-
-      final result = await DepartmentRepository(
-        db,
-      ).backfillAllDepartmentNameKeys();
-      expect(result.updated, 0);
-      expect(result.skippedCollision, 1);
-      expect(result.alreadyCorrect, greaterThanOrEqualTo(1));
-    });
 
     test(
       'CategoryRepository(db).insertCategoryAndGetId — id/restored + callback',
@@ -248,7 +193,7 @@ void main() {
         final restoreAudits = await db.query(
           'audit_log',
           where: 'action = ? AND entity_id = ?',
-          whereArgs: [DatabaseHelper.auditActionRestore, id1],
+          whereArgs: [kAuditActionRestore, id1],
         );
         expect(restoreAudits, hasLength(1));
         expect(
@@ -433,7 +378,7 @@ void main() {
       final restoreAudit = await db.query(
         'audit_log',
         where: 'entity_id = ? AND action = ?',
-        whereArgs: [id, DatabaseHelper.auditActionRestore],
+        whereArgs: [id, kAuditActionRestore],
       );
       expect(restoreAudit, isNotEmpty);
     });
@@ -460,90 +405,87 @@ void main() {
       },
     );
 
-    test(
-      'EquipmentRepository(db) + UserRepository + DepartmentRepository — provider paths',
-      () async {
-        final equipment = EquipmentRepository(db);
-        final users = UserRepository(db);
-        final departments = DepartmentRepository(db);
+    test('EquipmentRepository(db) + UserRepository + DepartmentRepository — provider paths', () async {
+      final equipment = EquipmentRepository(db);
+      final users = UserRepository(db);
+      final departments = DepartmentRepository(db);
 
-        final deptId = await db.insert('departments', {
-          'name': 'Τμήμα Standalone Eq',
-          'name_key': SearchTextNormalizer.normalizeForSearch(
-            'Τμήμα Standalone Eq',
-          ),
-          'is_deleted': 0,
-        });
-        final userId = await db.insert('users', {
-          'first_name': 'Κάτοχος',
-          'last_name': 'Standalone Eq',
-          'is_deleted': 0,
-        });
-
-        final eqId = await equipment.insertEquipmentFromMap({
-          'code_equipment': 'PC-STANDALONE-EQ',
-          'department_id': deptId,
-          'is_deleted': 0,
-        });
-        expect(eqId, greaterThan(0));
-
-        expect(
-          (await equipment.getAllEquipment()).any((r) => r['id'] == eqId),
-          isTrue,
-        );
-
-        await equipment.replaceEquipmentUsers(eqId, [userId]);
-        expect(await equipment.countUsersLinkedToEquipment(eqId), 1);
-
-        final links = await equipment.getAllUserEquipmentLinks();
-        expect(
-          links.any((r) => r['user_id'] == userId && r['equipment_id'] == eqId),
-          isTrue,
-        );
-
-        await equipment.updateEquipment(eqId, {
-          'code_equipment': 'PC-STANDALONE-EQ-UPD',
-          'department_id': deptId,
-          'is_deleted': 0,
-        }, expected: null);
-
-        await equipment.unlinkUserFromEquipment(userId, eqId);
-        expect(await equipment.countUsersLinkedToEquipment(eqId), 0);
-
-        await equipment.linkUserToEquipment(userId, eqId);
-        expect(await equipment.countUsersLinkedToEquipment(eqId), 1);
-
-        await db.delete('audit_log');
-        await equipment.deleteEquipments([eqId]);
-        expect(
-          (await db.query(
-            'equipment',
-            where: 'id = ?',
-            whereArgs: [eqId],
-          )).single['is_deleted'],
-          1,
-        );
-
-        await equipment.restoreEquipment([eqId]);
-        expect(
-          (await db.query(
-            'equipment',
-            where: 'id = ?',
-            whereArgs: [eqId],
-          )).single['is_deleted'],
-          0,
-        );
-
-        final allUsers = await users.getAllUsers();
-        expect(allUsers.any((u) => u['id'] == userId), isTrue);
-
-        expect(
-          await departments.getDepartmentNameById(deptId),
+      final deptId = await db.insert('departments', {
+        'name': 'Τμήμα Standalone Eq',
+        'name_key': SearchTextNormalizer.normalizeForSearch(
           'Τμήμα Standalone Eq',
-        );
-        expect(await departments.getDepartmentNameById(99999), isNull);
-      },
-    );
+        ),
+        'is_deleted': 0,
+      });
+      final userId = await db.insert('users', {
+        'first_name': 'Κάτοχος',
+        'last_name': 'Standalone Eq',
+        'is_deleted': 0,
+      });
+
+      final eqId = await equipment.insertEquipmentFromMap({
+        'code_equipment': 'PC-STANDALONE-EQ',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      expect(eqId, greaterThan(0));
+
+      expect(
+        (await equipment.getAllEquipment()).any((r) => r['id'] == eqId),
+        isTrue,
+      );
+
+      await equipment.replaceEquipmentUsers(eqId, [userId]);
+      expect(await equipment.countUsersLinkedToEquipment(eqId), 1);
+
+      final links = await equipment.getAllUserEquipmentLinks();
+      expect(
+        links.any((r) => r['user_id'] == userId && r['equipment_id'] == eqId),
+        isTrue,
+      );
+
+      await equipment.updateEquipment(eqId, {
+        'code_equipment': 'PC-STANDALONE-EQ-UPD',
+        'department_id': deptId,
+        'is_deleted': 0,
+      }, expected: null);
+
+      await equipment.unlinkUserFromEquipment(userId, eqId);
+      expect(await equipment.countUsersLinkedToEquipment(eqId), 0);
+
+      await equipment.linkUserToEquipment(userId, eqId);
+      expect(await equipment.countUsersLinkedToEquipment(eqId), 1);
+
+      await db.delete('audit_log');
+      await equipment.deleteEquipments([eqId]);
+      expect(
+        (await db.query(
+          'equipment',
+          where: 'id = ?',
+          whereArgs: [eqId],
+        )).single['is_deleted'],
+        1,
+      );
+
+      await equipment.restoreEquipment([eqId]);
+      expect(
+        (await db.query(
+          'equipment',
+          where: 'id = ?',
+          whereArgs: [eqId],
+        )).single['is_deleted'],
+        0,
+      );
+
+      final allUsers = await users.getAllUsers();
+      expect(allUsers.any((u) => u['id'] == userId), isTrue);
+
+      expect(
+        await departments.getDepartmentNameById(deptId),
+        'Τμήμα Standalone Eq',
+      );
+      expect(await departments.getDepartmentNameById(99999), isNull);
+    });
 
     test('Tier 4d-2 — User/Department/Phone/Equipment query paths', () async {
       final users = UserRepository(db);
@@ -685,7 +627,7 @@ void main() {
       final integrityAudits = await db.query(
         'audit_log',
         where: 'action = ?',
-        whereArgs: [DatabaseHelper.auditActionIntegrityFix],
+        whereArgs: [kAuditActionIntegrityFix],
       );
       expect(integrityAudits, hasLength(1));
       expect(integrityAudits.single['details'], 'Tier 5b standalone');
@@ -736,7 +678,7 @@ void main() {
       final deleteAudits = await db.query(
         'audit_log',
         where: 'action = ? AND entity_id = ?',
-        whereArgs: [DatabaseHelper.auditActionDelete, taskId],
+        whereArgs: [kAuditActionDelete, taskId],
       );
       expect(deleteAudits, hasLength(1));
       expect(deleteAudits.single['entity_type'], AuditEntityTypes.task);

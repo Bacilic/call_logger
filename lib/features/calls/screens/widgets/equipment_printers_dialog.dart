@@ -107,7 +107,7 @@ class _EquipmentPrintersDialogState
       setState(() {
         _loading = false;
         _error =
-            'Δεν υπάρχει καταχωρημένος διακομιστής. Πρόσθεσε έναν από τον '
+            'Δεν υπάρχει καταχωρισμένος διακομιστής. Πρόσθεσε έναν από τον '
             'Κατάλογο → Διάφορα → Διακομιστές.';
       });
       return;
@@ -241,8 +241,10 @@ class _EquipmentPrintersDialogState
     }
     _notify(
       result.affected == 0
-          ? 'Η ουρά ήταν ήδη άδεια.'
-          : 'Σβήστηκαν ${result.affected} εκτυπώσεις.',
+          ? 'Η ουρά ήταν ήδη άδεια'
+          : result.affected == 1
+          ? 'Διαγράφηκε 1 εργασία εκτύπωσης'
+          : 'Διαγράφηκαν ${result.affected} εργασίες εκτύπωσης',
     );
     await _refresh();
   }
@@ -270,7 +272,7 @@ class _EquipmentPrintersDialogState
       setState(() => _error = result.error);
       return;
     }
-    _notify('Αφαιρέθηκε ο εκτυπωτής «${sp.printer.displayName}».');
+    _notify('Αφαιρέθηκε ο εκτυπωτής «${sp.printer.displayName}»');
     await _refresh();
   }
 
@@ -294,15 +296,14 @@ class _EquipmentPrintersDialogState
       setState(() => _error = result.error);
       return;
     }
-    _notify('Ο «${sp.printer.displayName}» ξεπάγωσε.');
+    _notify('Ο εκτυπωτής «${sp.printer.displayName}» δεν είναι πλέον σε παύση');
     await _refresh();
   }
 
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<bool?> _confirmPurge(StationPrinter sp) {
@@ -314,7 +315,7 @@ class _EquipmentPrintersDialogState
     return showDialog<bool>(
       context: context,
       builder: (ctx) => DraggableDialogShell(
-        title: const Text('Άδειασμα ουράς'),
+        title: const Text('Άδειασμα Ουράς'),
         builder: (titleHandle) => AlertDialog(
           title: titleHandle,
           icon: Icon(
@@ -326,13 +327,14 @@ class _EquipmentPrintersDialogState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Να σβηστούν όλες οι εκτυπώσεις του «${sp.printer.displayName}»;',
+                'Να διαγραφούν όλες οι εργασίες εκτύπωσης του εκτυπωτή '
+                '«${sp.printer.displayName}»;',
                 style: theme.textTheme.bodyLarge,
               ),
               const SizedBox(height: 12),
               const Text(
-                'Οι εκτυπώσεις χάνονται οριστικά και πρέπει να σταλούν ξανά. '
-                'Αφορά μόνο αυτόν τον εκτυπωτή.',
+                'Οι εργασίες εκτύπωσης θα χαθούν οριστικά και θα πρέπει να '
+                'σταλούν ξανά. Αυτό αφορά μόνο τον συγκεκριμένο εκτυπωτή.',
               ),
               if (active.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -344,8 +346,9 @@ class _EquipmentPrintersDialogState
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Text(
-                      'ΠΡΟΣΟΧΗ: αυτή τη στιγμή τυπώνεται '
-                      '«${active.first.document}». Θα κοπεί στη μέση.',
+                      'ΠΡΟΣΟΧΗ: Αυτή τη στιγμή εκτυπώνεται το '
+                      '«${active.first.document}». Η εκτύπωση θα διακοπεί '
+                      'στη μέση.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onErrorContainer,
                       ),
@@ -366,7 +369,7 @@ class _EquipmentPrintersDialogState
                 foregroundColor: theme.colorScheme.error,
               ),
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Ναι, άδειασμα'),
+              child: const Text('Ναι, Άδειασμα'),
             ),
           ],
         ),
@@ -379,14 +382,15 @@ class _EquipmentPrintersDialogState
     return showDialog<bool>(
       context: context,
       builder: (ctx) => DraggableDialogShell(
-        title: const Text('Αφαίρεση ορφανού εκτυπωτή'),
+        title: const Text('Αφαίρεση Ορφανού Εκτυπωτή'),
         builder: (titleHandle) => AlertDialog(
           title: titleHandle,
           content: Text(
-            'Να αφαιρεθεί ο «${sp.printer.displayName}» από τον διακομιστή;\n\n'
-            'Ανήκει σε συνεδρία ${sp.printer.sessionId} που δεν υπάρχει πια. '
-            'Αν ο χρήστης ξανασυνδεθεί, ο εκτυπωτής του θα δημιουργηθεί από '
-            'την αρχή.',
+            'Να αφαιρεθεί ο εκτυπωτής «${sp.printer.displayName}» από τον '
+            'διακομιστή;\n\n'
+            'Ανήκει σε συνεδρία ${sp.printer.sessionId} που δεν υπάρχει '
+            'πλέον. Αν ο χρήστης συνδεθεί ξανά, ο εκτυπωτής του θα '
+            'δημιουργηθεί εκ νέου.',
           ),
           actions: [
             TextButton(
@@ -489,9 +493,13 @@ class _EquipmentPrintersDialogState
         const SizedBox(height: 6),
         Text(
           _stationName.isEmpty
-              ? 'Ο εξοπλισμός δεν αντιστοιχεί σε γνωστό όνομα υπολογιστή.'
+              ? 'Ο εξοπλισμός δεν αντιστοιχεί σε γνωστό όνομα υπολογιστή'
               : 'Σταθμός $_stationName · '
-                    '${_stationSessionCount == 0 ? 'καμία ανοιχτή συνεδρία' : '$_stationSessionCount ανοιχτές συνεδρίες'}',
+                    '${_stationSessionCount == 0
+                        ? 'καμία ανοιχτή συνεδρία'
+                        : _stationSessionCount == 1
+                        ? '1 ανοιχτή συνεδρία'
+                        : '$_stationSessionCount ανοιχτές συνεδρίες'}',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -611,17 +619,19 @@ class _EquipmentPrintersDialogState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Ο διακομιστής δεν έχει σηκώσει κανέναν εκτυπωτή για αυτόν τον '
-            'υπολογιστή.',
+            'Ο διακομιστής δεν έχει εμφανίσει εκτυπωτή για αυτόν τον '
+            'υπολογιστή',
           ),
           const SizedBox(height: 10),
           Text(
             _totalPrinters == 0
-                ? 'Ο διακομιστής δεν επέστρεψε κανέναν εκτυπωτή — ούτε δικό '
-                      'του. Συνήθως σημαίνει ότι ο λογαριασμός διαχειριστή δεν '
-                      'βλέπει τους εκτυπωτές του, όχι ότι δεν υπάρχουν.'
-                : 'Ο διακομιστής επέστρεψε $_totalPrinters εκτυπωτές, από τους '
-                      'οποίους $_redirectedTotal ανήκουν σε συνεδρίες χρηστών. '
+                ? 'Ο διακομιστής δεν επέστρεψε κανέναν εκτυπωτή — ούτε καν '
+                      'δικό του. Συνήθως αυτό σημαίνει ότι ο λογαριασμός '
+                      'διαχειριστή δεν έχει πρόσβαση στους εκτυπωτές του, όχι '
+                      'ότι δεν υπάρχουν.'
+                : '${_totalPrinters == 1 ? 'Ο διακομιστής επέστρεψε 1 εκτυπωτή' : 'Ο διακομιστής επέστρεψε $_totalPrinters εκτυπωτές'}, '
+                      '${_redirectedTotal == 1 ? 'από τους οποίους 1 ανήκει' : 'από τους οποίους $_redirectedTotal ανήκουν'} '
+                      'σε συνεδρίες χρηστών. '
                       'Κανένας δεν αντιστοιχεί στον σταθμό '
                       '${_stationName.isEmpty ? '(άγνωστο)' : _stationName}.',
             style: muted,
@@ -642,13 +652,13 @@ class _EquipmentPrintersDialogState
                       );
                     },
               icon: const Icon(Icons.cast_connected_outlined, size: 18),
-              label: const Text('Δοκίμασε αποσύνδεση οθόνης'),
+              label: const Text('Αποσύνδεση Οθόνης'),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Η συνεδρία δεν κλείνει. Μόλις ο χρήστης ξανασυνδεθεί, ο '
-            'υπολογιστής του ξαναστέλνει τους εκτυπωτές του.',
+            'Η συνεδρία δεν τερματίζεται. Μόλις ο χρήστης συνδεθεί ξανά, ο '
+            'υπολογιστής του στέλνει ξανά τους εκτυπωτές του.',
             style: muted,
           ),
           if (_sampleNames.isNotEmpty) ...[
@@ -785,15 +795,19 @@ class _PrinterTile extends StatelessWidget {
   }
 
   String _subtitle(bool orphan, ServerPrinter p) {
-    final session = p.sessionId == null ? '' : 'συνεδρία ${p.sessionId}';
-    if (orphan) return '$session — δεν υπάρχει πια · ορφανός';
+    final session = p.sessionId == null ? '' : 'Συνεδρία ${p.sessionId}';
+    if (orphan) return '$session — δεν υπάρχει πλέον · ορφανός';
     // Σε περιορισμένη προβολή το μηδέν ΔΕΝ σημαίνει άδεια ουρά· σημαίνει ότι
     // δεν τη ρωτήσαμε. Λέγεται ρητά, αλλιώς διαβάζεται ως γεγονός.
     if (limited) {
       final driver = p.driverName.isEmpty ? '' : ' · ${p.driverName}';
-      return '$session · ουρά άγνωστη$driver';
+      return '$session · άγνωστη ουρά$driver';
     }
-    final queue = p.jobCount == 0 ? 'ουρά άδεια' : '${p.jobCount} στην ουρά';
+    final queue = p.jobCount == 0
+        ? 'κενή ουρά'
+        : p.jobCount == 1
+        ? '1 εργασία στην ουρά'
+        : '${p.jobCount} εργασίες στην ουρά';
     return '$session · ${p.health.label.toLowerCase()} · $queue';
   }
 
@@ -802,7 +816,7 @@ class _PrinterTile extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text(
-          'Η ουρά είναι άδεια.',
+          'Η ουρά είναι άδεια',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -828,7 +842,7 @@ class _PrinterTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '${j.totalPages} σελ. · ${j.statusLabel}',
+                  '${j.totalPages == 1 ? '1 σελίδα' : '${j.totalPages} σελίδες'} · ${j.statusLabel}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: j.isStuck
                         ? theme.colorScheme.error
@@ -847,7 +861,7 @@ class _PrinterTile extends StatelessWidget {
               foregroundColor: theme.colorScheme.error,
             ),
             icon: const Icon(Icons.delete_sweep_outlined, size: 16),
-            label: const Text('Άδειασμα ουράς'),
+            label: const Text('Άδειασμα Ουράς'),
           ),
         ),
       ],

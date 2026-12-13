@@ -66,9 +66,7 @@ class LampDepartmentMatch {
   String get lampName => offices.isEmpty ? '' : offices.first.displayName;
 
   /// Όλα τα τηλέφωνα των αντίστοιχων γραφείων.
-  Set<String> get phones => {
-    for (final office in offices) ...office.phones,
-  };
+  Set<String> get phones => {for (final office in offices) ...office.phones};
 }
 
 /// Πόσο επιτρέπεται να διαφέρει η ονομασία τμήματος για να θεωρηθεί η ίδια.
@@ -152,10 +150,7 @@ class LampEntityMatcher {
     }
 
     if (exact.length == 1) {
-      return LampUserMatch(
-        outcome: LampMatchOutcome.exact,
-        owner: exact.first,
-      );
+      return LampUserMatch(outcome: LampMatchOutcome.exact, owner: exact.first);
     }
     if (exact.length > 1) {
       return LampUserMatch(
@@ -227,7 +222,9 @@ class LampEntityMatcher {
 
     final close = <String, List<LampOfficeRecord>>{};
     for (final entry in byName.entries) {
-      final shorter = entry.key.length < key.length ? entry.key.length : key.length;
+      final shorter = entry.key.length < key.length
+          ? entry.key.length
+          : key.length;
       if (shorter < kLampDepartmentMinLengthForTolerance) continue;
       final distance = TextSimilarity.levenshtein(key, entry.key);
       if (distance > kLampDepartmentNameTolerance) continue;
@@ -239,7 +236,8 @@ class LampEntityMatcher {
       return LampDepartmentMatch(
         outcome: LampMatchOutcome.spelling,
         offices: offices,
-        note: 'Η ονομασία διαφέρει σε '
+        note:
+            'Η ονομασία διαφέρει σε '
             '${_letters(TextSimilarity.levenshtein(key, close.keys.first))}',
       );
     }

@@ -134,6 +134,44 @@ void main() {
       expect(artwork.isImage, isTrue);
     });
   });
+
+  group('η οθόνη κλεισίματος', () {
+    test('διαλέγει μόνο από τον δικό της φάκελο', () async {
+      final bundle = _FakeSplashBundle([
+        ..._images,
+        'assets/shutdown/shutdown-a.webp',
+        'assets/shutdown/shutdown-b.webp',
+      ]);
+      for (var i = 0; i < 30; i++) {
+        final artwork = await SplashArtworkPicker(
+          folder: kShutdownAssetFolder,
+          remembersChoice: false,
+          bundle: bundle,
+          random: Random(i),
+        ).pick();
+        expect(artwork.assetPath, startsWith(kShutdownAssetFolder));
+      }
+    });
+
+    test('δεν αγγίζει τη μνήμη της προηγούμενης εικόνας', () async {
+      // Η εγγραφή θα γινόταν την ώρα που η εφαρμογή τερματίζεται.
+      var touched = false;
+      final artwork = await SplashArtworkPicker(
+        folder: kShutdownAssetFolder,
+        remembersChoice: false,
+        bundle: _FakeSplashBundle(['assets/shutdown/shutdown-a.webp']),
+        random: Random(1),
+        readLastAsset: () async {
+          touched = true;
+          return null;
+        },
+        writeLastAsset: (_) async => touched = true,
+      ).pick();
+
+      expect(artwork.isImage, isTrue);
+      expect(touched, isFalse);
+    });
+  });
 }
 
 /// Δέσμη assets με μανιφέστο που περιέχει μόνο τις [images].

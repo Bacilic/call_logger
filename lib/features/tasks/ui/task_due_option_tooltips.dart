@@ -8,12 +8,12 @@ abstract final class TaskDueOptionTooltips {
   static String formatHm(TimeOfDay t) => _formatHm(t);
 
   /// Η ετικέτα της επιλογής `kDayEnd`, ίδια όπου εμφανίζεται.
-  static const String withinHoursLabel = '+1 ώρα εντός ωρών';
+  static const String withinHoursLabel = '+1 Ώρα εντός Ωρών';
 
   /// +1 ώρα — νέα εκκρεμότητα ή αναβολή (ίδιος υπολογισμός).
   static String plusOneHour() =>
       'Η λήξη ορίζεται μία ώρα μετά τη στιγμή δημιουργίας ή αναβολής της '
-      'εκκρεμότητας.';
+      'εκκρεμότητας';
 
   /// [withinHoursLabel] — [start] = νωρίτερη, [end] = αργότερη ώρα προθεσμίας.
   static String withinSchedule(TimeOfDay start, TimeOfDay end) {
@@ -26,6 +26,6 @@ abstract final class TaskDueOptionTooltips {
   /// Επόμενη εργάσιμη στη νωρίτερη ώρα προθεσμίας.
   static String nextBusiness(TimeOfDay start) {
     final a = _formatHm(start);
-    return 'Η λήξη ορίζεται για την επόμενη εργάσιμη ημέρα στις $a.';
+    return 'Η λήξη ορίζεται για την επόμενη εργάσιμη ημέρα στις $a';
   }
 }

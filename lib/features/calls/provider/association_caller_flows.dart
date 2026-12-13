@@ -12,6 +12,7 @@ import '../../../core/services/lookup_service.dart';
 import '../../../core/utils/name_parser.dart';
 import '../../../core/utils/phone_list_parser.dart';
 import '../../directory/providers/directory_cache_refresh.dart';
+import '../../directory/services/phone_transfer_split.dart';
 import '../models/equipment_model.dart';
 import '../models/user_model.dart';
 import 'association_questions.dart';
@@ -44,7 +45,7 @@ class AssociationCallerFlows {
   AssociationQuickTask get _quickTask => association.quickTask;
 
   static const _containerGone =
-      'Σφάλμα αποθήκευσης: το container δεν είναι ενεργό.';
+      'Σφάλμα αποθήκευσης: η φόρμα έκλεισε πριν ολοκληρωθεί η αποθήκευση';
 
   /// Το τμήμα που εννοεί η φόρμα: το επιλεγμένο, αλλιώς [created] (μόλις
   /// δημιουργημένο), αλλιώς αυτό που ταιριάζει στο κείμενο του πεδίου.
@@ -210,6 +211,7 @@ class AssociationCallerFlows {
         phones: phones,
         phoneForAssociation: input.phone,
         phoneResolutions: null,
+        keptOffInternalPhone: null,
       );
     }
     if (context != null && !context.mounted) return null;
@@ -235,6 +237,7 @@ class AssociationCallerFlows {
           : PhoneListParser.splitPhones(preparedPhone),
       phoneForAssociation: preparedPhone,
       phoneResolutions: prepared.resolutions,
+      keptOffInternalPhone: prepared.keptOffInternalPhone,
     );
   }
 
@@ -396,8 +399,8 @@ class AssociationCallerFlows {
                 state.callerDisplayText)
             .trim();
     return <String>[
-      'Δημιουργήθηκε νέος χρήστης $fullName'
-          '${department.isNotEmpty ? ' στο τμήμα: $department' : ''}',
+      'Δημιουργήθηκε νέος υπάλληλος $fullName'
+          '${department.isNotEmpty ? ' στο τμήμα $department' : ''}',
       if (department.isNotEmpty && !input.departmentExisted)
         'Δημιουργήθηκε νέο τμήμα: $department',
       if (phone != null && phone.isNotEmpty)
@@ -409,8 +412,16 @@ class AssociationCallerFlows {
             ? 'Συσχετίστηκε εξοπλισμός: $code'
             : 'Δημιουργήθηκε νέος εξοπλισμός: $code',
       if (released.isNotEmpty)
-        'Ο εξοπλισμός $code αφαιρέθηκε από: '
-            '${released.map((o) => o.name ?? '').join(', ')}',
+        equipmentReleasedMessage(
+          code,
+          released.map((o) => o.name ?? '').toList(),
+        ),
+      if (answers.keptOffInternalPhone case final internal?)
+        internalPhoneNotLinkedMessage(
+          phone: internal,
+          callerName: fullName,
+          departmentName: department,
+        ),
     ].join('\n');
   }
 
@@ -507,7 +518,8 @@ class AssociationCallerFlows {
       hadEqWork: hadEqWork,
       updatesPrimaryDepartment: updatesPrimaryDepartment,
       newDepartmentRow: newDepartmentRow,
-      newEntityEligible: newPhoneRow || newEquipmentRow || newDepartmentRow,
+      newPhoneRow: newPhoneRow,
+      newOtherRow: newEquipmentRow || newDepartmentRow,
       // Κρατιέται ΠΡΙΝ από κάθε αλλαγή: μετά την εγγραφή ο καλών έχει ήδη
       // το νέο τμήμα και η γραμμή δεν θα έβγαινε. Μπαίνει στο μήνυμα μόνο
       // αν η μεταφορά έγινε πράγματι.
@@ -567,6 +579,7 @@ class AssociationCallerFlows {
         phoneToLink: phone,
         phoneResolutions: null,
         phoneDepartmentId: null,
+        keptOffInternalPhone: null,
       );
     }
     // Στη μετακίνηση, ερώτηση και μεταφορά του τηλεφώνου λογαριάζουν το
@@ -580,6 +593,8 @@ class AssociationCallerFlows {
       context: context,
       phone: phone,
       targetDepartmentId: phoneDepartmentId,
+      destinationIsNewDepartment:
+          movesDepartment && knownTargetDepartmentId == null,
       editingUserId: work.userId,
       userDisplayName: caller.name ?? state.callerDisplayText.trim(),
       targetDepartmentName: phoneDepartmentId != null
@@ -593,6 +608,7 @@ class AssociationCallerFlows {
       phoneToLink: prepared.phone,
       phoneResolutions: prepared.resolutions,
       phoneDepartmentId: phoneDepartmentId,
+      keptOffInternalPhone: prepared.keptOffInternalPhone,
     );
   }
 
@@ -745,7 +761,9 @@ class AssociationCallerFlows {
       departmentChanged: departmentChanged,
     );
     await _quickTask.sync(
-      newEntityEligible: work.newEntityEligible,
+      // Νέος αριθμός μετρά μόνο αν συνδέθηκε: ένα εσωτερικό που έμεινε έξω
+      // (καλών εταιρείας) δεν γράφτηκε πουθενά.
+      newEntityEligible: (work.newPhoneRow && phoneLinked) || work.newOtherRow,
       associationWorkDone: phoneLinked || work.hadEqWork || departmentChanged,
       summaryText: resultMessage,
       callerName: s.selectedCaller?.name ?? s.callerDisplayText.trim(),
@@ -776,17 +794,32 @@ class AssociationCallerFlows {
     final code = work.eqCode;
     final released = answers.equipmentMove.ownersToRelease;
     final addedParts = <String>[
-      if (phone != null && phone.isNotEmpty) 'τηλεφώνου: $phone',
-      if (work.hadEqWork) 'εξοπλισμού: $code',
+      if (phone != null && phone.isNotEmpty) 'το τηλέφωνο $phone',
+      if (work.hadEqWork) 'ο εξοπλισμός $code',
     ];
     final lines = <String>[
       if (addedParts.isNotEmpty)
-        'Προσθήκη ${addedParts.join(' και ')} στο ${work.callerName}',
+        '${addedParts.length == 1 ? 'Προστέθηκε' : 'Προστέθηκαν'} '
+            'στην καρτέλα του/της ${work.callerName} '
+            '${addedParts.join(' και ')}',
       if (released.isNotEmpty)
-        'Ο εξοπλισμός $code αφαιρέθηκε από: '
-            '${released.map((o) => o.name ?? '').join(', ')}',
+        equipmentReleasedMessage(
+          code,
+          released.map((o) => o.name ?? '').toList(),
+        ),
       if (departmentChanged && work.departmentChangeLine != null)
         work.departmentChangeLine!,
+      if (answers.keptOffInternalPhone case final internal?)
+        internalPhoneNotLinkedMessage(
+          phone: internal,
+          callerName: work.callerName,
+          // Το τμήμα όπου καταλήγει ο καλών — αυτό έκρινε τον κανόνα.
+          departmentName: ref
+              .read(lookupServiceProvider)
+              .value
+              ?.service
+              .departmentIdToName[answers.phoneDepartmentId],
+        ),
     ];
     return lines.isEmpty ? null : lines.join('\n');
   }
@@ -814,6 +847,7 @@ typedef _NewCallerAnswers = ({
   List<String> phones,
   String? phoneForAssociation,
   UserPhoneConflictBatchResult? phoneResolutions,
+  String? keptOffInternalPhone,
 });
 
 /// Τι έχει να γίνει για τον υπάρχοντα καλούντα.
@@ -824,7 +858,12 @@ typedef _ExistingCallerWork = ({
   bool hadEqWork,
   bool updatesPrimaryDepartment,
   bool newDepartmentRow,
-  bool newEntityEligible,
+
+  /// Το τηλέφωνο δεν υπάρχει ακόμη στον κατάλογο.
+  bool newPhoneRow,
+
+  /// Νέος εξοπλισμός ή νέο τμήμα.
+  bool newOtherRow,
   String? departmentChangeLine,
   String callerName,
 });
@@ -836,7 +875,26 @@ typedef _ExistingCallerAnswers = ({
   String? phoneToLink,
   UserPhoneConflictBatchResult? phoneResolutions,
   int? phoneDepartmentId,
+  String? keptOffInternalPhone,
 });
 
 /// Το τμήμα της φόρμας μετά τις εγγραφές, και αν έγινε κύριο του καλούντα.
 typedef _ExistingCallerWrite = ({int? departmentId, bool changed});
+
+/// «Ο εξοπλισμός X αφαιρέθηκε από την καρτέλα του/της Y» — χωρίς υπόθεση για
+/// το φύλο· με περισσότερους κατόχους, η λίστα μετά από άνω και κάτω τελεία.
+String equipmentReleasedMessage(String? code, List<String> ownerNames) {
+  final names = [
+    for (final n in ownerNames)
+      if (n.trim().isNotEmpty) n.trim(),
+  ];
+  if (names.isEmpty) {
+    return 'Ο εξοπλισμός $code αφαιρέθηκε από τον προηγούμενο κάτοχό του';
+  }
+  if (names.length == 1) {
+    return 'Ο εξοπλισμός $code αφαιρέθηκε από την καρτέλα του/της '
+        '${names.single}';
+  }
+  return 'Ο εξοπλισμός $code αφαιρέθηκε από τις καρτέλες των εξής '
+      'προσώπων: ${names.join(', ')}';
+}

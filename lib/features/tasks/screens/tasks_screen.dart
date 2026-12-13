@@ -74,7 +74,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   children: [
                     CircularProgressIndicator(),
                     SizedBox(height: 16),
-                    Text('Φόρτωση εκκρεμοτήτων...'),
+                    Text('Φόρτωση εκκρεμοτήτων…'),
                   ],
                 ),
               ),

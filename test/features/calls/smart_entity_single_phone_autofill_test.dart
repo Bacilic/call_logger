@@ -530,32 +530,29 @@ void main() {
   });
 
   group('Η στενότερη πηγή υποψηφίων κερδίζει', () {
-    test(
-      'κάτοχος με 2 τηλέφωνα σε τμήμα με 4 → μόνο τα δικά του στη λίστα',
-      () async {
-        final container = await _containerOwnerWithTwoPhones();
-        addTearDown(container.dispose);
-        final n = container.read(callSmartEntityProvider.notifier);
+    test('κάτοχος με 2 τηλέφωνα σε τμήμα με 4 → μόνο τα δικά του στη λίστα', () async {
+      final container = await _containerOwnerWithTwoPhones();
+      addTearDown(container.dispose);
+      final n = container.read(callSmartEntityProvider.notifier);
 
-        n.performEquipmentLookupByCode(_kTwoPhoneOwnerEquipment);
-        final s = container.read(callSmartEntityProvider);
+      n.performEquipmentLookupByCode(_kTwoPhoneOwnerEquipment);
+      final s = container.read(callSmartEntityProvider);
 
-        expect(
-          s.selectedCaller?.id,
-          _kOwnerWithTwoPhonesId,
-          reason: greekExpectMsg('Ο κάτοχος του εξοπλισμού συμπληρώνεται'),
-        );
-        expect(
-          s.phoneCandidates.toSet(),
-          {_kOwnerPhoneA, _kOwnerPhoneB},
-          reason: greekExpectMsg(
-            'Οι υποψήφιοι αριθμοί είναι ΜΟΝΟ του κατόχου — η λίστα του τμήματος '
-            'θα περιείχε αριθμούς άλλων ανθρώπων και θα οδηγούσε σε λάθος επιλογή',
-          ),
-        );
-        expect(s.isPhoneAmbiguous, isTrue);
-      },
-    );
+      expect(
+        s.selectedCaller?.id,
+        _kOwnerWithTwoPhonesId,
+        reason: greekExpectMsg('Ο κάτοχος του εξοπλισμού συμπληρώνεται'),
+      );
+      expect(
+        s.phoneCandidates.toSet(),
+        {_kOwnerPhoneA, _kOwnerPhoneB},
+        reason: greekExpectMsg(
+          'Οι υποψήφιοι αριθμοί είναι ΜΟΝΟ του κατόχου — η λίστα του τμήματος '
+          'θα περιείχε αριθμούς άλλων ανθρώπων και θα οδηγούσε σε λάθος επιλογή',
+        ),
+      );
+      expect(s.isPhoneAmbiguous, isTrue);
+    });
 
     test(
       'εξοπλισμός χωρίς κάτοχο → η λίστα του τμήματος μπαίνει κανονικά',

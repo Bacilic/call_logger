@@ -8,6 +8,7 @@ import 'package:call_logger/features/history/widgets/lansweeper/ai_prompt_templa
 import 'package:call_logger/features/history/widgets/lansweeper/lansweeper_sync_form.dart';
 import 'package:call_logger/core/widgets/spell_check_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/misc.dart' show Override;
@@ -56,6 +57,39 @@ Widget _wrapDialog({
     ),
   );
 }
+
+/// Ανοίγει τον επεξεργαστή με τον ΠΡΑΓΜΑΤΙΚΟ τρόπο της εφαρμογής.
+Future<void> _openReal(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 1600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: _editorDialogOverrides(),
+      child: MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => AiPromptTemplateEditorDialog.show(
+                context,
+                savedTemplate: _kValidSavedTemplate,
+                onSave: (_) async {},
+              ),
+              child: const Text('Άνοιγμα'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Άνοιγμα'));
+  await tester.pumpAndSettle();
+}
+
+Finder get _editorTitle => find.text('Πρότυπο προτροπής Τεχνητής Νοημοσύνης');
 
 Finder get _saveButton => find.widgetWithText(FilledButton, 'Αποθήκευση');
 Finder get _cancelButton => find.widgetWithText(TextButton, 'Ακύρωση');
@@ -198,6 +232,40 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Μη αποθηκευμένες αλλαγές'), findsOneWidget);
+    });
+
+    testWidgets('το Esc με αλλαγές ρωτά πριν κλείσει', (tester) async {
+      await _openReal(tester);
+      await tester.enterText(find.byType(TextField), 'Αλλαγή χωρίς αποθήκευση');
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Μη αποθηκευμένες αλλαγές'), findsOneWidget);
+      expect(_editorTitle, findsOneWidget);
+    });
+
+    testWidgets('το κλικ έξω με αλλαγές ρωτά πριν κλείσει', (tester) async {
+      await _openReal(tester);
+      await tester.enterText(find.byType(TextField), 'Αλλαγή χωρίς αποθήκευση');
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Μη αποθηκευμένες αλλαγές'), findsOneWidget);
+      expect(_editorTitle, findsOneWidget);
+    });
+
+    testWidgets('χωρίς αλλαγές, το Esc κλείνει χωρίς ερώτηση', (tester) async {
+      await _openReal(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Μη αποθηκευμένες αλλαγές'), findsNothing);
+      expect(_editorTitle, findsNothing);
     });
 
     testWidgets('κλείσιμο χωρίς αλλαγές κλείνει αμέσως', (tester) async {

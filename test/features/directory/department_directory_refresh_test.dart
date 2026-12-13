@@ -108,8 +108,7 @@ void main() {
         expect(
           _orphanPhoneDeptLabel(container, orphanPhone),
           contains(renamedDept),
-          reason:
-              'Μετά τη μετονομασία το directoryProvider πρέπει να δείχνει το νέο όνομα τμήματος χωρίς loadUsers()',
+          reason: 'Μετά τη μετονομασία το directoryProvider πρέπει να δείχνει το νέο όνομα τμήματος χωρίς loadUsers()',
         );
 
         container.dispose();
@@ -137,8 +136,7 @@ void main() {
         expect(
           label == null || !label.contains(kTestDepartmentName),
           isTrue,
-          reason:
-              'Μετά τη διαγραφή το κοινόχρηστο τηλέφωνο δεν πρέπει να δείχνει soft-deleted τμήμα (χωρίς loadUsers())',
+          reason: 'Μετά τη διαγραφή το κοινόχρηστο τηλέφωνο δεν πρέπει να δείχνει soft-deleted τμήμα (χωρίς loadUsers())',
         );
 
         container.dispose();
@@ -172,8 +170,7 @@ void main() {
         expect(
           _orphanPhoneDeptLabel(container, orphanPhone),
           contains(kTestDepartmentName),
-          reason:
-              'Μετά undoLastDelete το directoryProvider πρέπει να επαναφέρει το όνομα τμήματος χωρίς loadUsers()',
+          reason: 'Μετά undoLastDelete το directoryProvider πρέπει να επαναφέρει το όνομα τμήματος χωρίς loadUsers()',
         );
 
         container.dispose();
@@ -221,50 +218,46 @@ void main() {
       container.dispose();
     });
 
-    test(
-      'restoreDepartmentByName — επαναφορά soft-deleted τμήματος στον κατάλογο τηλεφώνων',
-      () async {
-        final container = await _container();
-        final deptId = await _seedDepartmentId();
-        const orphanPhone = '5555';
+    test('restoreDepartmentByName — επαναφορά soft-deleted τμήματος στον κατάλογο τηλεφώνων', () async {
+      final container = await _container();
+      final deptId = await _seedDepartmentId();
+      const orphanPhone = '5555';
 
-        await _insertOrphanPhone(orphanPhone, deptId);
-        await _preloadSiblingCatalogs(container);
+      await _insertOrphanPhone(orphanPhone, deptId);
+      await _preloadSiblingCatalogs(container);
 
-        final db = await DatabaseHelper.instance.database;
-        await db.update(
-          'departments',
-          {'is_deleted': 1},
-          where: 'id = ?',
-          whereArgs: [deptId],
-        );
+      final db = await DatabaseHelper.instance.database;
+      await db.update(
+        'departments',
+        {'is_deleted': 1},
+        where: 'id = ?',
+        whereArgs: [deptId],
+      );
 
-        await container.read(lookupServiceProvider.future);
-        await container.read(directoryProvider.notifier).loadUsers();
-        final labelAfterSoftDelete = _orphanPhoneDeptLabel(
-          container,
-          orphanPhone,
-        );
-        expect(
-          labelAfterSoftDelete == null ||
-              !labelAfterSoftDelete.contains(kTestDepartmentName),
-          isTrue,
-        );
+      await container.read(lookupServiceProvider.future);
+      await container.read(directoryProvider.notifier).loadUsers();
+      final labelAfterSoftDelete = _orphanPhoneDeptLabel(
+        container,
+        orphanPhone,
+      );
+      expect(
+        labelAfterSoftDelete == null ||
+            !labelAfterSoftDelete.contains(kTestDepartmentName),
+        isTrue,
+      );
 
-        await container
-            .read(departmentDirectoryProvider.notifier)
-            .restoreDepartmentByName(kTestDepartmentName);
+      await container
+          .read(departmentDirectoryProvider.notifier)
+          .restoreDepartmentByName(kTestDepartmentName);
 
-        expect(
-          _orphanPhoneDeptLabel(container, orphanPhone),
-          contains(kTestDepartmentName),
-          reason:
-              'Μετά restoreDepartmentByName το directoryProvider πρέπει να δείχνει το τμήμα χωρίς επιπλέον loadUsers()',
-        );
+      expect(
+        _orphanPhoneDeptLabel(container, orphanPhone),
+        contains(kTestDepartmentName),
+        reason: 'Μετά restoreDepartmentByName το directoryProvider πρέπει να δείχνει το τμήμα χωρίς επιπλέον loadUsers()',
+      );
 
-        container.dispose();
-      },
-    );
+      container.dispose();
+    });
 
     // Νέα εξωτερική μονάδα γεννιέται με πλάτος/ύψος ετικέτας 150/50 στη βάση.
     // Η αποθήκευσή της σβήνει τη θέση στον χάρτη — αλλά η αφετηρία της

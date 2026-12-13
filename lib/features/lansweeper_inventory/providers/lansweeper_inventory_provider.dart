@@ -8,17 +8,20 @@ import '../../directory/building_map/plan/providers/floor_plan_providers.dart';
 import '../../directory/providers/directory_cache_refresh.dart';
 import '../models/lansweeper_inventory_asset.dart';
 import '../models/lansweeper_inventory_finding.dart';
+import '../services/lansweeper_inventory_browse.dart';
 import '../services/lansweeper_inventory_crosscheck.dart';
 import '../services/lansweeper_inventory_importer.dart';
 import 'lansweeper_latest_inventory_provider.dart';
 
-/// Ό,τι δείχνει η οθόνη «Διασταύρωση με Lansweeper».
+/// Ό,τι δείχνει η οθόνη «Εξοπλισμός LANSweeper».
 class LansweeperInventoryState {
   const LansweeperInventoryState({
     this.loaded = false,
     this.loading = false,
     this.reports = const [],
     this.findings = const [],
+    this.rows = const [],
+    this.types = const [],
     this.reportUrl = LansweeperInventoryRepository.defaultReportUrl,
     this.loadError,
   });
@@ -31,6 +34,14 @@ class LansweeperInventoryState {
 
   /// Τα ευρήματα της σύγκρισης με την **πιο πρόσφατη** αναφορά.
   final List<LansweeperFinding> findings;
+
+  /// Οι γραμμές της οθόνης: κάθε συσκευή της πιο πρόσφατης αναφοράς, και ό,τι
+  /// δικό μας λείπει από αυτήν. Χτίζονται μία φορά ανά φόρτωση, ώστε η
+  /// αναζήτηση να τρέχει στη μνήμη σε κάθε πλήκτρο.
+  final List<LansweeperBrowseRow> rows;
+
+  /// Οι τύποι συσκευών της αναφοράς· κενό = δεν υπάρχει φίλτρο τύπου.
+  final List<String> types;
   final String reportUrl;
   final String? loadError;
 
@@ -56,6 +67,8 @@ class LansweeperInventoryState {
       loading: loading ?? this.loading,
       reports: reports ?? this.reports,
       findings: findings ?? this.findings,
+      rows: rows,
+      types: types,
       reportUrl: reportUrl ?? this.reportUrl,
       loadError: clearError ? null : (loadError ?? this.loadError),
     );
@@ -83,22 +96,33 @@ class LansweeperInventoryNotifier extends Notifier<LansweeperInventoryState> {
       final reports = await repo.listReports();
       final url = await repo.reportUrl();
       var findings = const <LansweeperFinding>[];
+      var rows = const <LansweeperBrowseRow>[];
+      var types = const <String>[];
       if (reports.isNotEmpty) {
         final assets = await repo.assetsOf(reports.first.id);
+        final subjects = lansweeperCheckSubjects(
+          equipment: await repo.equipmentRows(),
+          mapObjects: await repo.mapObjectRows(),
+        );
         findings = crossCheckLansweeperInventory(
-          subjects: lansweeperCheckSubjects(
-            equipment: await repo.equipmentRows(),
-            mapObjects: await repo.mapObjectRows(),
-          ),
+          subjects: subjects,
           index: LansweeperInventoryIndex(assets),
           kept: await repo.keptValues(),
         );
+        rows = buildLansweeperBrowseRows(
+          assets: assets,
+          subjects: subjects,
+          findings: findings,
+        );
+        types = lansweeperAssetTypes(assets);
       }
       if (!ref.mounted) return;
       state = LansweeperInventoryState(
         loaded: true,
         reports: reports,
         findings: findings,
+        rows: rows,
+        types: types,
         reportUrl: url,
       );
     } catch (error, stack) {
@@ -107,7 +131,7 @@ class LansweeperInventoryNotifier extends Notifier<LansweeperInventoryState> {
       state = state.copyWith(
         loaded: true,
         loading: false,
-        loadError: 'Η διασταύρωση δεν φορτώθηκε: $error',
+        loadError: 'Ο εξοπλισμός LANSweeper δεν φορτώθηκε: $error',
       );
     }
   }

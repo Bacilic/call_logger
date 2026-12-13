@@ -24,36 +24,33 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('ροή κλεισίματος AppShortcuts', () {
-    test(
-      'η ροή κλεισίματος εκτελεί τα βήματα με τη σωστή σειρά και τερματίζει τελευταία',
-      () async {
-        final order = <String>[];
-        var terminateCalled = false;
+    test('η ροή κλεισίματος εκτελεί τα βήματα με τη σωστή σειρά και τερματίζει τελευταία', () async {
+      final order = <String>[];
+      var terminateCalled = false;
 
-        final coordinator = ShutdownCoordinator(
-          persistWindowBounds: () async => order.add('persist'),
-          walCheckpoint: () async => order.add('wal'),
-          exitBackup: () async => order.add('backup'),
-          closeConnection: () async => order.add('closeDb'),
-          closeCrashLog: () async => order.add('crashLog'),
-          terminate: () {
-            terminateCalled = true;
-            order.add('terminate');
-          },
-        );
+      final coordinator = ShutdownCoordinator(
+        persistWindowBounds: () async => order.add('persist'),
+        walCheckpoint: () async => order.add('wal'),
+        exitBackup: () async => order.add('backup'),
+        closeConnection: () async => order.add('closeDb'),
+        closeCrashLog: () async => order.add('crashLog'),
+        terminate: () {
+          terminateCalled = true;
+          order.add('terminate');
+        },
+      );
 
-        await coordinator.run();
+      await coordinator.run();
 
-        expect(terminateCalled, isTrue);
-        expect(
-          order,
-          ['persist', 'wal', 'backup', 'closeDb', 'crashLog', 'terminate'],
-          reason: greekExpectMsg(
-            'Η σειρά των βημάτων τερματισμού είναι δεσμευτική',
-          ),
-        );
-      },
-    );
+      expect(terminateCalled, isTrue);
+      expect(
+        order,
+        ['persist', 'wal', 'backup', 'closeDb', 'crashLog', 'terminate'],
+        reason: greekExpectMsg(
+          'Η σειρά των βημάτων τερματισμού είναι δεσμευτική',
+        ),
+      );
+    });
 
     testWidgets(
       'AppShortcuts εμφανίζει οθόνη προόδου μετά τα 500 ms σε αργό κλείσιμο',

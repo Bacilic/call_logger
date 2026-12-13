@@ -249,9 +249,8 @@ Future<String?> _currentInstallReleaseDate(
 ) async {
   if (currentVersion == null) return null;
   try {
-    final entries = await ProviderScope.containerOf(
-      context,
-    ).read(changelogProvider.future);
+    final entries = await ProviderScope.containerOf(context)
+        .read(changelogProvider.future);
     for (final entry in entries) {
       if (entry.version == currentVersion) return entry.date;
     }

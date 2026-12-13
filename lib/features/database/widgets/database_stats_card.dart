@@ -56,9 +56,9 @@ class DatabaseStatsCard extends StatelessWidget {
 
     final backupText = stats != null
         ? (stats.lastBackupTime != null
-              ? DateFormat.yMMMd(
-                  'el',
-                ).add_Hm().format(stats.lastBackupTime!.toLocal())
+              ? DateFormat.yMMMd('el')
+                    .add_Hm()
+                    .format(stats.lastBackupTime!.toLocal())
               : 'Δεν έχει γίνει ακόμα')
         : (statsAsync.isLoading ? '…' : '—');
 

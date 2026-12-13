@@ -1,8 +1,6 @@
 /// Σταθερή ενέργεια audit για συσχέτιση από κλήση.
 const String kAuditCallAssociationAction = 'συσχέτιση από κλήση';
 
-const String _kLegacyCallAssociationActionPrefix = 'συσχέτιση από κλήση:';
-
 /// Χωριστή ενέργεια και γραμμή λεπτομερειών για νέες εγγραφές «συσχέτιση από κλήση».
 ({String action, String? detailsLine}) buildAuditCallAssociationEntry({
   String? userPart,
@@ -35,29 +33,4 @@ String mergeAuditCallAssociationDetails({
     return assoc;
   }
   return '$assoc · $exist';
-}
-
-/// Κανονικοποίηση παλιάς γραμμής audit με ουρά στην ενέργεια (idempotent).
-({String action, String? details})? normalizeLegacyCallAssociationAuditRow({
-  required String action,
-  String? details,
-}) {
-  final trimmed = action.trim();
-  if (trimmed == kAuditCallAssociationAction) {
-    return null;
-  }
-  if (!trimmed.startsWith(_kLegacyCallAssociationActionPrefix)) {
-    return null;
-  }
-  final tail = trimmed
-      .substring(_kLegacyCallAssociationActionPrefix.length)
-      .trim();
-  final merged = mergeAuditCallAssociationDetails(
-    associationDetails: tail.isEmpty ? null : tail,
-    existingDetails: details,
-  );
-  return (
-    action: kAuditCallAssociationAction,
-    details: merged.isEmpty ? null : merged,
-  );
 }

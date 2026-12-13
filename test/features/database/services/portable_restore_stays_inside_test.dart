@@ -81,12 +81,13 @@ void main() {
   }
 
   /// Κάθε αρχείο που γράφτηκε οπουδήποτε μέσα στον δοκιμαστικό χώρο.
-  List<String> filesWritten() => sandbox
-      .listSync(recursive: true)
-      .whereType<File>()
-      .map((f) => p.relative(f.path, from: sandbox.path))
-      .toList()
-    ..sort();
+  List<String> filesWritten() =>
+      sandbox
+          .listSync(recursive: true)
+          .whereType<File>()
+          .map((f) => p.relative(f.path, from: sandbox.path))
+          .toList()
+        ..sort();
 
   test('κανένα τεστ δεν γράφει έξω από τον δοκιμαστικό χώρο', () {
     // Φύλακας του ίδιου του τεστ: αν η δικλείδα σπάσει ξανά, θέλουμε να το
@@ -122,10 +123,7 @@ void main() {
     );
 
     expect(outcome.dictionaryFilesCopied, 1);
-    expect(
-      File(p.join(dictRoot, 'ιατρικά', 'όροι.txt')).existsSync(),
-      isTrue,
-    );
+    expect(File(p.join(dictRoot, 'ιατρικά', 'όροι.txt')).existsSync(), isTrue);
   });
 
   group('διαδρομές διαφυγής', () {
@@ -148,16 +146,12 @@ void main() {
     });
 
     test('πολλά βήματα προς τα πάνω ούτε αυτά', () async {
-      await restore(
-        archiveWith({'maps_images/../../../ΡΙΖΑ.txt': 'διαφυγή'}),
-      );
+      await restore(archiveWith({'maps_images/../../../ΡΙΖΑ.txt': 'διαφυγή'}));
       expect(filesWritten(), isEmpty);
     });
 
     test('ανάποδη κάθετος των Windows δεν παρακάμπτει τον έλεγχο', () async {
-      await restore(
-        archiveWith({r'maps_images\..\ΑΠΟΔΕΙΞΗ.txt': 'διαφυγή'}),
-      );
+      await restore(archiveWith({r'maps_images\..\ΑΠΟΔΕΙΞΗ.txt': 'διαφυγή'}));
       expect(filesWritten(), isEmpty);
     });
 

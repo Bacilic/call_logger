@@ -1,4 +1,5 @@
 import '../../../core/utils/count_phrase.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -13,8 +14,9 @@ import 'backup_zip_health.dart';
 import 'backup_zip_manifest.dart';
 
 /// Προφίλ αρχείου βάσης (προεπιλογή: [profileDatabaseFile]).
-typedef DatabaseFileProfiler =
-    Future<DatabaseFileProfile> Function(String path);
+typedef DatabaseFileProfiler = Future<DatabaseFileProfile> Function(
+  String path,
+);
 
 /// Προεπιλεγμένο ανώτατο πλήθος υποψηφίων που προφιλάρονται ανά απογραφή.
 const int kBackupZipMaxCandidatesToCheck = 20;
@@ -512,6 +514,18 @@ void _classifyProfiledCandidate({
           displayName: displayName,
           sizeBytes: sizeBytes,
           reason: 'βάση Λάμπας',
+        ),
+      );
+      return;
+    case DatabaseFileKind.legacyCallLogger:
+      rejected.add(
+        BackupZipRejectedCandidate(
+          entryName: entryName,
+          displayName: displayName,
+          sizeBytes: sizeBytes,
+          reason:
+              'αντίγραφο από πριν την εφαρμογή 1.0 — μετατρέπεται με το '
+              'εργαλείο μετατροπής',
         ),
       );
       return;

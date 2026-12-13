@@ -23,7 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const String _kNotOnMapMessage = 'Δεν υπάρχει το τμήμα στο χάρτη';
+const String _kNotOnMapMessage = 'Το τμήμα δεν υπάρχει στον χάρτη';
 const int _kDeptId = 7;
 
 DepartmentModel _department({required bool mapped}) {

@@ -33,6 +33,7 @@ import '../../../../../core/services/lansweeper_asset_page.dart';
 import '../../../../../core/widgets/quick_call_fab.dart';
 import '../../../../../core/database/database_helper.dart';
 import '../../../../../core/database/department_repository.dart';
+import '../../../../../core/database/floor_plan_audit_repository.dart';
 import '../../../../../core/database/floor_plan_objects_repository.dart';
 import '../../../../../core/database/floor_plan_placements_repository.dart';
 import '../../../../../core/database/floor_plan_ports_repository.dart';
@@ -60,6 +61,7 @@ import '../floor_plan_rooms.dart';
 import '../floor_plan_select_interaction.dart';
 import '../floor_plan_selection.dart';
 import '../floor_plan_view_transform.dart';
+import '../services/floor_plan_audit_recorder.dart';
 import '../services/floor_plan_catalog.dart';
 import '../widgets/floor_plan_activation_dialog.dart';
 import '../services/floor_plan_drawing_preferences.dart';
@@ -126,6 +128,7 @@ Future<void> openFloorPlanEditor(
           objectsRepository: FloorPlanObjectsRepository(db),
           placementsRepository: FloorPlanPlacementsRepository(db),
           portsRepository: FloorPlanPortsRepository(db),
+          auditRepository: FloorPlanAuditRepository(db),
           catalog: DatabaseFloorPlanCatalog(
             departmentRepository: DepartmentRepository(db),
             buildingMapRepository: maps,
@@ -169,6 +172,7 @@ class FloorPlanEditorScreen extends StatefulWidget {
     this.objectsRepository,
     this.placementsRepository,
     this.portsRepository,
+    this.auditRepository,
     this.quickCallButton,
   });
 
@@ -186,6 +190,9 @@ class FloorPlanEditorScreen extends StatefulWidget {
 
   /// Οι θύρες· χωρίς αυτό η σχεδίαση δεν δείχνει θύρες.
   final FloorPlanPortsRepository? portsRepository;
+
+  /// Το Ιστορικό του ορόφου· χωρίς αυτό η σχεδίαση δεν αφήνει ίχνος.
+  final FloorPlanAuditRepository? auditRepository;
   final FloorPlanCatalog catalog;
 
   /// Ο όροφος μόλις πέρασε στον νέο χάρτη.
@@ -234,6 +241,13 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
   /// Το ανώτατο μήκος τοίχου/επίπλου του χρήστη, σε μέτρα.
   double _maxLengthMeters = kFloorPlanDefaultMaxLengthMeters;
 
+  /// Το ελάχιστο πλάτος πόρτας του χρήστη, σε εκατοστά — το κρατά ο
+  /// ελεγκτής, που το χρειάζεται και στην αλλαγή μεγέθους.
+  void _setMinDoorWidth(double cm) {
+    setState(() => _controller.minDoorWidthCm = cm);
+    FloorPlanMinDoorWidthPreference.write(cm).catchError((_) {});
+  }
+
   void _setMaxLength(double meters) {
     setState(() => _maxLengthMeters = meters);
     FloorPlanMaxLengthPreference.write(meters).catchError((_) {});
@@ -280,7 +294,11 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
 
   FloorPlanSegment? _openingWall;
   Offset? _openingDragStart;
-  ({double start, double end})? _openingRange;
+
+  /// Τα ανοίγματα που θα γίνουν αν αφεθεί τώρα το ποντίκι — ένα ανά τοίχο
+  /// του σημείου (διπλός τοίχος = δύο).
+  List<({FloorPlanSegment wall, double start, double end})> _openingCuts =
+      const [];
 
   Offset? _measureStart;
   Offset? _measureEnd;
@@ -402,6 +420,16 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
 
   double get _floorRotation => widget.floor.rotationDegrees * math.pi / 180;
 
+  late final FloorPlanAuditRecorder? _audit = switch (widget.auditRepository) {
+    final repository? => FloorPlanAuditRecorder(
+      repository: repository,
+      floorId: widget.floor.id,
+      floorLabel: widget.floor.label,
+      onError: _showMessage,
+    ),
+    null => null,
+  };
+
   @override
   void initState() {
     super.initState();
@@ -412,6 +440,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
       placementsRepository: widget.placementsRepository,
       portsRepository: widget.portsRepository,
       onError: _showMessage,
+      auditRecorder: _audit,
     )..addListener(_onControllerChanged);
     _loadAndRestoreTool();
     _loadDepartments();
@@ -424,6 +453,9 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     });
     FloorPlanMaxLengthPreference.read().then((meters) {
       if (mounted) setState(() => _maxLengthMeters = meters);
+    });
+    FloorPlanMinDoorWidthPreference.read().then((cm) {
+      if (mounted) setState(() => _controller.minDoorWidthCm = cm);
     });
   }
 
@@ -584,6 +616,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
     // αποτύχει στη μέση, ο όροφος δεν μένει χωρίς κανέναν χάρτη.
     try {
       await widget.repository.setActive(widget.floor.id);
+      _audit?.floorActivated();
     } catch (e) {
       // Τίποτα δεν άλλαξε: ούτε ειδοποίηση του χάρτη ούτε μήνυμα επιτυχίας,
       // που θα κάλυπτε το λάθος.
@@ -805,7 +838,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
         } else {
           _openingWall = wall;
           _openingDragStart = world;
-          _openingRange = null;
+          _openingCuts = const [];
         }
       case FloorPlanTool.calibrate:
         if (_controller.patternImage == null) {
@@ -856,7 +889,15 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
         final wall = _openingWall;
         final start = _openingDragStart;
         if (wall != null && start != null) {
-          setState(() => _openingRange = openingFromDrag(wall, start, world));
+          setState(
+            () => _openingCuts = doorFromDrag(
+              wall,
+              _controller.wallSegments,
+              start,
+              world,
+              minWidthCm: _controller.minDoorWidthCm,
+            ),
+          );
         }
       case FloorPlanTool.calibrate:
         if (_measureStart != null) setState(() => _measureEnd = world);
@@ -930,14 +971,26 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
         if (!wasDrag && armed != null) await _placeEntry(armed, world);
       case FloorPlanTool.opening:
         final wall = _openingWall;
-        final range = _openingRange;
+        final start = _openingDragStart;
+        // Και σκέτο κλικ στον τοίχο: πόρτα με το ελάχιστο πλάτος.
+        final cuts = wall == null || start == null
+            ? const <({FloorPlanSegment wall, double start, double end})>[]
+            : doorFromDrag(
+                wall,
+                _controller.wallSegments,
+                start,
+                wasDrag ? world : start,
+                minWidthCm: _controller.minDoorWidthCm,
+              );
         _openingWall = null;
         _openingDragStart = null;
-        _openingRange = null;
+        _openingCuts = const [];
         setState(() {});
-        if (wall?.id != null && range != null) {
-          await _controller.addOpening(wall!.id!, range.start, range.end);
-        }
+        await _controller.addOpenings([
+          for (final c in cuts)
+            if (c.wall.id case final id?)
+              (wallId: id, start: c.start, end: c.end),
+        ]);
       case FloorPlanTool.calibrate:
         final a = _measureStart;
         final b = _measureEnd;
@@ -2687,6 +2740,8 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
             onChanged: _setAids,
             maxLengthMeters: _maxLengthMeters,
             onMaxLengthChanged: _setMaxLength,
+            minDoorWidthCm: _controller.minDoorWidthCm,
+            onMinDoorWidthChanged: _setMinDoorWidth,
             layersPerFloor: _layers.perFloor,
             onLayersPerFloorChanged: (v) =>
                 _applyLayers(_layers.withPerFloor(v)),
@@ -3024,10 +3079,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
                 ),
         );
       case FloorPlanTool.opening:
-        return FloorPlanOverlay(
-          openingWall: _openingWall,
-          openingRange: _openingRange,
-        );
+        return FloorPlanOverlay(openingCuts: _openingCuts);
       case FloorPlanTool.calibrate:
         return FloorPlanOverlay(
           measureStart: _measureStart,
@@ -3069,6 +3121,7 @@ class _FloorPlanEditorScreenState extends State<FloorPlanEditorScreen> {
           resizeHandlesScreen: [
             ..._select.resizeHandles(view),
             ..._select.wallEndHandles(view),
+            ..._select.openingEndHandles(view),
           ],
           lengthStart: wallDrag?.wall.points[0],
           lengthEnd: wallDrag?.wall.points[1],

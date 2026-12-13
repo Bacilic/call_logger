@@ -34,9 +34,9 @@ String formatInlineSolutionSteps(String text) {
   final stepStarts = <int>[first.start == 0 ? 0 : first.start + 1];
 
   for (var n = 2; ; n++) {
-    final next = RegExp(
-      '\\s+$n[.)]\\s+',
-    ).allMatches(trimmed, stepStarts.last + 2).firstOrNull;
+    final next = RegExp('\\s+$n[.)]\\s+')
+        .allMatches(trimmed, stepStarts.last + 2)
+        .firstOrNull;
     if (next == null) break;
     stepStarts.add(next.start + next.group(0)!.indexOf('$n'));
   }

@@ -109,7 +109,7 @@ class TaskPersonChip extends StatelessWidget {
       onAssign == null
           ? 'Υπεύθυνος$_disabledNote'
           : 'Υπεύθυνος$_disabledNote — κλικ για αλλαγή ανάθεσης',
-    TaskPersonRole.creator => 'Δημιουργός της εκκρεμότητας$_disabledNote',
+    TaskPersonRole.creator => 'Δημιούργησε την εκκρεμότητα$_disabledNote',
     TaskPersonRole.closer => 'Ολοκλήρωσε την εκκρεμότητα$_disabledNote',
   };
 

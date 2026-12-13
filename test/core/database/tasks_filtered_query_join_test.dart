@@ -262,5 +262,111 @@ void main() {
         reason: 'getTasksForCall',
       );
     });
+
+    // Φίλτρο κατηγορίας (απόφαση Διευθυντή 09/12/2026): πολλές μαζί, και
+    // «Χωρίς κατηγορία». Οι κλήσεις έχουν ομώνυμη στήλη `category_id`.
+    group('φίλτρο κατηγορίας', () {
+      Future<int> withCategory(String title, int? id, String? name) =>
+          repo.createTask(
+            Task(
+              title: title,
+              dueDate: DateTime.now().toIso8601String(),
+              status: 'open',
+              categoryId: id,
+              categoryText: name,
+            ),
+          );
+
+      Future<Set<String>> titlesFor(TaskCategoryFilter category) async => {
+        for (final t in await repo.getFilteredTasks(
+          TaskFilter(category: category),
+        ))
+          t.title,
+      };
+
+      setUp(() async {
+        await withCategory('Medico 1', 901, 'Medico');
+        await withCategory('Nexus 1', 902, 'Nexus');
+        await withCategory('Word 1', 903, 'Word');
+      });
+
+      test('μία κατηγορία δείχνει μόνο τις δικές της', () async {
+        expect(await titlesFor(const TaskCategoryFilter(ids: {901})), {
+          'Medico 1',
+        });
+      });
+
+      test('πολλές μαζί δείχνουν όλες όσες ταιριάζουν', () async {
+        expect(await titlesFor(const TaskCategoryFilter(ids: {901, 902})), {
+          'Medico 1',
+          'Nexus 1',
+        });
+      });
+
+      test(
+        '«Χωρίς κατηγορία» δείχνει όσες δεν έχουν, και συνδυάζεται',
+        () async {
+          expect(
+            await titlesFor(const TaskCategoryFilter(uncategorized: true)),
+            {'Από κλήση με αίτημα', 'Αυτόνομη'},
+          );
+          expect(
+            await titlesFor(
+              const TaskCategoryFilter(ids: {903}, uncategorized: true),
+            ),
+            {'Από κλήση με αίτημα', 'Αυτόνομη', 'Word 1'},
+          );
+        },
+      );
+
+      test(
+        'οι επιλογές του φίλτρου είναι οι κατηγορίες που έχουν εκκρεμότητες',
+        () async {
+          final options = await repo.getTaskCategoryOptions();
+          expect(options.map((o) => o.name), ['Medico', 'Nexus', 'Word']);
+          expect(await repo.hasUncategorizedTasks(), isTrue);
+        },
+      );
+
+      test('η εκκρεμότητα από κλήση κρατά την κατηγορία της κλήσης', () async {
+        final id = await repo.createFromCall(
+          callerName: null,
+          description: 'Δεν ανοίγει το Nexus',
+          callDate: DateTime.now(),
+          categoryName: 'Nexus',
+          categoryId: 902,
+          categoryText: 'Nexus',
+        );
+
+        final task = await repo.getTaskById(id);
+        expect(task!.categoryId, 902);
+        expect(task.categoryLabel, 'Nexus');
+      });
+
+      test('η αφαίρεση κατηγορίας από τη φόρμα γράφεται', () async {
+        final id = await withCategory('Θα αδειάσει', 901, 'Medico');
+        final stored = (await repo.getTaskById(id))!;
+
+        await repo.updateTask(
+          stored.withFormValues(
+            title: stored.title,
+            description: stored.description,
+            dueDate: stored.dueDate,
+            priority: stored.priority,
+            callerId: stored.callerId,
+            userText: stored.userText,
+            phoneText: stored.phoneText,
+            departmentText: stored.departmentText,
+            equipmentText: stored.equipmentText,
+            categoryId: null,
+            categoryText: null,
+          ),
+        );
+
+        final after = (await repo.getTaskById(id))!;
+        expect(after.categoryId, isNull);
+        expect(after.categoryLabel, isNull);
+      });
+    });
   });
 }

@@ -18,69 +18,69 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
-typedef _RegConnectNative =
-    Int32 Function(Pointer<Utf16> machine, IntPtr key, Pointer<IntPtr> result);
-typedef _RegConnectDart =
-    int Function(Pointer<Utf16> machine, int key, Pointer<IntPtr> result);
+typedef _RegConnectNative = Int32 Function(
+  Pointer<Utf16> machine,
+  IntPtr key,
+  Pointer<IntPtr> result,
+);
+typedef _RegConnectDart = int Function(
+  Pointer<Utf16> machine,
+  int key,
+  Pointer<IntPtr> result,
+);
 
-typedef _RegOpenKeyExNative =
-    Int32 Function(
-      IntPtr key,
-      Pointer<Utf16> subKey,
-      Uint32 options,
-      Uint32 desired,
-      Pointer<IntPtr> result,
-    );
-typedef _RegOpenKeyExDart =
-    int Function(
-      int key,
-      Pointer<Utf16> subKey,
-      int options,
-      int desired,
-      Pointer<IntPtr> result,
-    );
+typedef _RegOpenKeyExNative = Int32 Function(
+  IntPtr key,
+  Pointer<Utf16> subKey,
+  Uint32 options,
+  Uint32 desired,
+  Pointer<IntPtr> result,
+);
+typedef _RegOpenKeyExDart = int Function(
+  int key,
+  Pointer<Utf16> subKey,
+  int options,
+  int desired,
+  Pointer<IntPtr> result,
+);
 
-typedef _RegEnumKeyExNative =
-    Int32 Function(
-      IntPtr key,
-      Uint32 index,
-      Pointer<Utf16> name,
-      Pointer<Uint32> nameLen,
-      Pointer<Uint32> reserved,
-      Pointer<Utf16> className,
-      Pointer<Uint32> classLen,
-      Pointer<NativeType> lastWrite,
-    );
-typedef _RegEnumKeyExDart =
-    int Function(
-      int key,
-      int index,
-      Pointer<Utf16> name,
-      Pointer<Uint32> nameLen,
-      Pointer<Uint32> reserved,
-      Pointer<Utf16> className,
-      Pointer<Uint32> classLen,
-      Pointer<NativeType> lastWrite,
-    );
+typedef _RegEnumKeyExNative = Int32 Function(
+  IntPtr key,
+  Uint32 index,
+  Pointer<Utf16> name,
+  Pointer<Uint32> nameLen,
+  Pointer<Uint32> reserved,
+  Pointer<Utf16> className,
+  Pointer<Uint32> classLen,
+  Pointer<NativeType> lastWrite,
+);
+typedef _RegEnumKeyExDart = int Function(
+  int key,
+  int index,
+  Pointer<Utf16> name,
+  Pointer<Uint32> nameLen,
+  Pointer<Uint32> reserved,
+  Pointer<Utf16> className,
+  Pointer<Uint32> classLen,
+  Pointer<NativeType> lastWrite,
+);
 
-typedef _RegQueryValueExNative =
-    Int32 Function(
-      IntPtr key,
-      Pointer<Utf16> valueName,
-      Pointer<Uint32> reserved,
-      Pointer<Uint32> type,
-      Pointer<Uint8> data,
-      Pointer<Uint32> dataLen,
-    );
-typedef _RegQueryValueExDart =
-    int Function(
-      int key,
-      Pointer<Utf16> valueName,
-      Pointer<Uint32> reserved,
-      Pointer<Uint32> type,
-      Pointer<Uint8> data,
-      Pointer<Uint32> dataLen,
-    );
+typedef _RegQueryValueExNative = Int32 Function(
+  IntPtr key,
+  Pointer<Utf16> valueName,
+  Pointer<Uint32> reserved,
+  Pointer<Uint32> type,
+  Pointer<Uint8> data,
+  Pointer<Uint32> dataLen,
+);
+typedef _RegQueryValueExDart = int Function(
+  int key,
+  Pointer<Utf16> valueName,
+  Pointer<Uint32> reserved,
+  Pointer<Uint32> type,
+  Pointer<Uint8> data,
+  Pointer<Uint32> dataLen,
+);
 
 typedef _RegCloseKeyNative = Int32 Function(IntPtr key);
 typedef _RegCloseKeyDart = int Function(int key);

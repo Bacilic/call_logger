@@ -9,6 +9,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα συμπεριφοράς integrity πριν από Φάση Γ.3β (IntegrityService).
 void main() {
   group('Integrity behavior — lock πριν εξαγωγή', () {
@@ -49,7 +51,7 @@ void main() {
     Future<List<Map<String, dynamic>>> integrityAuditRows() => db.query(
       'audit_log',
       where: 'action = ?',
-      whereArgs: [DatabaseHelper.auditActionIntegrityFix],
+      whereArgs: [kAuditActionIntegrityFix],
       orderBy: 'id ASC',
     );
 
@@ -111,7 +113,7 @@ void main() {
 
         final audits = await integrityAuditRows();
         expect(audits, hasLength(1));
-        expect(audits.single['action'], DatabaseHelper.auditActionIntegrityFix);
+        expect(audits.single['action'], kAuditActionIntegrityFix);
         expect(audits.single['user_performing'], 'Tester Integrity');
         expect(audits.single['entity_type'], AuditEntityTypes.phone);
         expect(audits.single['entity_id'], phoneId);
@@ -317,7 +319,7 @@ void main() {
         final deleteAudits = await db.query(
           'audit_log',
           where: 'action = ? AND entity_id = ?',
-          whereArgs: [DatabaseHelper.auditActionDelete, userId],
+          whereArgs: [kAuditActionDelete, userId],
         );
         expect(deleteAudits, hasLength(1));
       },
@@ -522,7 +524,7 @@ void main() {
       final audits = await db.query(
         'audit_log',
         where: 'action = ? AND entity_id = ?',
-        whereArgs: [DatabaseHelper.auditActionDelete, taskId],
+        whereArgs: [kAuditActionDelete, taskId],
       );
       expect(audits, hasLength(1));
       expect(audits.single['entity_type'], AuditEntityTypes.task);

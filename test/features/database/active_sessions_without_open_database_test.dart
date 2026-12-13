@@ -107,9 +107,8 @@ void main() {
   });
 
   test('αλλοιωμένο ίχνος αγνοείται, τα υγιή διαβάζονται', () async {
-    await File(
-      p.join(logs.path, 'session_XALASMENO.lock'),
-    ).writeAsString('δεν είναι JSON');
+    await File(p.join(logs.path, 'session_XALASMENO.lock'))
+        .writeAsString('δεν είναι JSON');
     await writeMark(
       'session_POPINIO.lock',
       station: 'POPINIO',

@@ -299,7 +299,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
 
     if (isPendingDeleteSelf) {
       card = CompactTooltip(
-        message: 'Εκκρεμεί η διαγραφή· πατήστε «Αναίρεση» στο μήνυμα κάτω για επαναφορά',
+        message: 'Εκκρεμεί η διαγραφή· πάτησε «Αναίρεση» στο μήνυμα κάτω για επαναφορά',
         child: AbsorbPointer(
           absorbing: true,
           child: Opacity(opacity: 0.5, child: card),
@@ -340,7 +340,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
         builder: (titleHandle) => AlertDialog(
           title: titleHandle,
           content: const Text(
-            'Η εγγραφή ενημερώθηκε. Θέλετε να κλείσει η εκκρεμότητα;',
+            'Η εγγραφή ενημερώθηκε. Θέλεις να κλείσει η εκκρεμότητα;',
           ),
           actions: [
             TextButton(
@@ -364,7 +364,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
     if (id == null) return;
     final notes = task.solutionNotes?.trim().isNotEmpty == true
         ? task.solutionNotes!.trim()
-        : 'Κλείσιμο μετά από επιτυχή επεξεργασία οντότητας';
+        : 'Κλείσιμο μετά την επεξεργασία των στοιχείων';
     try {
       final closed = await saveTaskGuarded(
         context,
@@ -377,7 +377,7 @@ class _TaskCardState extends ConsumerState<TaskCard> {
       );
       if (!mounted || !closed) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Εκκρεμότητα ολοκληρώθηκε.')),
+        const SnackBar(content: Text('Η εκκρεμότητα ολοκληρώθηκε')),
       );
     } on TaskSaveException catch (e) {
       if (!mounted) return;

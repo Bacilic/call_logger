@@ -17,8 +17,9 @@ const Duration _kBackupHealthRefreshInterval = Duration(seconds: 30);
 
 /// Πόσες αλλαγές είναι αφύλακτες αυτή τη στιγμή — εισαγόμενο ώστε τα τεστ να
 /// μη χρειάζονται πραγματική βάση (ο εικονικός χρόνος δεν κινεί FFI).
-typedef BackupPendingChangesLoader =
-    Future<int> Function(DatabaseBackupSettings settings);
+typedef BackupPendingChangesLoader = Future<int> Function(
+  DatabaseBackupSettings settings,
+);
 
 /// Οι γραμμές υγείας αντιγράφων της κάρτας «Στατιστικά Βάσης» — ορατές σε
 /// ΟΛΟΥΣ: αφύλακτες αλλαγές και επόμενο αντίγραφο για όποιον τα χειρίζεται,

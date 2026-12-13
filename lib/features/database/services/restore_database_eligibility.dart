@@ -118,6 +118,10 @@ RestoreDatabaseVerdict judgeBackupDatabase(
       return const RestoreDatabaseVerdict.blocked(
         'Είναι η βάση της Λάμπας, όχι της Καταγραφής Κλήσεων.',
       );
+    case DatabaseFileKind.legacyCallLogger:
+      return RestoreDatabaseVerdict.blocked(
+        legacyGenerationDatabaseReason(profile.userVersion),
+      );
     case DatabaseFileKind.hybrid:
       return const RestoreDatabaseVerdict.blocked(
         'Ανακατεμένο σχήμα Καταγραφής και Λάμπας — δεν χρησιμεύει σε καμία '

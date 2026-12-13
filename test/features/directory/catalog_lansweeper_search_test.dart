@@ -66,13 +66,11 @@ Future<void> _seedLansweeperEquipment() async {
   );
   await db.insert('equipment', {
     'code_equipment': _kAutoNamedCode,
-    'type': 'Υπολογιστής',
     'lansweeper_asset_name': null,
     'is_deleted': 0,
   });
   await db.insert('equipment', {
     'code_equipment': _kStoredNameCode,
-    'type': 'Υπολογιστής',
     'lansweeper_asset_name': _kStoredAssetName,
     'is_deleted': 0,
   });

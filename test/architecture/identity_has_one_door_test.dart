@@ -155,9 +155,8 @@ void main() {
 
   test('η εξαίρεση ανανεώνει τον ΙΔΙΟ, δεν βάζει άλλον στη θέση του', () {
     for (final relative in _refreshOnlyPaths) {
-      final source = File(
-        p.join(projectRoot.path, relative),
-      ).readAsStringSync();
+      final source = File(p.join(projectRoot.path, relative))
+          .readAsStringSync();
       expect(
         _sameIdGuard.hasMatch(source),
         isTrue,

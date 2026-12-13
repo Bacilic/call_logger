@@ -82,8 +82,7 @@ void main() {
       action: 'ΕΠΙΔΙΟΡΘΩΣΗ ΑΚΕΡΑΙΟΤΗΤΑΣ',
       entityType: 'user',
       entityName: 'Ελένη Ψαρά',
-      oldValuesJson:
-          '{"department_id":990101,"department_label":"Τμήμα ID 990101 [Ανύπαρκτο]"}',
+      oldValuesJson: '{"department_id":990101,"department_label":"Τμήμα ID 990101 [Ανύπαρκτο]"}',
       newValuesJson: '{"department_id":7,"department_label":"Αιμοδοσία"}',
     );
     final lines = formatter.describeChanges(row);

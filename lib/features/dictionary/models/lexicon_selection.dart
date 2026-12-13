@@ -49,9 +49,8 @@ class LexiconSelection {
     if (targetIndex < 0 || anchorIndex < 0) return toggle(target);
     final from = anchorIndex < targetIndex ? anchorIndex : targetIndex;
     final to = anchorIndex < targetIndex ? targetIndex : anchorIndex;
-    return addAll(
-      visible.sublist(from, to + 1),
-    )._withAnchor(lexiconRowKey(target));
+    return addAll(visible.sublist(from, to + 1))
+        ._withAnchor(lexiconRowKey(target));
   }
 
   /// Προσθέτει όσες λείπουν, χωρίς να αλλάξει τη σειρά των υπαρχουσών.

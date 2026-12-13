@@ -11,6 +11,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα συμπεριφοράς κοινών βοηθών DirectorySupport πριν από Φάση Γ.0.
 void main() {
   group('DirectorySupport helpers — lock πριν εξαγωγή', () {
@@ -65,49 +67,46 @@ void main() {
       });
     }
 
-    test(
-      'audit performing user: setSetting + ενέργεια audit → σωστό user_performing',
-      () async {
-        const performer = 'Χρήστης Δοκιμής Audit';
-        activateTestOperator(performer);
+    test('audit performing user: setSetting + ενέργεια audit → σωστό user_performing', () async {
+      const performer = 'Χρήστης Δοκιμής Audit';
+      activateTestOperator(performer);
 
-        const phoneNumber = '2345999901';
-        final userId = await users.insertUser(
-          firstName: 'Audit',
-          lastName: 'Performer',
-          phones: [phoneNumber],
-          skipPhonePolicyValidation: true,
-        );
+      const phoneNumber = '2345999901';
+      final userId = await users.insertUser(
+        firstName: 'Audit',
+        lastName: 'Performer',
+        phones: [phoneNumber],
+        skipPhonePolicyValidation: true,
+      );
 
-        final rows = await db.query(
-          'audit_log',
-          where: 'user_performing = ?',
-          whereArgs: [performer],
-        );
-        expect(rows, isNotEmpty);
-        expect(
-          rows.any((r) => r['entity_type'] == AuditEntityTypes.user),
-          isTrue,
-          reason: 'αναμενόταν audit εγγραφής χρήστη με σωστό user_performing',
-        );
+      final rows = await db.query(
+        'audit_log',
+        where: 'user_performing = ?',
+        whereArgs: [performer],
+      );
+      expect(rows, isNotEmpty);
+      expect(
+        rows.any((r) => r['entity_type'] == AuditEntityTypes.user),
+        isTrue,
+        reason: 'αναμενόταν audit εγγραφής χρήστη με σωστό user_performing',
+      );
 
-        await db.delete('audit_log');
-        await users.updateUser(
-          userId,
-          {'notes': 'δοκιμή'},
-          skipPhonePolicyValidation: true,
-          expected: null,
-        );
+      await db.delete('audit_log');
+      await users.updateUser(
+        userId,
+        {'notes': 'δοκιμή'},
+        skipPhonePolicyValidation: true,
+        expected: null,
+      );
 
-        final updateRows = await db.query(
-          'audit_log',
-          where: 'user_performing = ? AND action = ?',
-          whereArgs: [performer, AuditActions.modifyUser],
-        );
-        expect(updateRows, hasLength(1));
-        expect(updateRows.single['entity_id'], userId);
-      },
-    );
+      final updateRows = await db.query(
+        'audit_log',
+        where: 'user_performing = ? AND action = ?',
+        whereArgs: [performer, AuditActions.modifyUser],
+      );
+      expect(updateRows, hasLength(1));
+      expect(updateRows.single['entity_id'], userId);
+    });
 
     test(
       'replaceUserPhones: υπάρχων + νέος αριθμός → χωρίς διπλότυπο phones',
@@ -206,48 +205,41 @@ void main() {
         ],
       );
       expect(rows, hasLength(1));
-      expect(rows.single['action'], DatabaseHelper.auditActionDelete);
+      expect(rows.single['action'], kAuditActionDelete);
       expect(rows.single['entity_name'], 'Unlink Equipment');
     });
 
-    test(
-      'department audit snapshot: updatePhoneDepartment → σωστά old/new department',
-      () async {
-        const phoneNumber = '2310999905';
-        final oldDeptId = await insertDepartment('Παλιό Τμήμα Snapshot');
-        final newDeptId = await insertDepartment('Νέο Τμήμα Snapshot');
+    test('department audit snapshot: updatePhoneDepartment → σωστά old/new department', () async {
+      const phoneNumber = '2310999905';
+      final oldDeptId = await insertDepartment('Παλιό Τμήμα Snapshot');
+      final newDeptId = await insertDepartment('Νέο Τμήμα Snapshot');
 
-        final phoneId = await db.insert('phones', {
-          'number': phoneNumber,
-          'department_id': oldDeptId,
-          'is_deleted': 0,
-        });
-        await db.insert('department_phones', {
-          'department_id': oldDeptId,
-          'phone_id': phoneId,
-        });
+      final phoneId = await db.insert('phones', {
+        'number': phoneNumber,
+        'department_id': oldDeptId,
+        'is_deleted': 0,
+      });
+      await db.insert('department_phones', {
+        'department_id': oldDeptId,
+        'phone_id': phoneId,
+      });
 
-        await db.delete('audit_log');
-        await phones.updatePhoneDepartment(phoneNumber, newDeptId);
+      await db.delete('audit_log');
+      await phones.updatePhoneDepartment(phoneNumber, newDeptId);
 
-        final rows = await db.query(
-          'audit_log',
-          where: 'entity_type = ? AND entity_id = ? AND action = ?',
-          whereArgs: [
-            AuditEntityTypes.phone,
-            phoneId,
-            AuditActions.modifyPhone,
-          ],
-        );
-        expect(rows, hasLength(1));
+      final rows = await db.query(
+        'audit_log',
+        where: 'entity_type = ? AND entity_id = ? AND action = ?',
+        whereArgs: [AuditEntityTypes.phone, phoneId, AuditActions.modifyPhone],
+      );
+      expect(rows, hasLength(1));
 
-        final oldV = decodeJson(rows.single['old_values_json'] as String?);
-        final newV = decodeJson(rows.single['new_values_json'] as String?);
-        expect(oldV?['department_id'], oldDeptId);
-        expect(oldV?['department_text'], 'Παλιό Τμήμα Snapshot');
-        expect(newV?['department_id'], newDeptId);
-        expect(newV?['department_text'], 'Νέο Τμήμα Snapshot');
-      },
-    );
+      final oldV = decodeJson(rows.single['old_values_json'] as String?);
+      final newV = decodeJson(rows.single['new_values_json'] as String?);
+      expect(oldV?['department_id'], oldDeptId);
+      expect(oldV?['department_text'], 'Παλιό Τμήμα Snapshot');
+      expect(newV?['department_id'], newDeptId);
+      expect(newV?['department_text'], 'Νέο Τμήμα Snapshot');
+    });
   });
 }

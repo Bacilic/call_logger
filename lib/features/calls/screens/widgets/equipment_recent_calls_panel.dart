@@ -196,7 +196,7 @@ class EquipmentRecentCallsPanel extends ConsumerWidget {
                                           .showSnackBar(
                                             const SnackBar(
                                               content: Text(
-                                                'Το κείμενο αντιγράφηκε στο πρόχειρο.',
+                                                'Το κείμενο αντιγράφηκε στο πρόχειρο',
                                               ),
                                             ),
                                           );
@@ -247,7 +247,7 @@ class EquipmentRecentCallsPanel extends ConsumerWidget {
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                     leading: Icon(Icons.copy),
-                                    title: Text('Αντιγραφή κειμένου'),
+                                    title: Text('Αντιγραφή Κειμένου'),
                                     subtitle: Text(
                                       'Αντιγράφει όλες τις γραμμές για επικόλληση',
                                       style: TextStyle(fontSize: 12),
@@ -260,7 +260,7 @@ class EquipmentRecentCallsPanel extends ConsumerWidget {
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                     leading: Icon(Icons.history),
-                                    title: Text('Μετάβαση στο ιστορικό'),
+                                    title: Text('Μετάβαση στο Ιστορικό'),
                                     subtitle: Text(
                                       'Φίλτρο αναζήτησης με τον κωδικό εξοπλισμού',
                                       style: TextStyle(fontSize: 12),
@@ -274,7 +274,7 @@ class EquipmentRecentCallsPanel extends ConsumerWidget {
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                     leading: Icon(Icons.edit_outlined),
-                                    title: Text('Άνοιγμα καρτέλας εξοπλισμού'),
+                                    title: Text('Άνοιγμα Καρτέλας Εξοπλισμού'),
                                     subtitle: Text(
                                       'Άμεσο άνοιγμα φόρμας επεξεργασίας εξοπλισμού',
                                       style: TextStyle(fontSize: 12),
@@ -288,7 +288,7 @@ class EquipmentRecentCallsPanel extends ConsumerWidget {
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                     leading: Icon(Icons.logout),
-                                    title: Text('Αποσύνδεση χρήστη…'),
+                                    title: Text('Αποσύνδεση Χρήστη…'),
                                     subtitle: Text(
                                       'Τερματισμός συνεδρίας στον διακομιστή',
                                       style: TextStyle(fontSize: 12),
@@ -302,9 +302,9 @@ class EquipmentRecentCallsPanel extends ConsumerWidget {
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                     leading: Icon(Icons.print_outlined),
-                                    title: Text('Εκτυπωτές στον διακομιστή…'),
+                                    title: Text('Εκτυπωτές στον Διακομιστή…'),
                                     subtitle: Text(
-                                      'Ουρές και εκκαθάριση για αυτόν τον υπολογιστή',
+                                      'Ουρές εκτύπωσης και εκκαθάριση για αυτόν τον υπολογιστή',
                                       style: TextStyle(fontSize: 12),
                                     ),
                                   ),

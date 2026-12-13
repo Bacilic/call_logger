@@ -37,10 +37,43 @@ void main() {
       }
     });
 
+    test('parses --major flag', () {
+      final result = parsePublishCliArgs([r'--folder=C:\updates', '--major']);
+      expect(result.error, isNull);
+      expect(result.args!.major, isTrue);
+      expect(result.args!.rebuild, isFalse);
+    });
+
+    test('rejects --major together with --rebuild', () {
+      final result = parsePublishCliArgs([
+        r'--folder=C:\updates',
+        '--major',
+        '--rebuild',
+      ]);
+      expect(result.args, isNull);
+      expect(result.error, contains('--major'));
+    });
+
     test('rejects missing folder', () {
       final result = parsePublishCliArgs(['--rebuild']);
       expect(result.args, isNull);
       expect(result.error, isNotNull);
+    });
+  });
+
+  group('publishCliTemplateHasMajor', () {
+    test('βρίσκει το --major μόνο ως αυτοτελή λέξη', () {
+      expect(
+        publishCliTemplateHasMajor('x --folder="{folder}" --major'),
+        isTrue,
+      );
+      expect(publishCliTemplateHasMajor('--major --folder="{folder}"'), isTrue);
+      expect(
+        publishCliTemplateHasMajor(kDefaultPublishCliCommandTemplate),
+        isFalse,
+      );
+      expect(publishCliTemplateHasMajor('x --majority'), isFalse);
+      expect(publishCliTemplateHasMajor('x --folder="C:\\--major"'), isFalse);
     });
   });
 
@@ -73,6 +106,7 @@ void main() {
     test('documents folder and rebuild, and no longer mentions bump', () {
       expect(kPublishCliParametersHelp, contains('--folder'));
       expect(kPublishCliParametersHelp, contains('--rebuild'));
+      expect(kPublishCliParametersHelp, contains('--major'));
       expect(kPublishCliParametersHelp, isNot(contains('--bump')));
     });
   });
@@ -135,6 +169,27 @@ void main() {
       expect(tracker.publishCalls, 1);
       expect(tracker.writeInstallerCalls, 0);
       expect(lines, isNotEmpty);
+    });
+
+    test('--major reaches both preview and publish', () async {
+      final tracker = _CallTracker();
+      final code = await runPublishCli(
+        PublishCliArgs(folder: tempDir.path, major: true),
+        writeLine: (_) {},
+        isInteractive: false,
+        serviceFactory: ({required updateFolderPath, onProgress}) {
+          return _FakePublisherService(
+            projectRoot: tempDir.path,
+            updateFolderPath: updateFolderPath,
+            onProgress: onProgress,
+            preview: filledPreview,
+            tracker: tracker,
+          );
+        },
+      );
+      expect(code, 0);
+      expect(tracker.previewMajor, isTrue);
+      expect(tracker.publishMajor, isTrue);
     });
 
     test('returns 1 on failure', () async {
@@ -337,6 +392,8 @@ class _CallTracker {
   int publishCalls = 0;
   int writeInstallerCalls = 0;
   int rebuildCalls = 0;
+  bool? previewMajor;
+  bool? publishMajor;
 }
 
 class _FakePublisherService extends ReleasePublisherService {
@@ -364,10 +421,14 @@ class _FakePublisherService extends ReleasePublisherService {
   final ReleasePublishResult writeInstallerResult;
 
   @override
-  Future<ReleasePublishPreview> preparePreview() async => preview;
+  Future<ReleasePublishPreview> preparePreview({bool major = false}) async {
+    tracker.previewMajor = major;
+    return preview;
+  }
 
   @override
-  Future<ReleasePublishResult> publish() async {
+  Future<ReleasePublishResult> publish({bool major = false}) async {
+    tracker.publishMajor = major;
     onProgress?.call('fake progress');
     tracker.publishCalls++;
     return publishResult;

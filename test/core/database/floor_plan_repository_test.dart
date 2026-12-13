@@ -5,7 +5,7 @@
 
 import 'dart:typed_data';
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/floor_plan_repository.dart';
 import 'package:call_logger/core/models/floor_plan_element.dart';
 import 'package:call_logger/core/models/floor_plan_state.dart';
@@ -21,8 +21,7 @@ void main() {
   setUp(() async {
     initSqfliteFfiForTests();
     db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-    await migrateDatabaseToV69(db);
-    await migrateDatabaseToV82(db);
+    await applyDatabaseV1Schema(db);
     repo = FloorPlanRepository(db);
   });
 
@@ -36,60 +35,6 @@ void main() {
     kind: FloorPlanElementKind.wall,
     points: [a, b],
   );
-
-  group('Αναβάθμιση v69', () {
-    test('ξανατρέχει χωρίς να σβήσει όσα σχεδιάστηκαν', () async {
-      await repo.insertElement(wall(1, Offset.zero, const Offset(100, 0)));
-      await migrateDatabaseToV69(db);
-      expect(await repo.listElements(1), hasLength(1));
-    });
-  });
-
-  group('Αναβάθμιση v70', () {
-    test('βάση με τον πίνακα της v69 αποκτά τη θέση του ονόματος χώρου, και '
-        'οι χώροι της μένουν στο κέντρο', () async {
-      final old = await openDatabase(
-        inMemoryDatabasePath,
-        singleInstance: false,
-      );
-      addTearDown(old.close);
-      await old.execute('''
-        CREATE TABLE building_map_plan_elements (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          floor_id INTEGER NOT NULL,
-          kind TEXT NOT NULL,
-          points_json TEXT NOT NULL,
-          parent_id INTEGER,
-          name TEXT,
-          department_id INTEGER,
-          font_size REAL,
-          rotation_degrees REAL NOT NULL DEFAULT 0
-        )
-      ''');
-      await old.insert('building_map_plan_elements', {
-        'floor_id': 1,
-        'kind': 'room',
-        'points_json': '[[0,0],[400,0],[400,300]]',
-        'name': 'Αποθήκη',
-      });
-
-      await migrateDatabaseToV70(old);
-      await migrateDatabaseToV70(old);
-      // Η ανάγνωση ζητά τις σημερινές στήλες του πίνακα.
-      await migrateDatabaseToV77(old);
-
-      final oldRepo = FloorPlanRepository(old);
-      final room = (await oldRepo.listElements(1)).single;
-      expect(room.labelOffset, isNull);
-      await oldRepo.restoreElements([
-        room.copyWith(labelOffset: const Offset(120, -80)),
-      ]);
-      expect(
-        (await oldRepo.listElements(1)).single.labelOffset,
-        const Offset(120, -80),
-      );
-    });
-  });
 
   group('Στοιχεία σχεδίου', () {
     test('ο τοίχος γράφεται με τα σημεία του σε εκατοστά', () async {
@@ -254,94 +199,6 @@ void main() {
 
       final left = await db.query('building_map_floor_patterns');
       expect(left.map((r) => r['floor_id']), [5]);
-    });
-  });
-
-  group('Αναβάθμιση v76', () {
-    test('οι εικόνες μεταφέρονται αυτούσιες, οι ρυθμίσεις μένουν, η παλιά '
-        'στήλη φεύγει, και ξανατρέχει χωρίς παρενέργειες', () async {
-      final old = await openDatabase(
-        inMemoryDatabasePath,
-        singleInstance: false,
-      );
-      addTearDown(old.close);
-      await old.execute('''
-        CREATE TABLE building_map_floor_state (
-          floor_id INTEGER PRIMARY KEY,
-          is_active INTEGER NOT NULL DEFAULT 0,
-          changed_at TEXT,
-          pattern_image BLOB,
-          pattern_hash TEXT,
-          pattern_cm_per_px REAL NOT NULL DEFAULT 1,
-          pattern_center_x REAL NOT NULL DEFAULT 0,
-          pattern_center_y REAL NOT NULL DEFAULT 0,
-          pattern_rotation_degrees REAL NOT NULL DEFAULT 0,
-          pattern_opacity REAL NOT NULL DEFAULT 0.5,
-          pattern_hidden INTEGER NOT NULL DEFAULT 0,
-          pattern_calibrated INTEGER NOT NULL DEFAULT 0
-        )
-      ''');
-      final image = Uint8List.fromList(List.generate(64, (i) => i));
-      await old.insert('building_map_floor_state', {
-        'floor_id': 1,
-        'is_active': 1,
-        'changed_at': '2026-11-04T10:00:00.000Z',
-        'pattern_image': image,
-        'pattern_hash': 'αποτύπωμα',
-        'pattern_cm_per_px': 2.5,
-        'pattern_opacity': 0.7,
-        'pattern_calibrated': 1,
-      });
-      await old.insert('building_map_floor_state', {'floor_id': 2});
-
-      await migrateDatabaseToV76(old);
-      await migrateDatabaseToV76(old);
-
-      final migrated = FloorPlanRepository(old);
-      expect(await migrated.readPatternImage(1), image);
-      expect(await migrated.readPatternImage(2), isNull);
-
-      final state = await migrated.readState(1);
-      expect(state.isActive, isTrue);
-      expect(state.patternHash, 'αποτύπωμα');
-      expect(state.cmPerPixel, 2.5);
-      expect(state.patternOpacity, 0.7);
-      expect(state.patternCalibrated, isTrue);
-      expect((await migrated.readState(2)).hasPattern, isFalse);
-
-      final columns = await old.rawQuery(
-        'PRAGMA table_info(building_map_floor_state)',
-      );
-      expect(columns.map((c) => c['name']), isNot(contains('pattern_image')));
-    });
-  });
-
-  group('Αναβάθμιση v77', () {
-    test('τοίχος που σχεδιάστηκε πριν μένει με το συνηθισμένο πάχος, ο νέος '
-        'κρατά το δικό του, και ξανατρέχει χωρίς παρενέργειες', () async {
-      final old = await openDatabase(
-        inMemoryDatabasePath,
-        singleInstance: false,
-      );
-      addTearDown(old.close);
-      await migrateDatabaseToV69(old);
-      await migrateDatabaseToV76(old);
-      await old.insert('building_map_plan_elements', {
-        'floor_id': 1,
-        'kind': 'wall',
-        'points_json': '[[0,0],[400,0]]',
-      });
-
-      await migrateDatabaseToV77(old);
-      await migrateDatabaseToV77(old);
-
-      final migrated = FloorPlanRepository(old);
-      final before = (await migrated.listElements(1)).single;
-      expect(before.thicknessCm, isNull);
-      expect(before.wallThicknessCm, kFloorPlanDefaultWallThicknessCm);
-
-      await migrated.restoreElements([before.copyWith(thicknessCm: 45)]);
-      expect((await migrated.listElements(1)).single.wallThicknessCm, 45);
     });
   });
 

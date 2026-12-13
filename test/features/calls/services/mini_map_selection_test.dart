@@ -50,46 +50,43 @@ void main() {
   });
 
   group('συνέπεια όψης και επιλεγμένου τμήματος', () {
-    test(
-      'σε ΚΑΘΕ συνδυασμό πηγών, το επιλεγμένο τμήμα είναι το τμήμα της όψης',
-      () {
-        // 16 συνδυασμοί: κάθε πηγή υπάρχει ή λείπει. Η όψη και το τμήμα δεν
-        // επιτρέπεται να αποκλίνουν — μία σειρά προτεραιότητας, όχι δύο.
-        const ids = {
-          MiniMapMode.department: 10,
-          MiniMapMode.equipment: 20,
-          MiniMapMode.phone: 30,
-          MiniMapMode.user: 40,
+    test('σε ΚΑΘΕ συνδυασμό πηγών, το επιλεγμένο τμήμα είναι το τμήμα της όψης', () {
+      // 16 συνδυασμοί: κάθε πηγή υπάρχει ή λείπει. Η όψη και το τμήμα δεν
+      // επιτρέπεται να αποκλίνουν — μία σειρά προτεραιότητας, όχι δύο.
+      const ids = {
+        MiniMapMode.department: 10,
+        MiniMapMode.equipment: 20,
+        MiniMapMode.phone: 30,
+        MiniMapMode.user: 40,
+      };
+      for (var mask = 0; mask < 16; mask++) {
+        final header = (mask & 1) != 0 ? ids[MiniMapMode.department] : null;
+        final equipment = (mask & 2) != 0 ? ids[MiniMapMode.equipment] : null;
+        final phone = (mask & 4) != 0 ? ids[MiniMapMode.phone] : null;
+        final user = (mask & 8) != 0 ? ids[MiniMapMode.user] : null;
+
+        final s = _select(
+          header: header,
+          equipment: equipment,
+          phone: phone,
+          user: user,
+        );
+        final departmentOfMode = switch (s.mode) {
+          MiniMapMode.department => header,
+          MiniMapMode.equipment => equipment,
+          MiniMapMode.phone => phone,
+          MiniMapMode.user => user,
         };
-        for (var mask = 0; mask < 16; mask++) {
-          final header = (mask & 1) != 0 ? ids[MiniMapMode.department] : null;
-          final equipment = (mask & 2) != 0 ? ids[MiniMapMode.equipment] : null;
-          final phone = (mask & 4) != 0 ? ids[MiniMapMode.phone] : null;
-          final user = (mask & 8) != 0 ? ids[MiniMapMode.user] : null;
 
-          final s = _select(
-            header: header,
-            equipment: equipment,
-            phone: phone,
-            user: user,
-          );
-          final departmentOfMode = switch (s.mode) {
-            MiniMapMode.department => header,
-            MiniMapMode.equipment => equipment,
-            MiniMapMode.phone => phone,
-            MiniMapMode.user => user,
-          };
-
-          expect(
-            s.selectedDepartmentId,
-            departmentOfMode,
-            reason:
-                'Συνδυασμός header=$header equipment=$equipment phone=$phone '
-                'user=$user: η όψη ${s.mode} δείχνει άλλο τμήμα από το δικό της.',
-          );
-        }
-      },
-    );
+        expect(
+          s.selectedDepartmentId,
+          departmentOfMode,
+          reason:
+              'Συνδυασμός header=$header equipment=$equipment phone=$phone '
+              'user=$user: η όψη ${s.mode} δείχνει άλλο τμήμα από το δικό της.',
+        );
+      }
+    });
 
     test('η όψη είναι πάντα η πρώτη πηγή που έχει τμήμα', () {
       expect(_select(header: 10, user: 40).mode, MiniMapMode.department);

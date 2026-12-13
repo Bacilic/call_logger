@@ -17,9 +17,8 @@ import '../../test_setup.dart';
 
 Future<void> _signIn(String name) async {
   final db = await DatabaseHelper.instance.database;
-  final saved = await OperatorRepository(
-    db,
-  ).insert(Operator(displayName: name, createdAt: DateTime(2026, 8, 30)));
+  final saved = await OperatorRepository(db)
+      .insert(Operator(displayName: name, createdAt: DateTime(2026, 8, 30)));
   CurrentOperator.activate(saved);
 }
 

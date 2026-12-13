@@ -40,7 +40,7 @@ Future<TaskConflictChoice?> showTaskConflictDialog(
     changedFields: <String>[summary.currentStateLine],
     changedFieldsCaption: 'Πώς είναι τώρα:',
     extra: _freshSolutionBlock(context, summary.freshSolution),
-    takeTheirsLabel: 'Ακύρωσε την αλλαγή μου',
+    takeTheirsLabel: 'Απόρριψη Αλλαγής',
   );
   if (overwrite == null) return null;
   return overwrite
@@ -49,7 +49,7 @@ Future<TaskConflictChoice?> showTaskConflictDialog(
 }
 
 /// Ρωτά πριν διαγραφεί εκκρεμότητα που άλλος άλλαξε στο μεταξύ (π.χ. την
-/// έκλεισε με λύση). Επιστρέφει `true` μόνο για «Διάγραψέ την ούτως ή άλλως»·
+/// έκλεισε με λύση). Επιστρέφει `true` μόνο για «Οριστική Διαγραφή»·
 /// το κλείσιμο του διαλόγου χωρίς επιλογή δεν διαγράφει τίποτα.
 Future<bool> showTaskDeleteConflictDialog(
   BuildContext context,
@@ -70,8 +70,8 @@ Future<bool> showTaskDeleteConflictDialog(
     changedFields: <String>[summary.currentStateLine],
     changedFieldsCaption: 'Πώς είναι τώρα:',
     extra: _freshSolutionBlock(context, summary.freshSolution),
-    keepMineLabel: 'Διάγραψέ την ούτως ή άλλως',
-    takeTheirsLabel: 'Μη τη διαγράψεις',
+    keepMineLabel: 'Οριστική Διαγραφή',
+    takeTheirsLabel: 'Διατήρηση',
   );
   return delete == true;
 }

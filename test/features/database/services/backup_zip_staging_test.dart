@@ -75,9 +75,8 @@ void main() {
       expect(inventory.eligibleCandidates, hasLength(2));
       expect(await File(destination).readAsString(), 'DO_NOT_TOUCH');
       expect(
-        File(
-          DatabaseZipPickRestore.targetDatabasePathFor(zipPath),
-        ).existsSync(),
+        File(DatabaseZipPickRestore.targetDatabasePathFor(zipPath))
+            .existsSync(),
         isFalse,
         reason: 'η απογραφή δεν εξάγει μόνιμα την επιλεγμένη βάση',
       );

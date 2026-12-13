@@ -11,6 +11,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Φάση 1 audit: ένα γεγονός = μία εγγραφή (χρήστης↔τηλέφωνο/εξοπλισμός, τμήμα).
 void main() {
   group('audit single event — repository write path', () {
@@ -55,154 +57,142 @@ void main() {
       return null;
     }
 
-    test(
-      'updateUser με νέο τηλέφωνο: μία εγγραφή audit (χρήστης), όχι ΤΡΟΠΟΠΟΙΗΣΗ τηλεφώνου',
-      () async {
-        const existingPhone = '2101111111';
-        const newPhone = '2102222222';
+    test('updateUser με νέο τηλέφωνο: μία εγγραφή audit (χρήστης), όχι ΤΡΟΠΟΠΟΙΗΣΗ τηλεφώνου', () async {
+      const existingPhone = '2101111111';
+      const newPhone = '2102222222';
 
-        final userId = await users.insertUser(
-          firstName: 'Έλεγχος',
-          lastName: 'Audit',
-          phones: [existingPhone],
-          skipPhonePolicyValidation: true,
-        );
+      final userId = await users.insertUser(
+        firstName: 'Έλεγχος',
+        lastName: 'Audit',
+        phones: [existingPhone],
+        skipPhonePolicyValidation: true,
+      );
 
-        await db.delete('audit_log');
+      await db.delete('audit_log');
 
-        await users.updateUser(
-          userId,
-          {
-            'phones': [existingPhone, newPhone],
-          },
-          skipPhonePolicyValidation: true,
-          expected: null,
-        );
+      await users.updateUser(
+        userId,
+        {
+          'phones': [existingPhone, newPhone],
+        },
+        skipPhonePolicyValidation: true,
+        expected: null,
+      );
 
-        final rows = await allAuditRows();
-        expect(rows, hasLength(1));
-        expect(rows.single['entity_type'], AuditEntityTypes.user);
-        expect(rows.single['action'], AuditActions.modifyUser);
+      final rows = await allAuditRows();
+      expect(rows, hasLength(1));
+      expect(rows.single['entity_type'], AuditEntityTypes.user);
+      expect(rows.single['action'], AuditActions.modifyUser);
 
-        final phoneEntityAudits = await db.query(
-          'audit_log',
-          where: 'entity_type = ? AND action = ?',
-          whereArgs: [AuditEntityTypes.phone, 'ΤΡΟΠΟΠΟΙΗΣΗ'],
-        );
-        expect(phoneEntityAudits, isEmpty);
+      final phoneEntityAudits = await db.query(
+        'audit_log',
+        where: 'entity_type = ? AND action = ?',
+        whereArgs: [AuditEntityTypes.phone, 'ΤΡΟΠΟΠΟΙΗΣΗ'],
+      );
+      expect(phoneEntityAudits, isEmpty);
 
-        final details = rows.single['details'] as String? ?? '';
-        expect(details, contains(newPhone));
-      },
-    );
+      final details = rows.single['details'] as String? ?? '';
+      expect(details, contains(newPhone));
+    });
 
-    test(
-      'σύνδεση εξοπλισμού σε χρήστη: μία εγγραφή audit (χρήστης), όχι ΤΡΟΠΟΠΟΙΗΣΗ εξοπλισμού',
-      () async {
-        const code = '5068';
+    test('σύνδεση εξοπλισμού σε χρήστη: μία εγγραφή audit (χρήστης), όχι ΤΡΟΠΟΠΟΙΗΣΗ εξοπλισμού', () async {
+      const code = '5068';
 
-        final userId = await db.insert('users', {
-          'first_name': 'Σύνδεση',
-          'last_name': 'Εξοπλισμού',
-          'is_deleted': 0,
-        });
+      final userId = await db.insert('users', {
+        'first_name': 'Σύνδεση',
+        'last_name': 'Εξοπλισμού',
+        'is_deleted': 0,
+      });
 
-        await db.delete('audit_log');
+      await db.delete('audit_log');
 
-        await users.updateAssociationsIfNeeded(userId, null, code);
+      await users.updateAssociationsIfNeeded(userId, null, code);
 
-        final rows = await allAuditRows();
-        expect(rows, hasLength(1));
-        expect(rows.single['entity_type'], AuditEntityTypes.user);
+      final rows = await allAuditRows();
+      expect(rows, hasLength(1));
+      expect(rows.single['entity_type'], AuditEntityTypes.user);
 
-        final equipmentEntityAudits = await db.query(
-          'audit_log',
-          where: 'entity_type = ? AND action = ?',
-          whereArgs: [AuditEntityTypes.equipment, 'ΤΡΟΠΟΠΟΙΗΣΗ ΕΞΟΠΛΙΣΜΟΥ'],
-        );
-        expect(equipmentEntityAudits, isEmpty);
+      final equipmentEntityAudits = await db.query(
+        'audit_log',
+        where: 'entity_type = ? AND action = ?',
+        whereArgs: [AuditEntityTypes.equipment, 'ΤΡΟΠΟΠΟΙΗΣΗ ΕΞΟΠΛΙΣΜΟΥ'],
+      );
+      expect(equipmentEntityAudits, isEmpty);
 
-        final details = rows.single['details'] as String? ?? '';
-        expect(details, contains(code));
-      },
-    );
+      final details = rows.single['details'] as String? ?? '';
+      expect(details, contains(code));
+    });
 
-    test(
-      'αποσύνδεση εξοπλισμού από χρήστη (deleteUsers): μία εγγραφή, όχi ΤΡΟΠΟΠΟΙΗΣΗ εξοπλισμού',
-      () async {
-        const code = '5069';
+    test('αποσύνδεση εξοπλισμού από χρήστη (deleteUsers): μία εγγραφή, όχi ΤΡΟΠΟΠΟΙΗΣΗ εξοπλισμού', () async {
+      const code = '5069';
 
-        final equipmentId = await db.insert('equipment', {
-          'code_equipment': code,
-          'is_deleted': 0,
-        });
-        final userId = await db.insert('users', {
-          'first_name': 'Αποσύνδεση',
-          'last_name': 'Εξοπλισμού',
-          'is_deleted': 0,
-        });
-        await db.insert('user_equipment', {
-          'user_id': userId,
-          'equipment_id': equipmentId,
-        });
+      final equipmentId = await db.insert('equipment', {
+        'code_equipment': code,
+        'is_deleted': 0,
+      });
+      final userId = await db.insert('users', {
+        'first_name': 'Αποσύνδεση',
+        'last_name': 'Εξοπλισμού',
+        'is_deleted': 0,
+      });
+      await db.insert('user_equipment', {
+        'user_id': userId,
+        'equipment_id': equipmentId,
+      });
 
-        await db.delete('audit_log');
+      await db.delete('audit_log');
 
-        await users.deleteUsers([userId]);
+      await users.deleteUsers([userId]);
 
-        final rows = await allAuditRows();
-        expect(rows, hasLength(1));
-        expect(rows.single['entity_type'], AuditEntityTypes.user);
-        expect(rows.single['action'], DatabaseHelper.auditActionDelete);
+      final rows = await allAuditRows();
+      expect(rows, hasLength(1));
+      expect(rows.single['entity_type'], AuditEntityTypes.user);
+      expect(rows.single['action'], kAuditActionDelete);
 
-        final equipmentEntityAudits = await db.query(
-          'audit_log',
-          where: 'entity_type = ?',
-          whereArgs: [AuditEntityTypes.equipment],
-        );
-        expect(equipmentEntityAudits, isEmpty);
+      final equipmentEntityAudits = await db.query(
+        'audit_log',
+        where: 'entity_type = ?',
+        whereArgs: [AuditEntityTypes.equipment],
+      );
+      expect(equipmentEntityAudits, isEmpty);
 
-        final details = rows.single['details'] as String? ?? '';
-        expect(details, contains(code));
-      },
-    );
+      final details = rows.single['details'] as String? ?? '';
+      expect(details, contains(code));
+    });
 
-    test(
-      'updateDepartment ταυτόχρονα χρώμα + θέση: μία εγγραφή, old/new μόνο τα πεδία που άλλαξαν',
-      () async {
-        final deptId = await db.insert('departments', {
-          'name': 'Τμήμα Audit',
-          'name_key': SearchTextNormalizer.normalizeForSearch('Τμήμα Audit'),
-          'color': '#1976D2',
-          'map_x': 10.0,
-          'map_y': 20.0,
-          'is_deleted': 0,
-        });
+    test('updateDepartment ταυτόχρονα χρώμα + θέση: μία εγγραφή, old/new μόνο τα πεδία που άλλαξαν', () async {
+      final deptId = await db.insert('departments', {
+        'name': 'Τμήμα Audit',
+        'name_key': SearchTextNormalizer.normalizeForSearch('Τμήμα Audit'),
+        'color': '#1976D2',
+        'map_x': 10.0,
+        'map_y': 20.0,
+        'is_deleted': 0,
+      });
 
-        await db.delete('audit_log');
+      await db.delete('audit_log');
 
-        await departments.updateDepartment(deptId, {
-          'color': '#33691E',
-          'map_x': 50.0,
-        }, expected: null);
+      await departments.updateDepartment(deptId, {
+        'color': '#33691E',
+        'map_x': 50.0,
+      }, expected: null);
 
-        final rows = await allAuditRows();
-        expect(rows, hasLength(1));
-        expect(rows.single['entity_type'], AuditEntityTypes.department);
-        expect(rows.single['action'], 'ΤΡΟΠΟΠΟΙΗΣΗ ΤΜΗΜΑΤΟΣ');
+      final rows = await allAuditRows();
+      expect(rows, hasLength(1));
+      expect(rows.single['entity_type'], AuditEntityTypes.department);
+      expect(rows.single['action'], 'ΤΡΟΠΟΠΟΙΗΣΗ ΤΜΗΜΑΤΟΣ');
 
-        final oldV = decodeJson(rows.single['old_values_json'] as String?);
-        final newV = decodeJson(rows.single['new_values_json'] as String?);
-        expect(oldV, isNotNull);
-        expect(newV, isNotNull);
-        expect(oldV!.keys.toSet(), {'color', 'map_x'});
-        expect(newV!.keys.toSet(), {'color', 'map_x'});
-        expect(oldV['color'], '#1976D2');
-        expect(newV['color'], '#33691E');
-        expect(oldV['map_x'], 10.0);
-        expect(newV['map_x'], 50.0);
-      },
-    );
+      final oldV = decodeJson(rows.single['old_values_json'] as String?);
+      final newV = decodeJson(rows.single['new_values_json'] as String?);
+      expect(oldV, isNotNull);
+      expect(newV, isNotNull);
+      expect(oldV!.keys.toSet(), {'color', 'map_x'});
+      expect(newV!.keys.toSet(), {'color', 'map_x'});
+      expect(oldV['color'], '#1976D2');
+      expect(newV['color'], '#33691E');
+      expect(oldV['map_x'], 10.0);
+      expect(newV['map_x'], 50.0);
+    });
 
     test(
       'saveDepartmentWithFloorContext: μία εγγραφή audit ανά αποθήκευση',

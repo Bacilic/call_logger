@@ -2,7 +2,7 @@
 //
 //   flutter test test/core/database/operator_presence_repository_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_presence_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -18,12 +18,7 @@ void main() {
     setUp(() async {
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      // Ως την v50 χτίζεται ο πίνακας· οι δύο επόμενες που τον αφορούν
-      // καλούνται ρητά. Οι ενδιάμεσες θέλουν πίνακες (Ιστορικό) που αυτό το
-      // τεστ δεν έχει λόγο να στήσει.
-      await onDatabaseUpgradeSquashed(db, 46, 50);
-      await migrateDatabaseToV52(db);
-      await migrateDatabaseToV60(db);
+      await applyDatabaseV1Schema(db);
       repository = OperatorPresenceRepository(db);
     });
 

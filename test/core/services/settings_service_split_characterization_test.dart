@@ -83,58 +83,49 @@ void main() {
       expect(await settings.catalogs.getDatabaseOpenTimeoutSeconds(), 15);
     });
 
-    test(
-      'catalogs: παλιά αποθηκευμένη αναμονή κάτω από το ελάχιστο διαβάζεται ως το ελάχιστο',
-      () async {
-        final settings = SettingsService();
-        await settings.catalogs.setDatabaseOpenTimeoutSeconds(5);
+    test('catalogs: παλιά αποθηκευμένη αναμονή κάτω από το ελάχιστο διαβάζεται ως το ελάχιστο', () async {
+      final settings = SettingsService();
+      await settings.catalogs.setDatabaseOpenTimeoutSeconds(5);
 
-        expect(
-          await settings.catalogs.getDatabaseOpenTimeoutSeconds(),
-          minimumDatabaseOpenTimeoutSeconds(network: false),
-          reason:
-              'η εφαρμογή περιμένει έτσι κι αλλιώς τουλάχιστον τόσο· η '
-              'ένδειξη στις Ρυθμίσεις δεν επιτρέπεται να λέει λιγότερο',
-        );
-      },
-    );
+      expect(
+        await settings.catalogs.getDatabaseOpenTimeoutSeconds(),
+        minimumDatabaseOpenTimeoutSeconds(network: false),
+        reason:
+            'η εφαρμογή περιμένει έτσι κι αλλιώς τουλάχιστον τόσο· η '
+            'ένδειξη στις Ρυθμίσεις δεν επιτρέπεται να λέει λιγότερο',
+      );
+    });
 
-    test(
-      'clearAllPreferencesForCurrentProfile: διατηρεί ξένα profile_ κλειδιά χωρίς ενεργό προφίλ',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          'show_active_timer': false,
-          'database_path': r'C:\keep.db',
-          'profile_other_show_active_timer': true,
-        });
-        final settings = SettingsService();
-        await settings.clearAllPreferencesForCurrentProfile();
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.containsKey('show_active_timer'), isFalse);
-        expect(prefs.containsKey('database_path'), isFalse);
-        expect(prefs.getBool('profile_other_show_active_timer'), isTrue);
-      },
-    );
+    test('clearAllPreferencesForCurrentProfile: διατηρεί ξένα profile_ κλειδιά χωρίς ενεργό προφίλ', () async {
+      SharedPreferences.setMockInitialValues({
+        'show_active_timer': false,
+        'database_path': r'C:\keep.db',
+        'profile_other_show_active_timer': true,
+      });
+      final settings = SettingsService();
+      await settings.clearAllPreferencesForCurrentProfile();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('show_active_timer'), isFalse);
+      expect(prefs.containsKey('database_path'), isFalse);
+      expect(prefs.getBool('profile_other_show_active_timer'), isTrue);
+    });
 
-    test(
-      'clearAllPreferencesForCurrentProfile: με ενεργό προφίλ διαγράφει μόνο τα δικά του',
-      () async {
-        AppConfig.activeProfile = 'dev';
-        SharedPreferences.setMockInitialValues({
-          'profile_dev_show_active_timer': false,
-          'profile_dev_database_path': r'C:\dev.db',
-          'show_active_timer': true,
-          'profile_other_show_active_timer': true,
-        });
-        final settings = SettingsService();
-        await settings.clearAllPreferencesForCurrentProfile();
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.containsKey('profile_dev_show_active_timer'), isFalse);
-        expect(prefs.containsKey('profile_dev_database_path'), isFalse);
-        expect(prefs.getBool('show_active_timer'), isTrue);
-        expect(prefs.getBool('profile_other_show_active_timer'), isTrue);
-      },
-    );
+    test('clearAllPreferencesForCurrentProfile: με ενεργό προφίλ διαγράφει μόνο τα δικά του', () async {
+      AppConfig.activeProfile = 'dev';
+      SharedPreferences.setMockInitialValues({
+        'profile_dev_show_active_timer': false,
+        'profile_dev_database_path': r'C:\dev.db',
+        'show_active_timer': true,
+        'profile_other_show_active_timer': true,
+      });
+      final settings = SettingsService();
+      await settings.clearAllPreferencesForCurrentProfile();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('profile_dev_show_active_timer'), isFalse);
+      expect(prefs.containsKey('profile_dev_database_path'), isFalse);
+      expect(prefs.getBool('show_active_timer'), isTrue);
+      expect(prefs.getBool('profile_other_show_active_timer'), isTrue);
+    });
 
     test('lansweeper API URL: έγκυρο api.aspx URL επιστρέφεται', () async {
       final store = <String, String>{

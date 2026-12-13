@@ -51,36 +51,33 @@ void main() {
     }
   });
 
-  test(
-    'παράλληλες runDatabaseInitChecks δεν αποτυγχάνουν με database_closed',
-    () async {
-      const rounds = 12;
-      for (var i = 0; i < rounds; i++) {
-        await DatabaseHelper.instance.closeConnection();
+  test('παράλληλες runDatabaseInitChecks δεν αποτυγχάνουν με database_closed', () async {
+    const rounds = 12;
+    for (var i = 0; i < rounds; i++) {
+      await DatabaseHelper.instance.closeConnection();
 
-        final withoutClose = runDatabaseInitChecks(closeConnectionFirst: false);
-        final withClose = runDatabaseInitChecks(closeConnectionFirst: true);
-        final results = await Future.wait([withoutClose, withClose]);
+      final withoutClose = runDatabaseInitChecks(closeConnectionFirst: false);
+      final withClose = runDatabaseInitChecks(closeConnectionFirst: true);
+      final results = await Future.wait([withoutClose, withClose]);
 
-        for (final runner in results) {
-          expect(
-            _mentionsDatabaseClosed(runner.result),
-            isFalse,
-            reason:
-                'Γύρος $i/${rounds - 1}: αποτυχία database_closed — '
-                '${runner.result.originalExceptionText ?? runner.result.message}',
-          );
-          expect(
-            runner.result.isSuccess,
-            isTrue,
-            reason:
-                'Γύρος $i/${rounds - 1}: αναμενόταν επιτυχία — '
-                'status=${runner.result.status}, '
-                'msg=${runner.result.message}, '
-                'ex=${runner.result.originalExceptionText}',
-          );
-        }
+      for (final runner in results) {
+        expect(
+          _mentionsDatabaseClosed(runner.result),
+          isFalse,
+          reason:
+              'Γύρος $i/${rounds - 1}: αποτυχία database_closed — '
+              '${runner.result.originalExceptionText ?? runner.result.message}',
+        );
+        expect(
+          runner.result.isSuccess,
+          isTrue,
+          reason:
+              'Γύρος $i/${rounds - 1}: αναμενόταν επιτυχία — '
+              'status=${runner.result.status}, '
+              'msg=${runner.result.message}, '
+              'ex=${runner.result.originalExceptionText}',
+        );
       }
-    },
-  );
+    }
+  });
 }

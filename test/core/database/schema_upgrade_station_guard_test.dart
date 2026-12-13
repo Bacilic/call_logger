@@ -21,6 +21,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../helpers/schema_version_test_stamps.dart';
 import '../../test_setup.dart';
 
 SessionLivenessMark _mark(String station, {required Duration ago}) {
@@ -39,7 +40,7 @@ Future<String> _createOldSchemaDb(Directory dir, String name) async {
   final dbPath = p.join(dir.path, name);
   await DatabaseHelper.instance.createNewDatabaseFile(dbPath);
   final db = await openDatabase(dbPath, singleInstance: false);
-  await db.rawQuery('PRAGMA user_version = 30');
+  await db.rawQuery('PRAGMA user_version = $kPreviousSchemaVersion');
   await db.close();
   return dbPath;
 }
@@ -146,6 +147,57 @@ void main() {
       );
       expect(wait, isNotNull);
       expect(wait! <= const Duration(minutes: 1), isTrue, reason: '$wait');
+    });
+
+    // Περιστατικό 09/12/2026: η 0.59 έμεινε στην οθόνη σφάλματος (η βάση ήταν
+    // ήδη νεότερη από όσο διαβάζει) και κρατούσε έξω τη 0.74 που ξεκίνησε η
+    // ίδια με το «Εκκίνηση της νεότερης εφαρμογής». Η αναβάθμιση δεν της
+    // στερεί τίποτα: είναι ήδη έξω.
+    test('εφαρμογή που ήδη δεν διαβάζει το αρχείο δεν μπλοκάρει', () {
+      final lockedOut = SessionLivenessMark.decode(
+        SessionLivenessMark(
+          station: 'POPINIO',
+          version: '1.2.0',
+          startedAt: now,
+          lastSeen: now,
+          readsSchemaUpTo: 2,
+        ).encode(),
+      )!;
+      final stillReads = SessionLivenessMark(
+        station: 'TEP-02',
+        version: '1.3.0',
+        startedAt: now,
+        lastSeen: now,
+        readsSchemaUpTo: 3,
+      );
+
+      final holders = holdersStillReadingFile([
+        lockedOut,
+        stillReads,
+      ], fileSchemaVersion: 3);
+
+      expect(holders.map((h) => h.station), ['TEP-02']);
+    });
+
+    test('ίχνος παλιάς έκδοσης κρίνεται από τον αριθμό της έκδοσης', () {
+      SessionLivenessMark legacy(String version) => SessionLivenessMark(
+        station: 'PC-$version',
+        version: version,
+        startedAt: now,
+        lastSeen: now,
+      );
+
+      final holders = holdersStillReadingFile([
+        legacy('0.59.0'),
+        legacy('0.74.0'),
+        legacy('4.1'),
+        legacy(''),
+      ], fileSchemaVersion: 2);
+
+      // Κάθε 0.x είναι από πριν την 1.0: δεν διαβάζει καμία βάση της νέας
+      // αρίθμησης, άρα είναι ήδη έξω. Άγνωστη ή κενή έκδοση: η άγνοια
+      // μετράει υπέρ του φρουρού.
+      expect(holders.map((h) => h.version), ['4.1', '']);
     });
 
     test('το μήνυμα λέει ποιον σταθμό να κλείσει ο χρήστης', () {
@@ -300,6 +352,26 @@ void main() {
       );
     });
 
+    test('μέσα μόνο εφαρμογή που ήδη δεν διαβάζει το αρχείο → η αναβάθμιση '
+        'προχωρά', () async {
+      final dbPath = await _createOldSchemaDb(tempDir, 'locked_out.db');
+      await SettingsService().setLastOpenedDatabasePath(dbPath);
+      DatabaseHelper.instance.otherStationsProbeForTest = () async => [
+        SessionLivenessMark(
+          station: 'PICINIO',
+          version: '0.80.0',
+          startedAt: now,
+          lastSeen: now,
+          readsSchemaUpTo: 29,
+        ),
+      ];
+      await configure(dbPath);
+
+      final runner = await runDatabaseInitChecks(closeConnectionFirst: true);
+
+      expect(runner.result.isSuccess, isTrue, reason: runner.result.message);
+    });
+
     test('κανείς άλλος μέσα → η αναβάθμιση προχωρά όπως πριν', () async {
       final dbPath = await _createOldSchemaDb(tempDir, 'alone.db');
       await SettingsService().setLastOpenedDatabasePath(dbPath);
@@ -321,5 +393,5 @@ void main() {
           });
       expect(rows.first['user_version'], kDatabaseSchemaVersion);
     });
-  });
+  }, skip: kSkipUntilPreviousSchemaVersionExists);
 }

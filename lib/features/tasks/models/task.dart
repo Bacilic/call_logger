@@ -27,14 +27,14 @@ extension TaskStatusX on TaskStatus {
 
   /// Ετικέτα για το UI (η DB κρατά αγγλικά κλειδιά).
   String get displayLabelEl => switch (this) {
-    TaskStatus.open => 'ανοικτή',
+    TaskStatus.open => 'ανοιχτή',
     TaskStatus.snoozed => 'αναβληθείσα',
     TaskStatus.closed => 'ολοκληρωμένη',
   };
 
   /// Ετικέτα chip φίλτρου (πληθυντικός, κεφαλαία).
   String get filterChipLabelEl => switch (this) {
-    TaskStatus.open => 'Ανοικτές',
+    TaskStatus.open => 'Ανοιχτές',
     TaskStatus.snoozed => 'Αναβληθείσες',
     TaskStatus.closed => 'Ολοκληρωμένες',
   };
@@ -72,6 +72,8 @@ class Task {
     this.userText,
     this.equipmentText,
     this.departmentText,
+    this.categoryId,
+    this.categoryText,
     required this.title,
     this.description,
     required this.dueDate,
@@ -111,6 +113,23 @@ class Task {
   final String? userText;
   final String? equipmentText;
   final String? departmentText;
+
+  /// Η κατηγορία προβλήματος της εκκρεμότητας, από την κοινή λίστα των
+  /// κλήσεων (`categories`).
+  ///
+  /// **Δική της, όχι της κλήσης:** όταν γεννιέται από κλήση παίρνει την
+  /// κατηγορία εκείνης, και από εκεί και πέρα ζει χωριστά — η κλήση μπορεί να
+  /// μείνει «Nexus» και η εκκρεμότητα να γίνει «DataMed» (απόφαση Διευθυντή
+  /// 09/12/2026). Το κείμενο κρατιέται δίπλα στο id όπως στις κλήσεις.
+  final int? categoryId;
+  final String? categoryText;
+
+  /// Το όνομα της κατηγορίας για εμφάνιση — `null` όταν δεν έχει.
+  String? get categoryLabel {
+    final text = categoryText?.trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
   final String title;
   final String? description;
   final String dueDate;
@@ -208,6 +227,8 @@ class Task {
       userText: map['user_text'] as String?,
       equipmentText: map['equipment_text'] as String?,
       departmentText: map['department_text'] as String?,
+      categoryId: map['category_id'] as int?,
+      categoryText: map['category_text'] as String?,
       title: map['title'] as String? ?? '',
       description: map['description'] as String?,
       dueDate: map['due_date'] as String? ?? '',
@@ -250,6 +271,10 @@ class Task {
       if (userText != null) 'user_text': userText,
       if (equipmentText != null) 'equipment_text': equipmentText,
       if (departmentText != null) 'department_text': departmentText,
+      // Πάντα, και κενές: η αφαίρεση κατηγορίας από τη φόρμα πρέπει να
+      // γράφεται — παραλειπόμενη στήλη θα κρατούσε σιωπηλά την παλιά.
+      'category_id': categoryId,
+      'category_text': categoryText,
       'title': title,
       if (description != null) 'description': description,
       'due_date': dueDate,
@@ -280,6 +305,8 @@ class Task {
     String? userText,
     String? equipmentText,
     String? departmentText,
+    int? categoryId,
+    String? categoryText,
     String? title,
     String? description,
     String? dueDate,
@@ -309,6 +336,8 @@ class Task {
       userText: userText ?? this.userText,
       equipmentText: equipmentText ?? this.equipmentText,
       departmentText: departmentText ?? this.departmentText,
+      categoryId: categoryId ?? this.categoryId,
+      categoryText: categoryText ?? this.categoryText,
       title: title ?? this.title,
       description: description ?? this.description,
       dueDate: dueDate ?? this.dueDate,
@@ -446,6 +475,8 @@ class Task {
     required String? phoneText,
     required String? departmentText,
     required String? equipmentText,
+    required int? categoryId,
+    required String? categoryText,
     String? updatedAt,
     int? assignedOperatorId,
     bool clearAssignedOperator = false,
@@ -461,6 +492,8 @@ class Task {
       userText: userText,
       equipmentText: equipmentText,
       departmentText: departmentText,
+      categoryId: categoryId,
+      categoryText: categoryText,
       title: title,
       description: description,
       dueDate: dueDate,
@@ -487,6 +520,31 @@ class Task {
       equipmentLinkedDeleted: equipmentLinkedDeleted,
       departmentLinkedDeleted: departmentLinkedDeleted,
     );
+  }
+
+  /// Η επεξεργασία [after] αφήνει την εκκρεμότητα [before] **ίδια** σε ό,τι
+  /// αποθηκεύεται; Τότε η «Αποθήκευση» δεν γράφει τίποτα και δεν λέει
+  /// τίποτα (Διευθυντής 04/12/2026): ούτε «Οι αλλαγές αποθηκεύτηκαν» ούτε νέα
+  /// ώρα ενημέρωσης.
+  ///
+  /// Η ώρα ενημέρωσης δεν μετρά — τη γράφει η ίδια η φόρμα. Το κενό και το
+  /// `null` είναι το ίδιο: η φόρμα αποθηκεύει τα άδεια πεδία ως `null`, ενώ
+  /// παλαιότερες εγγραφές μπορεί να κρατούν κενό κείμενο.
+  static bool editChangesNothing(Task before, Task after) {
+    Map<String, Object?> comparable(Task t) => {
+      for (final entry in t.toMap().entries)
+        if (entry.key != 'updated_at')
+          entry.key: switch (entry.value) {
+            final String text when text.trim().isEmpty => null,
+            final value => value,
+          },
+    };
+    final a = comparable(before);
+    final b = comparable(after);
+    for (final key in {...a.keys, ...b.keys}) {
+      if (a[key] != b[key]) return false;
+    }
+    return true;
   }
 
   /// Ξαναβάζει τον εσωτερικό δείκτη μπροστά από περιγραφή που τον έχασε.

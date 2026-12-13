@@ -51,39 +51,38 @@ abstract final class LexiconAiReviewService {
     }
     try {
       return LexiconAiReviewed(
-        await AiModelChainRunner(
-          registry: registry,
-        ).run<Map<int, LexiconAiVerdict>>(
-          models: settings.candidateModels,
-          taskLabel: taskLabel,
-          attempt: (model) async {
-            final text = await GeminiJsonRequest.send(
-              prompt: prompt,
-              apiKey: settings.apiKey,
-              endpoint: settings.endpoint,
-              model: model,
-              client: client,
-              // Διακόσιες λέξεις θέλουν χρόνο να κριθούν.
-              timeout: const Duration(seconds: 120),
-            );
-            final verdicts = parseLexiconReviewResponse(
-              text,
-              wordCount: words.length,
-            );
-            if (verdicts == null) {
-              // Το μοντέλο απάντησε, αλλά όχι στη μορφή που ζητά η
-              // προτροπή — το εφεδρικό μπορεί να τα καταφέρει.
-              throw const GeminiException(
-                'Η απάντηση της ΤΝ δεν είχε ετυμηγορίες (results με n, '
-                'verdict, suggestion). Ελέγξτε τη μορφή JSON στην '
-                'προτροπή.',
-                scope: GeminiFailureScope.model,
-              );
-            }
-            return verdicts;
-          },
-          classify: SpellingLookupAiService.classifyFailure,
-        ),
+        await AiModelChainRunner(registry: registry)
+            .run<Map<int, LexiconAiVerdict>>(
+              models: settings.candidateModels,
+              taskLabel: taskLabel,
+              attempt: (model) async {
+                final text = await GeminiJsonRequest.send(
+                  prompt: prompt,
+                  apiKey: settings.apiKey,
+                  endpoint: settings.endpoint,
+                  model: model,
+                  client: client,
+                  // Διακόσιες λέξεις θέλουν χρόνο να κριθούν.
+                  timeout: const Duration(seconds: 120),
+                );
+                final verdicts = parseLexiconReviewResponse(
+                  text,
+                  wordCount: words.length,
+                );
+                if (verdicts == null) {
+                  // Το μοντέλο απάντησε, αλλά όχι στη μορφή που ζητά η
+                  // προτροπή — το εφεδρικό μπορεί να τα καταφέρει.
+                  throw const GeminiException(
+                    'Η απάντηση της ΤΝ δεν είχε ετυμηγορίες (results με n, '
+                    'verdict, suggestion). Ελέγξτε τη μορφή JSON στην '
+                    'προτροπή.',
+                    scope: GeminiFailureScope.model,
+                  );
+                }
+                return verdicts;
+              },
+              classify: SpellingLookupAiService.classifyFailure,
+            ),
       );
     } on AiModelChainException catch (e) {
       return LexiconAiReviewFailed(e.message);

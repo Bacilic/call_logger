@@ -110,28 +110,43 @@ void main() {
     final known = [
       AppInstanceRecord(
         executablePath: r'F:\Release\call_logger.exe',
-        version: '0.57.1',
-        lastSeen: DateTime(2026, 9, 23),
-        schemaVersion: 66,
+        version: '1.0.0',
+        lastSeen: DateTime(2027, 1, 23),
+        schemaVersion: 1,
       ),
       AppInstanceRecord(
         executablePath: r'F:\Debug\call_logger.exe',
-        version: '0.58.0',
-        lastSeen: DateTime(2026, 9, 28),
-        schemaVersion: 67,
+        version: '1.1.0',
+        lastSeen: DateTime(2027, 1, 28),
+        schemaVersion: 2,
       ),
     ];
 
     test('βρίσκεται από το τοπικό μητρώο, για ΞΕΝΟ σταθμό', () {
-      // Το ταβάνι είναι ιδιότητα του build: η 0.57.1 διαβάζει έως 66 παντού.
-      expect(AppInstanceRegistry.schemaCeilingForVersion(known, '0.57.1'), 66);
+      // Το ταβάνι είναι ιδιότητα του build: η 1.0.0 διαβάζει έως 1 παντού.
+      expect(AppInstanceRegistry.schemaCeilingForVersion(known, '1.0.0'), 1);
     });
 
     test('έκδοση που δεν έτρεξε ποτέ εδώ δίνει «δεν ξέρω»', () {
       expect(
-        AppInstanceRegistry.schemaCeilingForVersion(known, '0.42.0'),
+        AppInstanceRegistry.schemaCeilingForVersion(known, '1.4.0'),
         isNull,
       );
+    });
+
+    test('κάθε έκδοση πριν την 1.0 δεν διαβάζει καμία βάση v1', () {
+      // Οι 0.x μετρούσαν με την παλιά αρίθμηση: ακόμη κι αν το μητρώο τους
+      // γράφει «ως την 84», μια βάση v1 δεν την ανοίγουν σωστά.
+      final old = [
+        AppInstanceRecord(
+          executablePath: r'F:\Old\call_logger.exe',
+          version: '0.74.0',
+          lastSeen: DateTime(2026, 12, 10),
+          schemaVersion: 84,
+        ),
+      ];
+      expect(AppInstanceRegistry.schemaCeilingForVersion(old, '0.74.0'), 0);
+      expect(AppInstanceRegistry.schemaCeilingForVersion(old, '0.42.0'), 0);
     });
 
     test('κενή έκδοση δίνει «δεν ξέρω»', () {
@@ -143,12 +158,12 @@ void main() {
       final older = [
         AppInstanceRecord(
           executablePath: r'F:\Old\call_logger.exe',
-          version: '0.50.0',
-          lastSeen: DateTime(2026, 1, 1),
+          version: '1.0.0',
+          lastSeen: DateTime(2027, 1, 1),
         ),
       ];
       expect(
-        AppInstanceRegistry.schemaCeilingForVersion(older, '0.50.0'),
+        AppInstanceRegistry.schemaCeilingForVersion(older, '1.0.0'),
         isNull,
       );
     });

@@ -192,10 +192,7 @@ class _LocationCaptions extends StatelessWidget {
 
 /// «Ο φάκελος προορισμού δεν βρέθηκε» — αποσυνδεδεμένος δίσκος ή διαγραφή.
 class _MissingFolderBanner extends StatelessWidget {
-  const _MissingFolderBanner({
-    required this.future,
-    required this.destination,
-  });
+  const _MissingFolderBanner({required this.future, required this.destination});
 
   final Future<BackupDestinationContentResult> future;
   final String destination;

@@ -10,7 +10,6 @@
 import 'dart:io';
 
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/settings_repository.dart';
 import 'package:call_logger/features/database/models/database_backup_settings.dart';
 import 'package:call_logger/features/database/services/active_backup_settings.dart';
 import 'package:call_logger/features/database/utils/backup_schedule_utils.dart';
@@ -32,9 +31,6 @@ void main() {
 
     setUp(() async {
       await seedIsolatedTestDatabase();
-      await SettingsRepository(
-        db,
-      ).saveSetting(ActiveBackupSettings.migrationMarkerKey, '1');
       await db.delete(
         'app_settings',
         where: 'key = ?',

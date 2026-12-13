@@ -26,8 +26,7 @@ class CallsNavigationIcon extends ConsumerWidget {
     final core = CompactTooltip(
       waitDuration: const Duration(milliseconds: 600),
       showDuration: const Duration(seconds: 4),
-      message:
-          'Καταγραφή νέας κλήσης τεχνικής υποστήριξης\nΚύρια οθόνη – πατήστε εδώ όταν χτυπά τηλέφωνο',
+      message: 'Καταγραφή νέας κλήσης τεχνικής υποστήριξης\nΚύρια οθόνη – πατήστε εδώ όταν χτυπά τηλέφωνο',
       child: const Icon(Icons.phone_in_talk, key: ValueKey('nav_rail_calls')),
     );
     return Badge(
@@ -54,8 +53,7 @@ class TasksNavigationIcon extends StatelessWidget {
     final core = CompactTooltip(
       waitDuration: const Duration(milliseconds: 600),
       showDuration: const Duration(seconds: 4),
-      message:
-          'Προβλήματα που χρήζουν παρακολούθησης\nΑνοιχτές εργασίες & υπενθυμίσεις',
+      message: 'Προβλήματα που χρήζουν παρακολούθησης\nΑνοιχτές εργασίες & υπενθυμίσεις',
       child: const Icon(Icons.task_alt, key: ValueKey('nav_rail_tasks')),
     );
     return Badge(
@@ -126,7 +124,7 @@ class LampNavigationIcon extends StatelessWidget {
       showDuration: const Duration(seconds: 4),
       message: showWarning
           ? 'Η παλιά βάση δεν είναι προσπελάσιμη — ανοίξτε τη Λάμπα για διόρθωση διαδρομών'
-          : 'Παλιά βάση εξοπλισμού\nΜετατροπή Excel, αναζήτηση και προβλήματα ETL',
+          : 'Παλιά βάση εξοπλισμού\nΑναζήτηση και προβλήματα ETL',
       child: child,
     );
   }

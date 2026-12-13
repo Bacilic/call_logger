@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/features/calls/models/call_model.dart';
 import 'package:call_logger/features/calls/models/equipment_model.dart';
 import 'package:call_logger/features/calls/models/user_model.dart';
@@ -71,7 +70,6 @@ void main() {
         p.join(dir.path, 'model_null.db'),
       );
       db = await DatabaseHelper.instance.database;
-      await ensureDepartmentsMapHiddenColumn(db);
     });
 
     tearDownAll(() async {

@@ -60,40 +60,37 @@ void main() {
     );
   }
 
-  test(
-    'μετά την αποδέσμευση, οι έλεγχοι ανοίγουν τη ρυθμισμένη βάση χωρίς ένδειξη ανάπτυξης',
-    () async {
-      await activateDebugDatabase();
-      await SettingsService().setDatabasePath(chosenPath);
+  test('μετά την αποδέσμευση, οι έλεγχοι ανοίγουν τη ρυθμισμένη βάση χωρίς ένδειξη ανάπτυξης', () async {
+    await activateDebugDatabase();
+    await SettingsService().setDatabasePath(chosenPath);
 
-      await DatabaseHelper.restoreConfiguredDatabasePath();
+    await DatabaseHelper.restoreConfiguredDatabasePath();
 
-      // Ίδιες παράμετροι με τον AppInitializer μετά από εναλλαγή βάσης.
-      final runnerResult = await runDatabaseInitChecks(
-        closeConnectionFirst: false,
-        reuseIfFresh: true,
-      );
+    // Ίδιες παράμετροι με τον AppInitializer μετά από εναλλαγή βάσης.
+    final runnerResult = await runDatabaseInitChecks(
+      closeConnectionFirst: false,
+      reuseIfFresh: true,
+    );
 
-      expect(
-        runnerResult.isLocalDevMode,
-        isFalse,
-        reason: greekExpectMsg(
-          'Η ένδειξη «ΛΕΙΤΟΥΡΓΙΑ ΑΝΑΠΤΥΞΗΣ» πρέπει να σβήνει μόλις ο χρήστης '
-          'επιλέξει κανονική βάση',
-        ),
-      );
+    expect(
+      runnerResult.isLocalDevMode,
+      isFalse,
+      reason: greekExpectMsg(
+        'Η ένδειξη «ΛΕΙΤΟΥΡΓΙΑ ΑΝΑΠΤΥΞΗΣ» πρέπει να σβήνει μόλις ο χρήστης '
+        'επιλέξει κανονική βάση',
+      ),
+    );
 
-      final db = await DatabaseHelper.instance.database;
-      expect(
-        p.equals(db.path, chosenPath),
-        isTrue,
-        reason: greekExpectMsg(
-          'Η ενεργή σύνδεση πρέπει να είναι η βάση που επέλεξε ο χρήστης, '
-          'όχι η δοκιμαστική που είχε δεσμευτεί',
-        ),
-      );
-    },
-  );
+    final db = await DatabaseHelper.instance.database;
+    expect(
+      p.equals(db.path, chosenPath),
+      isTrue,
+      reason: greekExpectMsg(
+        'Η ενεργή σύνδεση πρέπει να είναι η βάση που επέλεξε ο χρήστης, '
+        'όχι η δοκιμαστική που είχε δεσμευτεί',
+      ),
+    );
+  });
 
   test(
     'η επαλήθευση νέας διαδρομής αφορά την επιλεγμένη βάση, όχι τη δεσμευμένη',

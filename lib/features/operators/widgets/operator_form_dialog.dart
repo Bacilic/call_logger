@@ -237,8 +237,7 @@ class _OperatorFormDialogState extends State<OperatorFormDialog>
                             readOnly: readOnly,
                             decoration: const InputDecoration(
                               labelText: 'Όνομα εμφάνισης',
-                              helperText:
-                                  'Με αυτό σφραγίζεται κάθε νέα εγγραφή στο Ιστορικό.',
+                              helperText: 'Με αυτό σφραγίζεται κάθε νέα εγγραφή στο Ιστορικό.',
                               helperMaxLines: 2,
                             ),
                             onSubmitted: (_) =>
@@ -254,8 +253,7 @@ class _OperatorFormDialogState extends State<OperatorFormDialog>
                                   readOnly: readOnly,
                                   decoration: const InputDecoration(
                                     labelText: 'Λογαριασμός Windows',
-                                    helperText:
-                                        'Κενό = αυτόνομο προφίλ, χωρίς αυτόματη αναγνώριση.',
+                                    helperText: 'Κενό = αυτόνομο προφίλ, χωρίς αυτόματη αναγνώριση.',
                                     helperMaxLines: 2,
                                   ),
                                 ),

@@ -101,9 +101,7 @@ void main() {
     await pumpCards(tester);
     // Το πότε αποθηκεύεται το φυλάει το τεστ του ίδιου του πεδίου· εδώ
     // ελέγχεται μόνο ότι η κάρτα το έδεσε στον σωστό κανόνα.
-    final field = tester.widget<CommitTextField>(
-      find.byType(CommitTextField),
-    );
+    final field = tester.widget<CommitTextField>(find.byType(CommitTextField));
     field.onCommitted('(, -, .');
 
     expect(captured, hasLength(1));

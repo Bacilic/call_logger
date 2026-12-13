@@ -86,9 +86,8 @@ void main() {
     test('κομμένο zip πιάνεται πριν από κάθε αποκωδικοποίηση', () async {
       final full = await writeZip('cut.zip', await healthyDatabaseBytes());
       final bytes = File(full).readAsBytesSync();
-      File(
-        full,
-      ).writeAsBytesSync(bytes.sublist(0, (bytes.length * 0.6).round()));
+      File(full)
+          .writeAsBytesSync(bytes.sublist(0, (bytes.length * 0.6).round()));
 
       final result = await verifyBackupArtifact(full);
 

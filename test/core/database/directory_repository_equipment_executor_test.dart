@@ -44,122 +44,101 @@ void main() {
       'is_deleted': 0,
     };
 
-    test(
-      'atomicity: failure μέσα σε εξωτερική transaction κάνει rollback insertEquipmentFromMap',
-      () async {
-        const code = 'PC-ROLLBACK-INSERT';
+    test('atomicity: failure μέσα σε εξωτερική transaction κάνει rollback insertEquipmentFromMap', () async {
+      const code = 'PC-ROLLBACK-INSERT';
 
-        await expectLater(
-          db.transaction((txn) async {
-            await repo.insertEquipmentFromMap(
-              equipmentRow(code),
-              executor: txn,
-            );
-            throw StateError(
-              'προσομοίωση σφάλματος μετά την εγγραφή εξοπλισμού',
-            );
-          }),
-          throwsA(isA<StateError>()),
-        );
+      await expectLater(
+        db.transaction((txn) async {
+          await repo.insertEquipmentFromMap(equipmentRow(code), executor: txn);
+          throw StateError('προσομοίωση σφάλματος μετά την εγγραφή εξοπλισμού');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        final rows = await db.query(
-          'equipment',
-          where: 'code_equipment = ?',
-          whereArgs: [code],
-        );
-        expect(rows, isEmpty);
-      },
-    );
+      final rows = await db.query(
+        'equipment',
+        where: 'code_equipment = ?',
+        whereArgs: [code],
+      );
+      expect(rows, isEmpty);
+    });
 
-    test(
-      'atomicity: failure μετά από replaceEquipmentUsers κάνει rollback εξοπλισμού',
-      () async {
-        const code = 'PC-ROLLBACK-REPLACE';
+    test('atomicity: failure μετά από replaceEquipmentUsers κάνει rollback εξοπλισμού', () async {
+      const code = 'PC-ROLLBACK-REPLACE';
 
-        await expectLater(
-          db.transaction((txn) async {
-            final id = await repo.insertEquipmentFromMap(
-              equipmentRow(code),
-              executor: txn,
-            );
-            await repo.replaceEquipmentUsers(id, [userId], executor: txn);
-            throw StateError(
-              'προσομοίωση σφάλματος μετά το replaceEquipmentUsers',
-            );
-          }),
-          throwsA(isA<StateError>()),
-        );
-
-        expect(
-          await db.query(
-            'equipment',
-            where: 'code_equipment = ?',
-            whereArgs: [code],
-          ),
-          isEmpty,
-        );
-        expect(await db.query('user_equipment'), isEmpty);
-      },
-    );
-
-    test(
-      'executor participation: συμμετοχή σε εξωτερική transaction χωρίς nested transaction',
-      () async {
-        const code = 'PC-EXT-TXN';
-
-        await db.transaction((txn) async {
+      await expectLater(
+        db.transaction((txn) async {
           final id = await repo.insertEquipmentFromMap(
             equipmentRow(code),
             executor: txn,
           );
           await repo.replaceEquipmentUsers(id, [userId], executor: txn);
-          await repo.updateEquipment(
-            id,
-            {'notes': 'ενημέρωση εντός txn'},
-            executor: txn,
-            expected: null,
+          throw StateError(
+            'προσομοίωση σφάλματος μετά το replaceEquipmentUsers',
           );
-        });
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        final equipRows = await db.query(
+      expect(
+        await db.query(
           'equipment',
           where: 'code_equipment = ?',
           whereArgs: [code],
-        );
-        expect(equipRows, hasLength(1));
-        expect(equipRows.single['notes'], 'ενημέρωση εντός txn');
+        ),
+        isEmpty,
+      );
+      expect(await db.query('user_equipment'), isEmpty);
+    });
 
-        final linkRows = await db.query(
-          'user_equipment',
-          where: 'equipment_id = ?',
-          whereArgs: [equipRows.single['id']],
-        );
-        expect(linkRows, hasLength(1));
-        expect(linkRows.single['user_id'], userId);
-      },
-    );
+    test('executor participation: συμμετοχή σε εξωτερική transaction χωρίς nested transaction', () async {
+      const code = 'PC-EXT-TXN';
 
-    test(
-      'regression: χωρίς executor insertEquipmentFromMap / updateEquipment ίδια συμπεριφορά',
-      () async {
+      await db.transaction((txn) async {
         final id = await repo.insertEquipmentFromMap(
-          equipmentRow('PC-REGRESSION'),
+          equipmentRow(code),
+          executor: txn,
         );
-        expect(id, greaterThan(0));
-
-        final updated = await repo.updateEquipment(id, {
-          'notes': 'σημείωση',
-        }, expected: null);
-        expect(updated, 1);
-
-        final row = await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [id],
+        await repo.replaceEquipmentUsers(id, [userId], executor: txn);
+        await repo.updateEquipment(
+          id,
+          {'notes': 'ενημέρωση εντός txn'},
+          executor: txn,
+          expected: null,
         );
-        expect(row.single['notes'], 'σημείωση');
-      },
-    );
+      });
+
+      final equipRows = await db.query(
+        'equipment',
+        where: 'code_equipment = ?',
+        whereArgs: [code],
+      );
+      expect(equipRows, hasLength(1));
+      expect(equipRows.single['notes'], 'ενημέρωση εντός txn');
+
+      final linkRows = await db.query(
+        'user_equipment',
+        where: 'equipment_id = ?',
+        whereArgs: [equipRows.single['id']],
+      );
+      expect(linkRows, hasLength(1));
+      expect(linkRows.single['user_id'], userId);
+    });
+
+    test('regression: χωρίς executor insertEquipmentFromMap / updateEquipment ίδια συμπεριφορά', () async {
+      final id = await repo.insertEquipmentFromMap(
+        equipmentRow('PC-REGRESSION'),
+      );
+      expect(id, greaterThan(0));
+
+      final updated = await repo.updateEquipment(id, {
+        'notes': 'σημείωση',
+      }, expected: null);
+      expect(updated, 1);
+
+      final row = await db.query('equipment', where: 'id = ?', whereArgs: [id]);
+      expect(row.single['notes'], 'σημείωση');
+    });
 
     test('regression: replace/link/unlink χωρίς executor', () async {
       final id = await repo.insertEquipmentFromMap(equipmentRow('PC-LINKS'));

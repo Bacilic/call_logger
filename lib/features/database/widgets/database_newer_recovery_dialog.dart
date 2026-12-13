@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'database_recovery_progress.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -9,14 +10,17 @@ import '../../../core/database/database_init_result.dart';
 import '../../../core/database/database_path_pick_flow.dart';
 import '../../../core/widgets/compact_tooltip.dart';
 import '../../../core/database/schema_downgrade_compatibility.dart';
+import '../../../core/services/app_close_controller.dart';
 import '../../../core/services/app_instance_registry.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/updates/app_upgrade_offer.dart';
 import '../../../core/updates/update_check_result.dart';
 import '../../../core/updates/update_dialogs.dart';
+import '../../../core/updates/update_manifest.dart';
 import '../../../core/updates/update_providers.dart';
 import '../services/database_downgrade_service.dart';
 import '../services/database_upgrade_copy_service.dart';
+import '../../../core/utils/executable_file_version.dart';
 import '../../../core/utils/file_path_identity.dart';
 import 'schema_upgrade_consent_dialog.dart' show parseSchemaMismatchVersions;
 
@@ -40,10 +44,16 @@ enum DatabaseNewerVersionChoice {
 
 /// Κοινή ροή ανάκαμψης για βάση ΝΕΟΤΕΡΗΣ έκδοσης (εκκίνηση / Ρυθμίσεις).
 /// Επιστρέφει true αν ολοκληρώθηκε επιτυχής ανάκαμψη.
+///
+/// [closeAfterLaunchingNewer]: η τρέχουσα εφαρμογή δεν έχει ανοιχτή βάση (οθόνη
+/// σφάλματος εκκίνησης), οπότε μετά την «Εκκίνηση της νεότερης εφαρμογής» δεν
+/// έχει λόγο να μείνει — και ανοιχτή, η νεότερη την έβλεπε ως εφαρμογή που
+/// κρατά τη βάση. Από τις Ρυθμίσεις μένει: εκεί δουλεύει σε άλλη βάση.
 Future<bool> runDatabaseNewerRecovery({
   required BuildContext context,
   required DatabaseInitResult result,
   required Future<void> Function() onSuccess,
+  bool closeAfterLaunchingNewer = false,
 }) async {
   final path = (result.path ?? '').trim();
   if (path.isEmpty) return false;
@@ -102,24 +112,22 @@ Future<bool> runDatabaseNewerRecovery({
 
     case DatabaseNewerVersionChoice.launchNewer:
       if (newerInstance == null) return false;
-      try {
-        await Process.start(
-          newerInstance.executablePath,
-          const <String>[],
-          mode: ProcessStartMode.detached,
-        );
-      } catch (e) {
+      final failure = await launchNewerAppInstance(
+        executablePath: newerInstance.executablePath,
+        closeCurrentApp: closeAfterLaunchingNewer,
+      );
+      if (failure != null) {
         if (!context.mounted) return false;
         await _showFailureDialog(
           context,
           title: 'Αποτυχία εκκίνησης',
           message:
-              'Η νεότερη εφαρμογή δεν ξεκίνησε: $e\n\n'
+              'Η νεότερη εφαρμογή δεν ξεκίνησε: $failure\n\n'
               'Διαδρομή: ${newerInstance.executablePath}',
         );
         return false;
       }
-      if (!context.mounted) return true;
+      if (closeAfterLaunchingNewer || !context.mounted) return true;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         const SnackBar(
           content: Text(
@@ -173,6 +181,32 @@ Future<bool> runDatabaseNewerRecovery({
   }
 }
 
+/// Ξεκινά τη νεότερη εφαρμογή και, με [closeCurrentApp], κλείνει την τρέχουσα
+/// με τον κανονικό τρόπο (όπως με το «Χ»), ώστε να σβηστεί και το σημάδι ζωής
+/// της. `null` όταν ξεκίνησε, αλλιώς η αιτία· σε αποτυχία η τρέχουσα **δεν**
+/// κλείνει — ο χρήστης θα έμενε χωρίς καμία εφαρμογή.
+Future<String?> launchNewerAppInstance({
+  required String executablePath,
+  required bool closeCurrentApp,
+  Future<void> Function(String executablePath)? startProcess,
+  void Function()? closeApp,
+}) async {
+  try {
+    await (startProcess ??
+        (path) => Process.start(
+          path,
+          const <String>[],
+          mode: ProcessStartMode.detached,
+        ))(executablePath);
+  } catch (e) {
+    return '$e';
+  }
+  if (closeCurrentApp) {
+    (closeApp ?? appCloseController.handleCloseRequest)();
+  }
+  return null;
+}
+
 /// Ρωτά τον φάκελο ενημερώσεων αν υπάρχει πακέτο που ξεμπλοκάρει τη βάση.
 ///
 /// Όποια κι αν είναι η έκβαση, ο διάλογος κρατά τις υπόλοιπες διεξόδους του·
@@ -204,8 +238,12 @@ Future<AppUpgradeProbe> _probeAppUpgrade(
 ///
 /// Εγγραφές χωρίς καταγεγραμμένη έκδοση σχήματος (παλαιά αντίγραφα)
 /// αποκλείονται: το μητρώο δεν μαντεύει — βλέπει.
+///
+/// Η έκδοση που επιστρέφεται είναι **του αρχείου στον δίσκο τώρα**, όχι της
+/// τελευταίας εκκίνησης από εκείνη τη θέση ([reconcileWithFileOnDisk]).
 Future<AppInstanceRecord?> findNewerAppInstance({
   required int minimumSchemaVersion,
+  String? Function(String executablePath)? readFileVersion,
 }) async {
   if (minimumSchemaVersion <= 0) return null;
 
@@ -227,11 +265,49 @@ Future<AppInstanceRecord?> findNewerAppInstance({
     } catch (_) {
       continue;
     }
-    if (best == null || record.lastSeen.isAfter(best.lastSeen)) {
-      best = record;
+    final onDisk = reconcileWithFileOnDisk(
+      record,
+      (readFileVersion ?? executableFileVersion)(record.executablePath),
+    );
+    if (onDisk == null) continue;
+    if (best == null || onDisk.lastSeen.isAfter(best.lastSeen)) {
+      best = onDisk;
     }
   }
   return best;
+}
+
+/// Η εγγραφή του μητρώου, διορθωμένη με την έκδοση του αρχείου που βρίσκεται
+/// **τώρα** σε εκείνη τη θέση ([fileVersion]).
+///
+/// Το μητρώο θυμάται τι έτρεξε τελευταία φορά εκεί· στις 09/12/2026 έγραφε
+/// «0.65.0» για ένα αρχείο που είχε στο μεταξύ γίνει 0.74.0. Τρεις
+/// περιπτώσεις:
+///
+/// - **Ίδια ή νεότερη έκδοση** στον δίσκο: διαβάζει τουλάχιστον ό,τι
+///   κατέγραψε το μητρώο (η έκδοση βάσης δεν κατεβαίνει ποτέ από έκδοση σε
+///   έκδοση), και η ετικέτα δείχνει την έκδοση του δίσκου.
+/// - **Παλαιότερη** στον δίσκο: κάποιος την αντικατέστησε προς τα πίσω, και
+///   η υπόσχεση «διαβάζει αυτή τη βάση» δεν στέκει πια — `null`, ώστε να μην
+///   προσφερθεί.
+/// - **Δεν διαβάζεται** η έκδοση του αρχείου: η διέξοδος μένει, αλλά χωρίς
+///   αριθμό — καλύτερα κανένας από έναν που ίσως έχει παλιώσει.
+AppInstanceRecord? reconcileWithFileOnDisk(
+  AppInstanceRecord record,
+  String? fileVersion,
+) {
+  final onDisk = fileVersion?.trim() ?? '';
+  if (onDisk.isNotEmpty &&
+      record.version.trim().isNotEmpty &&
+      UpdateManifest.compareVersionLabels(onDisk, record.version) < 0) {
+    return null;
+  }
+  return AppInstanceRecord(
+    executablePath: record.executablePath,
+    version: onDisk,
+    lastSeen: record.lastSeen,
+    schemaVersion: record.schemaVersion,
+  );
 }
 
 /// Ο διάλογος επιλογών. Δημόσιος με έτοιμα δεδομένα, ώστε τα τεστ να
@@ -320,9 +396,8 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: Theme.of(
-      context,
-    ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+    style: Theme.of(context).textTheme.titleSmall
+        ?.copyWith(fontWeight: FontWeight.w600),
   );
 }
 
@@ -387,9 +462,9 @@ class _UpgradeAppSection extends StatelessWidget {
                 'ξαναγράφει μόνο τα αρχεία της εφαρμογής.',
             child: FilledButton.icon(
               key: const Key('newer_db_upgrade_app_button'),
-              onPressed: () => Navigator.of(
-                context,
-              ).pop(DatabaseNewerVersionChoice.upgradeApp),
+              onPressed: () =>
+                  Navigator.of(context)
+                      .pop(DatabaseNewerVersionChoice.upgradeApp),
               icon: const Icon(Icons.system_update_alt, size: 18),
               label: Text('Αναβάθμιση στην έκδοση ${available.version}'),
             ),
@@ -444,17 +519,17 @@ class _LaunchNewerSection extends StatelessWidget {
             child: isPreferred
                 ? FilledButton.icon(
                     key: const Key('newer_db_launch_newer_button'),
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pop(DatabaseNewerVersionChoice.launchNewer),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop(DatabaseNewerVersionChoice.launchNewer),
                     icon: const Icon(Icons.rocket_launch_outlined, size: 18),
                     label: const Text('Εκκίνηση της νεότερης εφαρμογής'),
                   )
                 : OutlinedButton.icon(
                     key: const Key('newer_db_launch_newer_button'),
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pop(DatabaseNewerVersionChoice.launchNewer),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop(DatabaseNewerVersionChoice.launchNewer),
                     icon: const Icon(Icons.rocket_launch_outlined, size: 18),
                     label: const Text('Εκκίνηση της νεότερης εφαρμογής'),
                   ),
@@ -520,9 +595,9 @@ class _DowngradeSection extends StatelessWidget {
                     'νεότερη εφαρμογή.',
                 child: OutlinedButton(
                   key: const Key('newer_db_downgrade_copy_button'),
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).pop(DatabaseNewerVersionChoice.downgradeCopy),
+                  onPressed: () =>
+                      Navigator.of(context)
+                          .pop(DatabaseNewerVersionChoice.downgradeCopy),
                   child: const Text('Υποβάθμιση αντιγράφου (προτείνεται)'),
                 ),
               ),
@@ -532,9 +607,9 @@ class _DowngradeSection extends StatelessWidget {
                     'εφαρμογή θα το ξανα-αναβαθμίσει στο επόμενο άνοιγμα.',
                 child: OutlinedButton(
                   key: const Key('newer_db_downgrade_original_button'),
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).pop(DatabaseNewerVersionChoice.downgradeOriginal),
+                  onPressed: () =>
+                      Navigator.of(context)
+                          .pop(DatabaseNewerVersionChoice.downgradeOriginal),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.error,
                   ),

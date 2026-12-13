@@ -6,6 +6,8 @@
 //
 //   flutter test test/features/database/database_newer_recovery_dialog_test.dart
 
+import 'dart:io';
+
 import 'package:call_logger/core/database/schema_downgrade_compatibility.dart';
 import 'package:call_logger/core/updates/app_upgrade_offer.dart';
 import 'package:call_logger/core/updates/update_manifest.dart';
@@ -295,5 +297,77 @@ void main() {
       find.textContaining('ο φάκελος ενημερώσεων δεν απάντησε εγκαίρως'),
       findsOneWidget,
     );
+  });
+
+  // Περιστατικό 09/12/2026: η 0.59 ξεκίνησε τη νεότερη και έμεινε ανοιχτή στην
+  // οθόνη σφάλματος — η νεότερη τη μέτρησε ως «κρατά τη βάση» και κλειδώθηκε.
+  // Περιστατικό 09/12/2026: ο διάλογος έγραφε «έκδοση 0.65.0» για αρχείο που
+  // είχε στο μεταξύ γίνει 0.74.0 — το μητρώο θυμάται την τελευταία εκκίνηση.
+  group('η έκδοση του αρχείου στον δίσκο', () {
+    final record = AppInstanceRecord(
+      executablePath: 'C:/Release/call_logger.exe',
+      version: '0.65.0',
+      lastSeen: DateTime(2026, 10, 27),
+      schemaVersion: 68,
+    );
+
+    test('νεότερο αρχείο: προσφέρεται με την έκδοση του δίσκου', () {
+      final onDisk = reconcileWithFileOnDisk(record, '0.74.0');
+      expect(onDisk?.version, '0.74.0');
+      expect(onDisk?.schemaVersion, 68);
+    });
+
+    test('παλαιότερο αρχείο: δεν προσφέρεται, η υπόσχεση δεν στέκει', () {
+      expect(reconcileWithFileOnDisk(record, '0.59.0'), isNull);
+    });
+
+    test('έκδοση που δεν διαβάζεται: προσφέρεται χωρίς αριθμό', () {
+      final onDisk = reconcileWithFileOnDisk(record, null);
+      expect(onDisk, isNotNull);
+      expect(onDisk!.version, isEmpty);
+    });
+  });
+
+  group('εκκίνηση της νεότερης εφαρμογής', () {
+    test(
+      'από την οθόνη σφάλματος: ξεκινά η νεότερη, μετά κλείνει η τρέχουσα',
+      () async {
+        final steps = <String>[];
+        final failure = await launchNewerAppInstance(
+          executablePath: r'C:\Newer\call_logger.exe',
+          closeCurrentApp: true,
+          startProcess: (path) async => steps.add('start $path'),
+          closeApp: () => steps.add('close'),
+        );
+
+        expect(failure, isNull);
+        expect(steps, [r'start C:\Newer\call_logger.exe', 'close']);
+      },
+    );
+
+    test('αν η νεότερη δεν ξεκινήσει, η τρέχουσα ΔΕΝ κλείνει', () async {
+      var closed = false;
+      final failure = await launchNewerAppInstance(
+        executablePath: r'C:\missing.exe',
+        closeCurrentApp: true,
+        startProcess: (_) async => throw const FileSystemException('λείπει'),
+        closeApp: () => closed = true,
+      );
+
+      expect(failure, contains('λείπει'));
+      expect(closed, isFalse);
+    });
+
+    test('από τις Ρυθμίσεις: η τρέχουσα μένει ανοιχτή', () async {
+      var closed = false;
+      await launchNewerAppInstance(
+        executablePath: r'C:\Newer\call_logger.exe',
+        closeCurrentApp: false,
+        startProcess: (_) async {},
+        closeApp: () => closed = true,
+      );
+
+      expect(closed, isFalse);
+    });
   });
 }

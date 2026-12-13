@@ -44,33 +44,30 @@ void main() {
       await releaseCallLoggerTestDatabase();
     });
 
-    test(
-      'repository: removePhoneFromAllUsers σε αποτυχημένη transaction επαναφέρει user_phones',
-      () async {
-        const phone = '2310666000';
-        final userId = await users.insertUser(
-          firstName: 'Κάτοχος',
-          lastName: 'Τηλεφώνου',
-          phones: [phone],
-        );
-        final db = await DatabaseHelper.instance.database;
+    test('repository: removePhoneFromAllUsers σε αποτυχημένη transaction επαναφέρει user_phones', () async {
+      const phone = '2310666000';
+      final userId = await users.insertUser(
+        firstName: 'Κάτοχος',
+        lastName: 'Τηλεφώνου',
+        phones: [phone],
+      );
+      final db = await DatabaseHelper.instance.database;
 
-        await expectLater(
-          db.transaction((txn) async {
-            await phones.removePhoneFromAllUsers(phone, executor: txn);
-            throw StateError('προσομοίωση αποτυχίας αποθήκευσης τμήματος');
-          }),
-          throwsA(isA<StateError>()),
-        );
+      await expectLater(
+        db.transaction((txn) async {
+          await phones.removePhoneFromAllUsers(phone, executor: txn);
+          throw StateError('προσομοίωση αποτυχίας αποθήκευσης τμήματος');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        final links = await db.query(
-          'user_phones',
-          where: 'user_id = ?',
-          whereArgs: [userId],
-        );
-        expect(links, hasLength(1));
-      },
-    );
+      final links = await db.query(
+        'user_phones',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      expect(links, hasLength(1));
+    });
 
     test(
       'service: επιτυχής μεταφορά κοινόχρηστου τηλεφώνου σε νέο τμήμα (smoke)',

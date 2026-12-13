@@ -69,7 +69,6 @@ void main() {
     await db.insert('user_phones', {'user_id': userId, 'phone_id': phoneId});
     final equipmentId = await db.insert('equipment', {
       'code_equipment': equipmentCode,
-      'type': 'PC',
       'department_id': null,
       'is_deleted': 0,
     });

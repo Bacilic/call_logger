@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/compact_tooltip.dart';
+
 import 'package:flutter/services.dart';
 
 import '../../../core/database/old_database/lamp_data_issue_type_labels.dart';
@@ -23,8 +24,10 @@ final LampIssueResolutionOption kLampManualSkipOption =
     );
 
 /// Έλεγχος ύπαρξης σειριακού σε άλλον εξοπλισμό (πιθανό barcode).
-typedef LampSerialExistsChecker =
-    Future<bool> Function(String serial, int? exceptCode);
+typedef LampSerialExistsChecker = Future<bool> Function(
+  String serial,
+  int? exceptCode,
+);
 
 Future<List<LampIssueResolutionDecision>?> showLampIssueManualReviewDialog({
   required BuildContext context,
@@ -132,9 +135,8 @@ class _LampIssueManualReviewDialogState
               Text(
                 'Η απόφαση θα εφαρμοστεί σε ${widget.proposals.length} εγγραφές '
                 'με την ίδια τιμή.',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 12),
             ],

@@ -74,7 +74,7 @@ class _ForeignTaskCloseConfirmDialog extends StatelessWidget {
                 TextSpan(
                   style: theme.textTheme.bodyMedium,
                   children: [
-                    const TextSpan(text: 'Θέλετε να κλείσετε την εκκρεμότητα'),
+                    const TextSpan(text: 'Θέλεις να κλείσεις την εκκρεμότητα'),
                     if (closerName != null) ...[
                       const TextSpan(text: ' ως '),
                       TextSpan(text: closerName, style: bold),
@@ -93,7 +93,7 @@ class _ForeignTaskCloseConfirmDialog extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Κλείσιμο εκκρεμότητας'),
+            child: const Text('Κλείσιμο Εκκρεμότητας'),
           ),
         ],
       ),

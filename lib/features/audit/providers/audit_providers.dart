@@ -75,9 +75,8 @@ final auditPageReferenceLabelsProvider =
     FutureProvider.autoDispose<AuditReferenceLabels>((ref) async {
       final page = await ref.watch(auditListProvider.future);
       final db = await DatabaseHelper.instance.database;
-      return AuditReferenceLabelResolver.fromDatabase(
-        db,
-      ).resolveForRows(page.items);
+      return AuditReferenceLabelResolver.fromDatabase(db)
+          .resolveForRows(page.items);
     });
 
 /// Διαθέσιμες ενέργειες για dropdown φίλτρου, βάσει τρέχοντος τύπου οντότητας.

@@ -9,7 +9,7 @@
 //
 //   flutter test test/core/database/presence_touch_is_one_transaction_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_presence_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -112,9 +112,7 @@ void main() {
     setUp(() async {
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 50);
-      await migrateDatabaseToV52(db);
-      await migrateDatabaseToV60(db);
+      await applyDatabaseV1Schema(db);
       counting = _CountingDatabase(db);
     });
 
@@ -219,8 +217,7 @@ void main() {
       expect(
         rows.single['instance'],
         isNull,
-        reason:
-            'Ένα αντίγραφο έχει έναν χρήστη τη φορά — η αλλαγή χρήστη παραδίδει.',
+        reason: 'Ένα αντίγραφο έχει έναν χρήστη τη φορά — η αλλαγή χρήστη παραδίδει.',
       );
     });
   });

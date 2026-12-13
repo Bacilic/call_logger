@@ -36,8 +36,7 @@ class DatabaseBackupAudit {
   static String skipReasonMessageEl(String reason) => switch (reason) {
     BackupAuditSkipReason.noDestination =>
       'Παραλείφθηκε οφειλόμενο αντίγραφο: δεν έχει οριστεί φάκελος προορισμού.',
-    BackupAuditSkipReason.backupDisabled =>
-      'Παραλείφθηκε οφειλόμενο αντίγραφο: τα αυτόματα αντίγραφα είναι απενεργοποιημένα.',
+    BackupAuditSkipReason.backupDisabled => 'Παραλείφθηκε οφειλόμενο αντίγραφο: τα αυτόματα αντίγραφα είναι απενεργοποιημένα.',
     BackupAuditSkipReason.jobRunning =>
       'Παραλείφθηκε οφειλόμενο αντίγραφο: άλλη εργασία αντιγράφου σε εξέλιξη.',
     _ => 'Παραλείφθηκε οφειλόμενο αντίγραφο.',

@@ -50,69 +50,64 @@ void main() {
   final t0 = DateTime(2026, 9, 21, 8, 38);
 
   group('το κλείσιμο με δικτυακή βάση', () {
-    test(
-      'το αντίγραφο δεν πληρώνει τον χρόνο των προηγούμενων βημάτων',
-      () async {
-        // Το μετρημένο κλείσιμο της 21/09: τα τρία πρώτα βήματα έφαγαν εννιά
-        // δευτερόλεπτα και το αντίγραφο ήθελε δεκαέξι. Μαζί ξεπερνούν το όριο
-        // των είκοσι — και η εφαρμογή τερματίστηκε βίαια στη μέση του τέταρτου.
-        final clock = _ManualClock(t0);
-        final order = <String>[];
-        final events = <ShutdownStepEvent>[];
+    test('το αντίγραφο δεν πληρώνει τον χρόνο των προηγούμενων βημάτων', () async {
+      // Το μετρημένο κλείσιμο της 21/09: τα τρία πρώτα βήματα έφαγαν εννιά
+      // δευτερόλεπτα και το αντίγραφο ήθελε δεκαέξι. Μαζί ξεπερνούν το όριο
+      // των είκοσι — και η εφαρμογή τερματίστηκε βίαια στη μέση του τέταρτου.
+      final clock = _ManualClock(t0);
+      final order = <String>[];
+      final events = <ShutdownStepEvent>[];
 
-        Future<void> Function() step(String name, Duration cost) {
-          return () async {
-            order.add(name);
-            await clock.advance(cost);
-          };
-        }
+      Future<void> Function() step(String name, Duration cost) {
+        return () async {
+          order.add(name);
+          await clock.advance(cost);
+        };
+      }
 
-        final coordinator = ShutdownCoordinator(
-          safetyTimeout: const Duration(seconds: 20),
-          now: () => clock.now,
-          delay: clock.delay,
-          persistWindowBounds: step('persist', const Duration(seconds: 3)),
-          releasePresence: step('release', const Duration(seconds: 3)),
-          walCheckpoint: step('wal', const Duration(seconds: 3)),
-          exitBackup: step('backup', const Duration(seconds: 16)),
-          closeConnection: step('closeDb', const Duration(seconds: 1)),
-          closeCrashLog: step('crashLog', const Duration(seconds: 1)),
-          terminate: () => order.add('terminate'),
-        );
+      final coordinator = ShutdownCoordinator(
+        safetyTimeout: const Duration(seconds: 20),
+        now: () => clock.now,
+        delay: clock.delay,
+        persistWindowBounds: step('persist', const Duration(seconds: 3)),
+        releasePresence: step('release', const Duration(seconds: 3)),
+        walCheckpoint: step('wal', const Duration(seconds: 3)),
+        exitBackup: step('backup', const Duration(seconds: 16)),
+        closeConnection: step('closeDb', const Duration(seconds: 1)),
+        closeCrashLog: step('crashLog', const Duration(seconds: 1)),
+        terminate: () => order.add('terminate'),
+      );
 
-        final sub = coordinator.events.listen(events.add);
-        await coordinator.run();
-        await sub.cancel();
+      final sub = coordinator.events.listen(events.add);
+      await coordinator.run();
+      await sub.cancel();
 
-        expect(
-          order,
-          [
-            'persist',
-            'release',
-            'wal',
-            'backup',
-            'closeDb',
-            'crashLog',
-            'terminate',
-          ],
-          reason: greekExpectMsg(
-            'Το αντίγραφο έχει δικό του παράθυρο, οπότε τα δύο τελευταία βήματα '
-            'προλαβαίνουν να τρέξουν',
-          ),
-        );
-        expect(
-          events.where((e) => e.phase == ShutdownStepPhase.interrupted),
-          isEmpty,
-          reason: greekExpectMsg(
-            'Κανένα βήμα δεν διακόπηκε από το γενικό όριο',
-          ),
-        );
-        expect(
-          events.where((e) => e.phase == ShutdownStepPhase.completed).length,
-          6,
-        );
-      },
-    );
+      expect(
+        order,
+        [
+          'persist',
+          'release',
+          'wal',
+          'backup',
+          'closeDb',
+          'crashLog',
+          'terminate',
+        ],
+        reason: greekExpectMsg(
+          'Το αντίγραφο έχει δικό του παράθυρο, οπότε τα δύο τελευταία βήματα '
+          'προλαβαίνουν να τρέξουν',
+        ),
+      );
+      expect(
+        events.where((e) => e.phase == ShutdownStepPhase.interrupted),
+        isEmpty,
+        reason: greekExpectMsg('Κανένα βήμα δεν διακόπηκε από το γενικό όριο'),
+      );
+      expect(
+        events.where((e) => e.phase == ShutdownStepPhase.completed).length,
+        6,
+      );
+    });
 
     test(
       'η υπέρβαση του δικού του παραθύρου δεν σκοτώνει τα επόμενα βήματα',
@@ -208,43 +203,40 @@ void main() {
       },
     );
 
-    test(
-      'το σημάδι «τρέχω τώρα» σβήνει ακόμη κι όταν το όριο διακόψει',
-      () async {
-        // Το σβήσιμο είναι τελευταίο στην ουρά, άρα ήταν το πρώτο που χανόταν.
-        // Όσο έμενε ανεκτέλεστο, η επόμενη εκκίνηση ανήγγελλε μη ομαλό κλείσιμο
-        // και ο φρουρός της αναβάθμισης έβλεπε σταθμό-φάντασμα επί τρία λεπτά.
-        final clock = _ManualClock(t0);
-        var markCleared = 0;
+    test('το σημάδι «τρέχω τώρα» σβήνει ακόμη κι όταν το όριο διακόψει', () async {
+      // Το σβήσιμο είναι τελευταίο στην ουρά, άρα ήταν το πρώτο που χανόταν.
+      // Όσο έμενε ανεκτέλεστο, η επόμενη εκκίνηση ανήγγελλε μη ομαλό κλείσιμο
+      // και ο φρουρός της αναβάθμισης έβλεπε σταθμό-φάντασμα επί τρία λεπτά.
+      final clock = _ManualClock(t0);
+      var markCleared = 0;
 
-        final coordinator = ShutdownCoordinator(
-          safetyTimeout: const Duration(seconds: 20),
-          now: () => clock.now,
-          delay: clock.delay,
-          persistWindowBounds: () {
-            scheduleMicrotask(() => clock.advance(const Duration(seconds: 21)));
-            return Completer<void>().future; // κολλάει και ρίχνει το κλείσιμο
-          },
-          releasePresence: () async {},
-          walCheckpoint: () async {},
-          exitBackup: () async {},
-          closeConnection: () async {},
-          closeCrashLog: () async => markCleared++,
-          terminate: () {},
-        );
+      final coordinator = ShutdownCoordinator(
+        safetyTimeout: const Duration(seconds: 20),
+        now: () => clock.now,
+        delay: clock.delay,
+        persistWindowBounds: () {
+          scheduleMicrotask(() => clock.advance(const Duration(seconds: 21)));
+          return Completer<void>().future; // κολλάει και ρίχνει το κλείσιμο
+        },
+        releasePresence: () async {},
+        walCheckpoint: () async {},
+        exitBackup: () async {},
+        closeConnection: () async {},
+        closeCrashLog: () async => markCleared++,
+        terminate: () {},
+      );
 
-        await coordinator.run();
+      await coordinator.run();
 
-        expect(
-          markCleared,
-          1,
-          reason: greekExpectMsg(
-            'Το κλείσιμο του ημερολογίου δεν φτάνει ποτέ στην ουρά — οφείλει να '
-            'τρέξει στη διαδρομή του τερματισμού',
-          ),
-        );
-      },
-    );
+      expect(
+        markCleared,
+        1,
+        reason: greekExpectMsg(
+          'Το κλείσιμο του ημερολογίου δεν φτάνει ποτέ στην ουρά — οφείλει να '
+          'τρέξει στη διαδρομή του τερματισμού',
+        ),
+      );
+    });
 
     test('σε ομαλό κλείσιμο το σημάδι δεν σβήνεται δύο φορές', () async {
       var markCleared = 0;

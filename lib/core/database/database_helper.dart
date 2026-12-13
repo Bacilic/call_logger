@@ -1,3 +1,23 @@
+// Αξιολόγηση διάσπασης (13/12/2026): ΜΕΝΕΙ ΩΣ ΕΧΕΙ.
+//
+// Ρόλος: η ΜΙΑ σύνδεση με τη βάση και ό,τι χρειάζεται για να ανοίξει, να
+// κρατηθεί και να κλείσει με ασφάλεια — η σειρά ελέγχων πριν από το άνοιγμα
+// (διαδρομή, είδος αρχείου, έκδοση σχήματος, άλλοι σταθμοί, πρόσβαση,
+// επαναδοκιμές), η προστασία από αντικατάσταση του αρχείου απ' έξω, το
+// checkpoint και η απελευθέρωση κλειδώματος.
+//
+// Γιατί δεν διασπάστηκε: όλα τα παραπάνω διαβάζουν και αλλάζουν την ίδια
+// κατάσταση (ανοιχτή σύνδεση, διαδρομή και ταυτότητα του αρχείου που άνοιξε,
+// προφίλ ταξινόμησης, ακύρωση από τον χρήστη, γενιά σύνδεσης). Ό,τι ήταν
+// αυτοτελές ζει ήδη σε δικά του αρχεία (επιθεώρηση πινάκων, διαδρομή,
+// κλείδωμα, ταξινόμηση, υποβάθμιση, φρουρός σταθμών, ημερολόγιο)· εδώ μένει
+// ο συντονισμός τους. Τα ξένα κομμάτια (λέξεις του ιστορικού ενεργειών,
+// σύγκριση ονομάτων κατηγοριών, μήνυμα οθόνης κατηγορίας) μεταφέρθηκαν.
+//
+// Τι θα άλλαζε την ετυμηγορία: κείμενο ή λογική οθόνης, ερωτήματα πάνω σε
+// πίνακες δεδομένων (δουλειά των repositories), ή σταθερές που δεν αφορούν
+// τη σύνδεση. Αν μπει τέτοιος κώδικας, το αρχείο ξαναεξετάζεται.
+
 import 'dart:async';
 import 'dart:io';
 
@@ -8,7 +28,6 @@ import '../config/app_config.dart';
 import '../services/crash_log_service.dart';
 import '../services/session_liveness_mark.dart';
 import '../services/settings_service.dart';
-import '../utils/search_text_normalizer.dart';
 import '../utils/file_path_identity.dart';
 import 'database_access_probe.dart';
 import 'database_busy_timeout.dart';
@@ -50,13 +69,6 @@ class DatabaseHelper {
   late final DatabaseTableInspection tableInspection = DatabaseTableInspection(
     this,
   );
-
-  static const String auditActionDelete = 'ΔΙΑΓΡΑΦΗ';
-  static const String auditActionRestore = 'ΕΠΑΝΑΦΟΡΑ';
-  static const String auditActionBulkDelete = 'ΜΑΖΙΚΗ ΔΙΑΓΡΑΦΗ';
-
-  /// Επιδιόρθωση ευρημάτων ακεραιότητας (Integrity Fixer Engine).
-  static const String auditActionIntegrityFix = 'ΕΠΙΔΙΟΡΘΩΣΗ ΑΚΕΡΑΙΟΤΗΤΑΣ';
 
   /// Αποτυχίες ανοίγματος προς προσομοίωση (δοκιμές retry χωρίς πραγματικό lock).
   @visibleForTesting
@@ -262,6 +274,29 @@ class DatabaseHelper {
     _connectionGeneration++;
   }
 
+  /// Αφήνει την τρέχουσα σύνδεση **χωρίς να της ζητήσει τίποτα** και την
+  /// επιστρέφει στον καλούντα, που αποφασίζει αν και πόσο θα περιμένει το
+  /// κλείσιμό της.
+  ///
+  /// Για την επανασύνδεση μετά από νεκρή σύνδεση. Το [closeConnection] γράφει
+  /// πρώτα ό,τι εκκρεμεί — σε νεκρή σύνδεση αυτό αποτυγχάνει ή κρεμάει, πίσω
+  /// από την πράξη που ήδη κρέμεται. Εδώ δεν γράφεται τίποτα: όποιος ζητήσει
+  /// βάση μετά από αυτή την κλήση παίρνει καινούργια σύνδεση στην ίδια
+  /// διαδρομή.
+  ///
+  /// Επιστρέφει `null` όταν δεν υπάρχει ανοιχτή σύνδεση. Ένα άνοιγμα που
+  /// βρίσκεται ήδη σε εξέλιξη δεν διακόπτεται — εκείνο φέρνει ήδη νέα
+  /// σύνδεση.
+  Database? detachConnection() {
+    final db = _database;
+    if (db == null) return null;
+    _database = null;
+    _guardedDatabase = null;
+    _openedFileIdentity = null;
+    _connectionGeneration++;
+    return db;
+  }
+
   Future<Database> _openTestOverrideDatabase(
     String dbPath, {
     DatabaseInitProgressNotifier? progressNotifier,
@@ -451,32 +486,15 @@ class DatabaseHelper {
     }
   }
 
-  Future<String> forceReleaseLock(
-    String dbPath, {
-    DatabaseInitProgressNotifier? progressNotifier,
-  }) {
-    return _forceReleaseLockCore(
-      dbPath,
-      progressNotifier: progressNotifier,
-      allowCloseConnection: true,
-    );
-  }
-
+  /// Καθαρισμός κλειδώματος στο αρχείο, χωρίς να αγγίξει τη σύνδεση που
+  /// κρατά η εφαρμογή: checkpoint στον δίσκο, διάγνωση της διεργασίας που
+  /// κρατά το αρχείο, διαγραφή αρχείων-συνοδών όπου είναι ασφαλές.
   Future<String> _forceReleaseLockCore(
     String dbPath, {
     DatabaseInitProgressNotifier? progressNotifier,
-    required bool allowCloseConnection,
   }) async {
     final buffer = StringBuffer();
     progressNotifier?.setStep('Απελευθέρωση lock');
-    if (allowCloseConnection) {
-      try {
-        await tryWalCheckpoint(mode: 'FULL');
-        await closeConnection();
-      } catch (e) {
-        buffer.writeln('Checkpoint/close warning: $e');
-      }
-    }
 
     final mergedOnDisk = await tryEphemeralWalCheckpoint(dbPath);
     if (!mergedOnDisk) {
@@ -520,7 +538,6 @@ class DatabaseHelper {
     final diagnostic = await _forceReleaseLockCore(
       dbPath,
       progressNotifier: progressNotifier,
-      allowCloseConnection: false,
     );
     progressNotifier?.setDiagnostic(diagnostic);
     return diagnostic;
@@ -650,14 +667,11 @@ class DatabaseHelper {
           final abortDiagnostic = await _forceReleaseLockCore(
             dbPath,
             progressNotifier: progressNotifier,
-            allowCloseConnection: false,
           );
           var result = DatabaseInitResult(
             status: DatabaseStatus.applicationError,
-            message:
-                'Η προσπάθεια ανοίγματος της βάσης ακυρώθηκε άμεσα από τον χρήστη.',
-            details:
-                'Η λειτουργία σταμάτησε πριν ολοκληρωθεί το timeout της τρέχουσας προσπάθειας.',
+            message: 'Η προσπάθεια ανοίγματος της βάσης ακυρώθηκε άμεσα από τον χρήστη.',
+            details: 'Η λειτουργία σταμάτησε πριν ολοκληρωθεί το timeout της τρέχουσας προσπάθειας.',
             path: dbPath,
             originalExceptionText: e.toString(),
             stackTraceText: st.toString(),
@@ -807,7 +821,10 @@ class DatabaseHelper {
     int fileVersion,
   ) async {
     final probe = otherStationsProbeForTest ?? otherStationsHoldingDatabase;
-    final holders = await probe();
+    final holders = holdersStillReadingFile(
+      await probe(),
+      fileSchemaVersion: fileVersion,
+    );
     if (holders.isEmpty) return;
 
     final now = DateTime.now();
@@ -963,6 +980,11 @@ class DatabaseHelper {
         message =
             'Το αρχείο «$displayName» είναι ελλιπής βάση της Καταγραφής '
             'Κλήσεων — λείπουν οι πίνακες: $missing.';
+        recoveryKind = DatabaseInitRecoveryKind.wrongDatabaseUnknown;
+      case DatabaseFileKind.legacyCallLogger:
+        message =
+            'Το αρχείο «$displayName»: '
+            '${legacyGenerationDatabaseReason(profile.userVersion)}';
         recoveryKind = DatabaseInitRecoveryKind.wrongDatabaseUnknown;
       case DatabaseFileKind.unknown:
         message = profile.userVersion == 0
@@ -1164,12 +1186,4 @@ class DatabaseHelper {
       return DatabaseInitResult.fromException(e, null, st);
     }
   }
-
-  /// Κανονικοποίηση ονόματος κατηγορίας για σύγκριση διπλοτύπων (τόνοι/κεφαλαία).
-  static String normalizeCategoryNameForLookup(String value) =>
-      SearchTextNormalizer.normalizeForSearch(value);
 }
-
-/// Μήνυμα SnackBar όταν επαναφέρεται διαγραμμένη κατηγορία αντί νέας εγγραφής.
-const String kCategoryRestoredFromDeletedUserMessage =
-    'Η κατηγορία επαναφέρθηκε (υπήρχε ήδη ως διαγραμμένη).';

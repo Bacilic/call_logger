@@ -86,9 +86,9 @@ class CatalogStickyHeader extends StatelessWidget {
                                         ? Icons.arrow_drop_up
                                         : Icons.arrow_drop_down,
                                     size: 18,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurface,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
                                   ),
                                 ],
                               ],

@@ -12,6 +12,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα συμπεριφοράς audit σύνδεσης/αποσύνδεσης τηλεφώνων και εξοπλισμού
 /// (μέσω `auditPhoneUserLinkDeltaInTxn` / `auditEquipmentUserLinkDeltaInTxn`).
 ///
@@ -183,47 +185,44 @@ void main() {
         label: code,
         isLink: false,
       );
-      expect(row['action'], DatabaseHelper.auditActionDelete);
+      expect(row['action'], kAuditActionDelete);
       expect(row['entity_name'], 'Αποσύνδεση Εξοπλισμού');
     });
 
-    test(
-      'equipment σύνδεση: added-branch μέσω updateUser phones (ίδια λογική helper)',
-      () async {
-        // `_auditEquipmentUserLinkDeltaInTxn` δεν καλείται από δημόσιο API για σύνδεση·
-        // το added-branch κλειδώνεται μέσω phone updateUser (κοινός κώδικας helper).
-        const existingPhone = '2345888804';
-        const newPhone = '2345888805';
+    test('equipment σύνδεση: added-branch μέσω updateUser phones (ίδια λογική helper)', () async {
+      // `_auditEquipmentUserLinkDeltaInTxn` δεν καλείται από δημόσιο API για σύνδεση·
+      // το added-branch κλειδώνεται μέσω phone updateUser (κοινός κώδικας helper).
+      const existingPhone = '2345888804';
+      const newPhone = '2345888805';
 
-        final userId = await repo.insertUser(
-          firstName: 'Δεύτερο',
-          lastName: 'Τηλέφωνο',
-          phones: [existingPhone],
-          skipPhonePolicyValidation: true,
-        );
+      final userId = await repo.insertUser(
+        firstName: 'Δεύτερο',
+        lastName: 'Τηλέφωνο',
+        phones: [existingPhone],
+        skipPhonePolicyValidation: true,
+      );
 
-        await db.delete('audit_log');
+      await db.delete('audit_log');
 
-        await repo.updateUser(
-          userId,
-          {
-            'phones': [existingPhone, newPhone],
-          },
-          skipPhonePolicyValidation: true,
-          expected: null,
-        );
+      await repo.updateUser(
+        userId,
+        {
+          'phones': [existingPhone, newPhone],
+        },
+        skipPhonePolicyValidation: true,
+        expected: null,
+      );
 
-        final row = await findLinkDeltaAudit(
-          userId: userId,
-          entityType: AuditEntityTypes.phone,
-          label: newPhone,
-          isLink: true,
-        );
-        expect(row['action'], AuditActions.modifyUser);
-        final newV = decodeJson(row['new_values_json'] as String?);
-        expect(newV?['linked_phone_numbers'], [existingPhone, newPhone]);
-      },
-    );
+      final row = await findLinkDeltaAudit(
+        userId: userId,
+        entityType: AuditEntityTypes.phone,
+        label: newPhone,
+        isLink: true,
+      );
+      expect(row['action'], AuditActions.modifyUser);
+      final newV = decodeJson(row['new_values_json'] as String?);
+      expect(newV?['linked_phone_numbers'], [existingPhone, newPhone]);
+    });
 
     group('κάθε διαγραφή γράφει τι χάθηκε στο Ιστορικό', () {
       late int userId;
@@ -272,7 +271,7 @@ void main() {
         final rows = await db.query(
           'audit_log',
           where: 'entity_type = ? AND entity_id = ? AND action = ?',
-          whereArgs: [entityType, id, DatabaseHelper.auditActionDelete],
+          whereArgs: [entityType, id, kAuditActionDelete],
         );
         expect(rows, hasLength(1));
         return rows.single['details'] as String? ?? '';

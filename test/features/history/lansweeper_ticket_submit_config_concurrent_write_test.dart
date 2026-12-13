@@ -43,9 +43,8 @@ void main() {
     });
 
     Future<LansweeperTicketSubmitConfig> stored() async {
-      final raw = await SettingsRepository(
-        db,
-      ).getSetting(kLansweeperTicketSubmitConfigSettingKey);
+      final raw = await SettingsRepository(db)
+          .getSetting(kLansweeperTicketSubmitConfigSettingKey);
       return raw == null
           ? LansweeperTicketSubmitConfig.defaults()
           : LansweeperTicketSubmitConfig.decodeFromStorage(raw);

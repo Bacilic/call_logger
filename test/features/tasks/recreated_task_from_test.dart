@@ -32,6 +32,8 @@ void main() {
       departmentId: 5,
       userText: 'Ψαρρά Σοφία',
       phoneText: '2565',
+      categoryId: 902,
+      categoryText: 'Nexus',
     );
 
     test('κρατά τα στοιχεία της υπόθεσης', () {
@@ -45,6 +47,8 @@ void main() {
       expect(fresh.departmentId, 5);
       expect(fresh.userText, 'Ψαρρά Σοφία');
       expect(fresh.phoneText, '2565');
+      expect(fresh.categoryId, 902);
+      expect(fresh.categoryLabel, 'Nexus');
     });
 
     test('δεν κουβαλά τίποτα από τον κύκλο ζωής της παλιάς', () {

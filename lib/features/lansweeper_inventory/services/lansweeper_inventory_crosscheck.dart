@@ -59,6 +59,7 @@ List<LansweeperCheckSubject> lansweeperCheckSubjects({
           code: e.code,
         ),
         assetId: e.assetId,
+        outsideHospital: e.outsideHospital,
       ),
     for (final o in mapObjects)
       LansweeperCheckSubject(
@@ -81,7 +82,8 @@ List<LansweeperCheckSubject> lansweeperCheckSubjects({
 /// Κανόνες (αποφάσεις Διευθυντή 23/11 και 08/12/2026):
 /// 1. **Κενό πεδίο** με μοναδικό ταίρι → «για συμπλήρωση».
 /// 2. **Διαφορετική τιμή** → «χρειάζεται απόφαση»· τίποτα δεν αλλάζει σιωπηλά.
-/// 3. **Όνομα που δεν υπάρχει** στην αναφορά → «άγνωστο», όχι λάθος.
+/// 3. **Όνομα που δεν υπάρχει** στην αναφορά → «άγνωστο», όχι λάθος — εκτός
+///    αν ο εξοπλισμός ανήκει σε εταιρεία ή εξωτερική μονάδα.
 ///
 /// Οι διαφορές όπου ο χρήστης έχει κρατήσει τη δική του τιμή ([kept]) δεν
 /// χάνονται: μετακινούνται στη λίστα [LansweeperFindingGroup.kept], όσο
@@ -235,7 +237,7 @@ Iterable<LansweeperFinding> _findingsFor(
       subject: subject,
       candidates: matches,
     );
-  } else if (name.isNotEmpty) {
+  } else if (name.isNotEmpty && !subject.outsideHospital) {
     yield LansweeperFinding(
       kind: LansweeperFindingKind.unknownName,
       subject: subject,

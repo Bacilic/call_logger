@@ -57,7 +57,7 @@ void main() {
 
   test('το ταβάνι εκδόσεων απαντά χωρίς καμία αναμονή', () {
     // Σύγχρονη κλήση: αν γινόταν ποτέ ασύγχρονη, θα ξαναγύριζε το πρόβλημα.
-    expect(KnownSchemaCeilings.forVersion('0.57.1'), isNull);
+    expect(KnownSchemaCeilings.forVersion('1.0.0'), isNull);
     expect(KnownSchemaCeilings.forVersion(null), isNull);
   });
 }

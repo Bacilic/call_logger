@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import '../database/database_helper.dart';
@@ -10,15 +11,34 @@ import 'dictionary_service.dart';
 ///
 /// (Όνομα κλάσης: αποφυγή σύγκρουσης με [SpellCheckService] του Flutter SDK.)
 class LexiconSpellCheckService {
-  LexiconSpellCheckService();
+  LexiconSpellCheckService({
+    Future<List<UserLexiconEntry>> Function()? userWordsReader,
+    this.retryInterval = const Duration(seconds: 30),
+  }) : _readUserWords = userWordsReader ?? _readUserWordsFromDatabase;
 
+  /// Κάθε πόσο ξαναδοκιμάζει να διαβάσει το «λεξικό μου» μετά από αποτυχία.
+  final Duration retryInterval;
+
+  final Future<List<UserLexiconEntry>> Function() _readUserWords;
   final Map<String, Set<String>> _variants = <String, Set<String>>{};
   final Map<String, String> _primaryDisplay = <String, String>{};
   bool _initialized = false;
+  Timer? _retry;
+  bool _disposed = false;
+
+  static Future<List<UserLexiconEntry>> _readUserWordsFromDatabase() async {
+    final db = await DatabaseHelper.instance.database;
+    return DictionaryRepository(db).getUserLexiconEntries();
+  }
 
   bool get isInitialized => _initialized;
 
   /// Φόρτωση από χάρτη παραλλαγών (πυρήνας) + `user_dictionary`.
+  ///
+  /// Αν δεν διαβαστούν οι λέξεις του «λεξικού μου», ο ορθογράφος δουλεύει με
+  /// το βασικό λεξικό, γράφει την αποτυχία στο αρχείο σφαλμάτων (αλλιώς οι
+  /// λέξεις σας υπογραμμίζονται ως λάθος και κανείς δεν μαθαίνει γιατί) και
+  /// ξαναδοκιμάζει ανά [retryInterval] ώσπου να τις διαβάσει.
   Future<void> init({required Map<String, Set<String>> lexiconVariants}) async {
     _variants
       ..clear()
@@ -27,14 +47,55 @@ class LexiconSpellCheckService {
           e.key: Set<String>.from(e.value),
       });
     _rebuildPrimaryDisplays();
+    if (!await _loadUserWords()) {
+      CrashLogService.instanceOrNull?.logError(
+        _lastReadError ?? StateError('user_dictionary'),
+        _lastReadStack ?? StackTrace.current,
+        fatal: false,
+        diagnostics:
+            'Οι λέξεις του «λεξικού μου» δεν διαβάστηκαν· ο ορθογράφος '
+            'δουλεύει με το βασικό λεξικό και ξαναδοκιμάζει ανά '
+            '${retryInterval.inSeconds}″ ώσπου να τις διαβάσει.',
+      );
+      _scheduleRetry();
+    }
+    _initialized = true;
+  }
+
+  Object? _lastReadError;
+  StackTrace? _lastReadStack;
+
+  /// Διαβάζει τις λέξεις του χρήστη στη μνήμη· `false` αν η βάση δεν απάντησε.
+  Future<bool> _loadUserWords() async {
     try {
-      final db = await DatabaseHelper.instance.database;
-      final user = await DictionaryRepository(db).getUserLexiconEntries();
+      final user = await _readUserWords();
+      if (_disposed) return true;
       for (final entry in user) {
         _addVariant(entry.normalizedKey, entry.displayWord);
       }
-    } catch (_) {}
-    _initialized = true;
+      return true;
+    } catch (error, stack) {
+      _lastReadError = error;
+      _lastReadStack = stack;
+      return false;
+    }
+  }
+
+  // Μία προσπάθεια τη φορά: η επόμενη προγραμματίζεται μόνο αφού τελειώσει
+  // η προηγούμενη, ώστε μια βάση που αργεί να μη μαζεύει ερωτήσεις.
+  void _scheduleRetry() {
+    if (_disposed) return;
+    _retry = Timer(retryInterval, () async {
+      if (_disposed) return;
+      if (!await _loadUserWords()) _scheduleRetry();
+    });
+  }
+
+  /// Ο ορθογράφος αντικαταστάθηκε ή η εφαρμογή κλείνει: σταματούν οι
+  /// προσπάθειες.
+  void dispose() {
+    _disposed = true;
+    _retry?.cancel();
   }
 
   /// Προσθήκη στη βάση και, **μόνο αν γραφτεί**, στον χάρτη της μνήμης.

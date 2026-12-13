@@ -17,7 +17,10 @@ import '../../../core/database/database_schema_version.dart'
 import 'installer_script_builder.dart';
 
 /// Είδος bump έκδοσης (το build αυξάνεται πάντα κατά 1).
-enum VersionBumpKind { patch, minor }
+///
+/// Τα [patch]/[minor] προκύπτουν αυτόματα από το Unreleased· το [major]
+/// (X.0.0) γίνεται ΜΟΝΟ με ρητή επιλογή του δημοσιεύοντος.
+enum VersionBumpKind { patch, minor, major }
 
 enum ReleasePublishStatus { success, emptyUnreleasedWarning, failure }
 
@@ -60,13 +63,12 @@ class ReleasePublishPreview {
   final VersionBumpKind bumpKind;
 }
 
-typedef ReleaseProcessRunner =
-    Future<int> Function(
-      String executable,
-      List<String> arguments, {
-      String? workingDirectory,
-      void Function(String line)? onOutput,
-    });
+typedef ReleaseProcessRunner = Future<int> Function(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+  void Function(String line)? onOutput,
+});
 
 /// Ανάγνωση zip από δίσκο για επαλήθευση SHA (injectable στα τεστ).
 typedef ZipVerificationReader = Future<Uint8List> Function(String zipPath);
@@ -140,11 +142,15 @@ class ReleasePublisherService {
 
   /// Χωρίς εγγραφές: τρέχουσα/επόμενη έκδοση και πλήθος Unreleased.
   /// Ο τύπος αύξησης προκύπτει αυτόματα από το περιεχόμενο του Unreleased.
-  Future<ReleasePublishPreview> preparePreview() async {
+  ///
+  /// [major]: ρητή επιλογή «νέα μεγάλη έκδοση» — υπερισχύει του αυτόματου.
+  Future<ReleasePublishPreview> preparePreview({bool major = false}) async {
     final current = await _readPubspecVersion();
     final unreleased = await _readUnreleasedMap();
     final count = _countEntriesIn(unreleased);
-    final kind = _bumpKindFromUnreleased(unreleased);
+    final kind = major
+        ? VersionBumpKind.major
+        : _bumpKindFromUnreleased(unreleased);
     final bumped = _bumpVersion(current.version, current.build, kind);
     return ReleasePublishPreview(
       currentVersion: current.version,
@@ -178,9 +184,8 @@ class ReleasePublisherService {
         );
       }
       final batPath = p.join(folder, 'install_call_logger.bat');
-      await File(
-        batPath,
-      ).writeAsBytes(InstallerScriptBuilder.buildBytes(), flush: true);
+      await File(batPath)
+          .writeAsBytes(InstallerScriptBuilder.buildBytes(), flush: true);
       return const ReleasePublishResult(
         status: ReleasePublishStatus.success,
         message: 'Ο εγκαταστάτης install_call_logger.bat ανανεώθηκε.',
@@ -194,7 +199,8 @@ class ReleasePublisherService {
     }
   }
 
-  Future<ReleasePublishResult> publish() async {
+  /// [major]: νέα μεγάλη έκδοση (X.0.0) αντί για το αυτόματο patch/minor.
+  Future<ReleasePublishResult> publish({bool major = false}) async {
     _ProjectFileSnapshot? snapshot;
     try {
       _progress('Έλεγχος Unreleased…');
@@ -210,7 +216,9 @@ class ReleasePublisherService {
 
       snapshot = await _snapshotProjectFiles();
 
-      final bumpKind = _bumpKindFromUnreleased(unreleased);
+      final bumpKind = major
+          ? VersionBumpKind.major
+          : _bumpKindFromUnreleased(unreleased);
       final current = await _readPubspecVersion();
       final bumped = _bumpVersion(current.version, current.build, bumpKind);
       final releasedDate = _formatDate(clock());
@@ -373,9 +381,8 @@ class ReleasePublisherService {
 
       final zipPath = p.join(currentDir.path, zipName);
       await File(zipPath).writeAsBytes(zipBytes, flush: true);
-      await File(
-        p.join(releasesDir.path, zipName),
-      ).writeAsBytes(zipBytes, flush: true);
+      await File(p.join(releasesDir.path, zipName))
+          .writeAsBytes(zipBytes, flush: true);
 
       _progress('Εγγραφή current/app…');
       for (final entry in packaged.entries) {
@@ -386,9 +393,8 @@ class ReleasePublisherService {
 
       _progress('Παραγωγή install_call_logger.bat…');
       final batPath = p.join(updateFolderPath, 'install_call_logger.bat');
-      await File(
-        batPath,
-      ).writeAsBytes(InstallerScriptBuilder.buildBytes(), flush: true);
+      await File(batPath)
+          .writeAsBytes(InstallerScriptBuilder.buildBytes(), flush: true);
 
       _progress('Επαλήθευση ακεραιότητας zip…');
       final onDisk = await verificationReader(zipPath);
@@ -614,7 +620,8 @@ class ReleasePublisherService {
     }
     final unreleased = Map<String, dynamic>.from(list[unreleasedIndex] as Map);
 
-    if (bumpKind == VersionBumpKind.minor) {
+    // Μεγάλη έκδοση σφραγίζεται όπως η minor: δική της κάρτα.
+    if (bumpKind != VersionBumpKind.patch) {
       final sealed = Map<String, dynamic>.from(unreleased);
       sealed['version'] = version;
       sealed['date'] = date;
@@ -683,6 +690,10 @@ class ReleasePublisherService {
         patch += 1;
       case VersionBumpKind.minor:
         minor += 1;
+        patch = 0;
+      case VersionBumpKind.major:
+        major += 1;
+        minor = 0;
         patch = 0;
     }
     return '$major.$minor.$patch';

@@ -560,26 +560,24 @@ void main() {
       },
     );
 
-    test(
-      'κοινό μηχάνημα «μεταφέρεται»: φεύγει από τη συν-κάτοχο, η αναίρεση το επιστρέφει',
-      () async {
-        final secretariat = await insertDepartment('Γραμματεία');
-        final leaves = await insertDepartment('Άδειες');
-        final nakastsi = await insertUser(
-          firstName: 'Μαρία',
-          lastName: 'Νακαστσή',
-          departmentId: secretariat,
-        );
-        final diakomopoulou = await insertUser(
-          firstName: 'Ελένη',
-          lastName: 'Διακομοπούλου',
-          departmentId: secretariat,
-        );
-        final eqId = await insertEquipment(
-          '3140',
-          departmentId: secretariat,
-          ownerIds: [nakastsi, diakomopoulou],
-        );
+    test('κοινό μηχάνημα «μεταφέρεται»: φεύγει από τη συν-κάτοχο, η αναίρεση το επιστρέφει', () async {
+      final secretariat = await insertDepartment('Γραμματεία');
+      final leaves = await insertDepartment('Άδειες');
+      final nakastsi = await insertUser(
+        firstName: 'Μαρία',
+        lastName: 'Νακαστσή',
+        departmentId: secretariat,
+      );
+      final diakomopoulou = await insertUser(
+        firstName: 'Ελένη',
+        lastName: 'Διακομοπούλου',
+        departmentId: secretariat,
+      );
+      final eqId = await insertEquipment(
+        '3140',
+        departmentId: secretariat,
+        ownerIds: [nakastsi, diakomopoulou],
+      );
 
       final plan = buildBulkUserTransferPlan(
         selectedUsers: [
@@ -622,11 +620,10 @@ void main() {
       expect(await owners(), [nakastsi]);
       expect(await department(), leaves);
 
-        await applyBulkActionUndo(db, record);
-        expect((await owners())..sort(), [nakastsi, diakomopoulou]..sort());
-        expect(await department(), secretariat);
-      },
-    );
+      await applyBulkActionUndo(db, record);
+      expect((await owners())..sort(), [nakastsi, diakomopoulou]..sort());
+      expect(await department(), secretariat);
+    });
 
     test(
       'νέο τμήμα, τηλέφωνα μένουν κοινόχρηστα, εξοπλισμός ακολουθεί',
@@ -680,9 +677,8 @@ void main() {
           isEmpty,
           reason: 'Το 2100 αποδεσμεύτηκε',
         );
-        final directPhones = await PhoneRepository(
-          db,
-        ).getDepartmentDirectPhonesMap();
+        final directPhones = await PhoneRepository(db)
+            .getDepartmentDirectPhonesMap();
         expect(
           directPhones[oldDept],
           contains('2100'),
@@ -694,9 +690,8 @@ void main() {
 
         expect((await userRow(annaId))['department_id'], oldDept);
         expect(await userPhones(annaId), ['2100']);
-        final directAfterUndo = await PhoneRepository(
-          db,
-        ).getDepartmentDirectPhonesMap();
+        final directAfterUndo = await PhoneRepository(db)
+            .getDepartmentDirectPhonesMap();
         expect(directAfterUndo[oldDept] ?? const [], isNot(contains('2100')));
         expect((await equipmentRow(eqId))['department_id'], oldDept);
         final deptAfterUndo = await db.query(
@@ -925,9 +920,8 @@ void main() {
 
         await applyBulkActionUndo(db, record);
         expect(await userPhones(annaId), ['2100']);
-        final directAfter = await PhoneRepository(
-          db,
-        ).getDepartmentDirectPhonesMap();
+        final directAfter = await PhoneRepository(db)
+            .getDepartmentDirectPhonesMap();
         expect(directAfter[deptId] ?? const [], isNot(contains('2100')));
       },
     );

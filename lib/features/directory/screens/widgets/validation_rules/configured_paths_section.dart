@@ -52,9 +52,7 @@ class ConfiguredPathsSection extends StatelessWidget {
           StatusBanner(
             icon: Icons.folder_outlined,
             tone: StatusBannerTone.success,
-            message: configuredPathsCleanMessage(
-              partial: !scan.isFullyChecked,
-            ),
+            message: configuredPathsCleanMessage(partial: !scan.isFullyChecked),
           )
         else ...[
           Text(

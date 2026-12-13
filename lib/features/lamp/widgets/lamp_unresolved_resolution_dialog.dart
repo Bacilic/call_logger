@@ -51,14 +51,15 @@ final class LampUnresolvedDeferAll extends LampUnresolvedResolutionOutcome {
   const LampUnresolvedDeferAll();
 }
 
-typedef LampManualFkLookup =
-    Future<String?> Function(String column, int targetId);
+typedef LampManualFkLookup = Future<String?> Function(
+  String column,
+  int targetId,
+);
 
-typedef LampEntityCodeSearch =
-    Future<List<LampEntityCodeSuggestion>> Function(
-      String column,
-      String query,
-    );
+typedef LampEntityCodeSearch = Future<List<LampEntityCodeSuggestion>> Function(
+  String column,
+  String query,
+);
 
 Future<LampUnresolvedResolutionOutcome?> showLampUnresolvedResolutionDialog({
   required BuildContext context,
@@ -378,9 +379,9 @@ class _LampUnresolvedResolutionDialogState
                 Align(
                   alignment: Alignment.centerLeft,
                   child: OutlinedButton(
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pop(const LampUnresolvedClearField()),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop(const LampUnresolvedClearField()),
                     child: const Text('Εκκαθάριση πεδίου'),
                   ),
                 ),

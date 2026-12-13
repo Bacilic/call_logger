@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/building_map_floor.dart';
 import 'directory_support.dart';
+import 'floor_plan_audit_repository.dart';
 import 'floor_plan_repository.dart';
 
 /// Persistence χάρτη κτιρίου (`building_map_floors` + σχετικές τοποθετήσεις τμημάτων).
@@ -198,12 +199,21 @@ class BuildingMapRepository {
       'SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM building_map_floors',
     );
     final sortOrder = (res.first['n'] as num?)?.toInt() ?? 0;
-    return db.insert('building_map_floors', {
-      'sort_order': sortOrder,
-      'label': label,
-      'floor_group': floorGroup,
-      'image_path': copiedImagePath,
-      'rotation_degrees': rotationDegrees,
+    return db.transaction((txn) async {
+      final id = await txn.insert('building_map_floors', {
+        'sort_order': sortOrder,
+        'label': label,
+        'floor_group': floorGroup,
+        'image_path': copiedImagePath,
+        'rotation_degrees': rotationDegrees,
+      });
+      await FloorPlanAuditRepository.logFloorWith(
+        txn,
+        action: FloorPlanAuditActions.createFloor,
+        floorId: id,
+        floorLabel: label,
+      );
+      return id;
     });
   }
 
@@ -262,6 +272,8 @@ class BuildingMapRepository {
       );
     }
     final idStr = id.toString();
+    // Το όνομα διαβάζεται πριν φύγει ο όροφος· μετά δεν υπάρχει πουθενά.
+    final label = await FloorPlanAuditRepository.floorLabelOf(db, id);
     final deptRows = await db.query(
       'departments',
       columns: ['id'],
@@ -298,7 +310,15 @@ class BuildingMapRepository {
     // Ο νέος, σχεδιασμένος χάρτης του ορόφου φεύγει μαζί του — χωρίς δεσμούς
     // ξένου κλειδιού, κανείς άλλος δεν θα τον έσβηνε.
     await FloorPlanRepository(db).deleteFloorPlan(db, id);
-    await db.delete('building_map_floors', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.delete('building_map_floors', where: 'id = ?', whereArgs: [id]);
+      await FloorPlanAuditRepository.logFloorWith(
+        txn,
+        action: FloorPlanAuditActions.deleteFloor,
+        floorId: id,
+        floorLabel: label,
+      );
+    });
   }
 }
 

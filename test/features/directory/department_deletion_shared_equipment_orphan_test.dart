@@ -70,7 +70,6 @@ void main() {
     });
     final equipmentId = await db.insert('equipment', {
       'code_equipment': '4120',
-      'type': 'Printer',
       'department_id': null,
       'is_deleted': 0,
     });

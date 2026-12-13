@@ -128,49 +128,46 @@ void main() {
   });
 
   group('μαζική αφαίρεση από φύλλο κάτοψης', () {
-    test(
-      'καθαρίζει τη θέση και επιστρέφει τα χρώματα που ελευθερώθηκαν',
-      () async {
-        final a = await addDepartment(
-          'Ακτινολογικό',
-          color: '#FF0000',
-          floorId: floorId,
-        );
-        final b = await addDepartment(
-          'Βιοχημικό',
-          color: '#00FF00',
-          floorId: floorId,
-        );
-        final rows = await db.query(
-          'departments',
-          where: 'id IN (?, ?)',
-          whereArgs: [a, b],
-        );
-        final models = rows.map(DepartmentModel.fromMap).toList();
+    test('καθαρίζει τη θέση και επιστρέφει τα χρώματα που ελευθερώθηκαν', () async {
+      final a = await addDepartment(
+        'Ακτινολογικό',
+        color: '#FF0000',
+        floorId: floorId,
+      );
+      final b = await addDepartment(
+        'Βιοχημικό',
+        color: '#00FF00',
+        floorId: floorId,
+      );
+      final rows = await db.query(
+        'departments',
+        where: 'id IN (?, ?)',
+        whereArgs: [a, b],
+      );
+      final models = rows.map(DepartmentModel.fromMap).toList();
 
-        final released = await db.transaction(
-          (txn) => removeDepartmentsFromFloorInTxn(
-            txn,
-            repository: repo,
-            departments: models,
-          ),
-        );
+      final released = await db.transaction(
+        (txn) => removeDepartmentsFromFloorInTxn(
+          txn,
+          repository: repo,
+          departments: models,
+        ),
+      );
 
-        // Τα χρώματα επιστρέφονται στον καλούντα — δεν τα αποδεσμεύει η υπηρεσία.
-        expect(released, hasLength(2));
-        expect(released, everyElement(isA<Color>()));
+      // Τα χρώματα επιστρέφονται στον καλούντα — δεν τα αποδεσμεύει η υπηρεσία.
+      expect(released, hasLength(2));
+      expect(released, everyElement(isA<Color>()));
 
-        final after = await db.query(
-          'departments',
-          columns: ['floor_id'],
-          where: 'id IN (?, ?)',
-          whereArgs: [a, b],
-        );
-        for (final row in after) {
-          expect(row['floor_id'], isNull);
-        }
-      },
-    );
+      final after = await db.query(
+        'departments',
+        columns: ['floor_id'],
+        where: 'id IN (?, ?)',
+        whereArgs: [a, b],
+      );
+      for (final row in after) {
+        expect(row['floor_id'], isNull);
+      }
+    });
 
     test('τμήμα με άκυρο χρώμα δεν προσθέτει τίποτα στη λίστα', () async {
       // Το σχήμα δίνει προεπιλεγμένο χρώμα, οπότε «χωρίς χρώμα» στην πράξη

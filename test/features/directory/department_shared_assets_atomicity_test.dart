@@ -50,7 +50,6 @@ void main() {
         await PhoneRepository(db).addDepartmentDirectPhone(deptId, directPhone);
         await db.insert('equipment', {
           'code_equipment': 'EQ-ΑΤΟΜΙΚΟ',
-          'type': 'Desktop',
           'department_id': deptId,
           'is_deleted': 0,
         });
@@ -104,7 +103,6 @@ void main() {
         final deptId = deptRows.first['id'] as int;
         await db.insert('equipment', {
           'code_equipment': 'EQ-ΜΕΤΑΦΟΡΑ',
-          'type': 'Desktop',
           'department_id': deptId,
           'is_deleted': 0,
         });

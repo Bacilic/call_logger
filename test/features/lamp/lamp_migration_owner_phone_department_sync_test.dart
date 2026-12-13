@@ -118,27 +118,24 @@ void main() {
       };
     }
 
-    test(
-      'νέος χρήστης με τηλέφωνο σε τμήμα D → εμφανίζεται στο getDepartmentDirectPhonesMap',
-      () async {
-        const phone = '2370123456';
-        const deptName = 'Τμήμα D';
-        final deptId = await insertDepartment(deptName);
+    test('νέος χρήστης με τηλέφωνο σε τμήμα D → εμφανίζεται στο getDepartmentDirectPhonesMap', () async {
+      const phone = '2370123456';
+      const deptName = 'Τμήμα D';
+      final deptId = await insertDepartment(deptName);
 
-        final result = await service.save(
-          target: LampTransferTarget.owner,
-          formValues: ownerForm(phones: phone, departmentName: deptName),
-          selectedCandidateId: null,
-        );
-        expect(result.id, isNotNull);
+      final result = await service.save(
+        target: LampTransferTarget.owner,
+        formValues: ownerForm(phones: phone, departmentName: deptName),
+        selectedCandidateId: null,
+      );
+      expect(result.id, isNotNull);
 
-        final db = await DatabaseHelper.instance.database;
-        final phones = PhoneRepository(db);
-        final phonesMap = await phones.getDepartmentDirectPhonesMap();
-        expect(phonesMap[deptId], contains(phone));
-        expect(await phoneDepartmentId(phone), deptId);
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      final phones = PhoneRepository(db);
+      final phonesMap = await phones.getDepartmentDirectPhonesMap();
+      expect(phonesMap[deptId], contains(phone));
+      expect(await phoneDepartmentId(phone), deptId);
+    });
 
     test(
       'τηλέφωνο άλλου τμήματος → απαιτείται απόφαση, όχι σιωπηλή μετακίνηση',
@@ -193,40 +190,37 @@ void main() {
       },
     );
 
-    test(
-      'ενημέρωση υπάρχοντος χρήστη → phones.department_id ακολουθεί το νέο τμήμα',
-      () async {
-        const phone = '2370555123';
-        final deptA = await insertDepartment('Τμήμα Α');
-        final deptB = await insertDepartment('Τμήμα Β');
-        final userId = await insertUserWithPhone(
+    test('ενημέρωση υπάρχοντος χρήστη → phones.department_id ακολουθεί το νέο τμήμα', () async {
+      const phone = '2370555123';
+      final deptA = await insertDepartment('Τμήμα Α');
+      final deptB = await insertDepartment('Τμήμα Β');
+      final userId = await insertUserWithPhone(
+        firstName: 'Μαρία',
+        lastName: 'Δοκιμή',
+        departmentId: deptA,
+        phone: phone,
+      );
+      await updatePhoneDepartment(deptA, phone);
+
+      await service.save(
+        target: LampTransferTarget.owner,
+        formValues: ownerForm(
+          phones: phone,
+          departmentName: 'Τμήμα Β',
           firstName: 'Μαρία',
           lastName: 'Δοκιμή',
-          departmentId: deptA,
-          phone: phone,
-        );
-        await updatePhoneDepartment(deptA, phone);
+        ),
+        selectedCandidateId: userId,
+      );
 
-        await service.save(
-          target: LampTransferTarget.owner,
-          formValues: ownerForm(
-            phones: phone,
-            departmentName: 'Τμήμα Β',
-            firstName: 'Μαρία',
-            lastName: 'Δοκιμή',
-          ),
-          selectedCandidateId: userId,
-        );
+      expect(await phoneDepartmentId(phone), deptB);
 
-        expect(await phoneDepartmentId(phone), deptB);
-
-        final db = await DatabaseHelper.instance.database;
-        final phones = PhoneRepository(db);
-        final phonesMap = await phones.getDepartmentDirectPhonesMap();
-        expect(phonesMap[deptB], contains(phone));
-        expect(phonesMap[deptA] ?? const <String>[], isNot(contains(phone)));
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      final phones = PhoneRepository(db);
+      final phonesMap = await phones.getDepartmentDirectPhonesMap();
+      expect(phonesMap[deptB], contains(phone));
+      expect(phonesMap[deptA] ?? const <String>[], isNot(contains(phone)));
+    });
   });
 }
 

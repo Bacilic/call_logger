@@ -75,8 +75,7 @@ void main() {
         expect(
           container.read(historyCallsProvider).isLoading,
           isTrue,
-          reason:
-              'historyCallsProvider πρέπει να ακυρωθεί μετά Lansweeper markRegistered',
+          reason: 'historyCallsProvider πρέπει να ακυρωθεί μετά Lansweeper markRegistered',
         );
 
         container.dispose();

@@ -24,9 +24,8 @@ Widget _host(Widget child) {
 
 LansweeperSubmitProgressNotifier _notifier(WidgetTester tester) {
   final element = tester.element(find.byType(Scaffold));
-  return ProviderScope.containerOf(
-    element,
-  ).read(lansweeperSubmitProgressProvider.notifier);
+  return ProviderScope.containerOf(element)
+      .read(lansweeperSubmitProgressProvider.notifier);
 }
 
 void main() {

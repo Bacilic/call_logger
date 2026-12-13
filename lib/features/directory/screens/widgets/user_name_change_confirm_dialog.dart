@@ -68,8 +68,7 @@ class _UserNameChangeConfirmDialogState
             _NameChangeOptionTile(
               selected: _choice == UserNameChangeDialogChoice.sameRecord,
               title: 'Ενημέρωση της ίδιας εγγραφής',
-              subtitle:
-                  'Το ιστορικό κλήσεων και οι συνδέσεις εξοπλισμού παραμένουν στην ίδια εγγραφή.',
+              subtitle: 'Το ιστορικό κλήσεων και οι συνδέσεις εξοπλισμού παραμένουν στην ίδια εγγραφή.',
               onTap: () => setState(
                 () => _choice = UserNameChangeDialogChoice.sameRecord,
               ),
@@ -78,8 +77,7 @@ class _UserNameChangeConfirmDialogState
             _NameChangeOptionTile(
               selected: _choice == UserNameChangeDialogChoice.newEmployee,
               title: 'Νέος υπάλληλος',
-              subtitle:
-                  'Δημιουργείται νέος χρήστης με τα νέα στοιχεία· αντιγράφονται οι συνδέσεις εξοπλισμού.\nΟ παλιός παραμένει ορατός· οι παλιές κλήσεις δεν αλλάζουν Καλών.',
+              subtitle: 'Δημιουργείται νέος χρήστης με τα νέα στοιχεία· αντιγράφονται οι συνδέσεις εξοπλισμού.\nΟ παλιός παραμένει ορατός· οι παλιές κλήσεις δεν αλλάζουν Καλών.',
               onTap: () => setState(
                 () => _choice = UserNameChangeDialogChoice.newEmployee,
               ),

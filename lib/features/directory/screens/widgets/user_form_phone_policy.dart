@@ -23,9 +23,8 @@ class UserFormPhonePolicy {
 
   List<String> _removedPhonesFromField() {
     final before = PhoneListParser.splitPhones(host.snapPhone);
-    final after = PhoneListParser.splitPhones(
-      host.phoneController.text,
-    ).toSet();
+    final after = PhoneListParser.splitPhones(host.phoneController.text)
+        .toSet();
     return before.where((p) => !after.contains(p)).toList();
   }
 
@@ -76,9 +75,9 @@ class UserFormPhonePolicy {
   /// Μόνο αυτά μπορούν να «μείνουν πίσω»: ένας αριθμός που μόλις
   /// πληκτρολογήθηκε δεν ήταν ποτέ του παλιού τμήματος.
   List<String> _phonesThatCouldStayBehind() {
-    final current = PhoneListParser.splitPhones(
-      host.phoneController.text,
-    ).map((p) => p.trim()).toSet();
+    final current = PhoneListParser.splitPhones(host.phoneController.text)
+        .map((p) => p.trim())
+        .toSet();
     return [
       for (final p in PhoneListParser.splitPhones(host.snapPhone))
         if (current.contains(p.trim())) p.trim(),

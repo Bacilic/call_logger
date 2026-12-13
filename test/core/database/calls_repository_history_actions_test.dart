@@ -12,6 +12,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 void main() {
   group('CallsRepository history actions', () {
     late CallsRepository repo;
@@ -176,7 +178,7 @@ void main() {
       final auditRows = await db.query(
         'audit_log',
         where: 'action = ? AND entity_type = ? AND entity_id = ?',
-        whereArgs: [DatabaseHelper.auditActionDelete, 'call', callId],
+        whereArgs: [kAuditActionDelete, 'call', callId],
       );
       expect(callRows, isEmpty);
       expect(linkRows, isEmpty);
@@ -345,7 +347,7 @@ void main() {
       final bulkAuditRows = await db.query(
         'audit_log',
         where: 'action = ? AND entity_type = ?',
-        whereArgs: [DatabaseHelper.auditActionBulkDelete, 'call'],
+        whereArgs: [kAuditActionBulkDelete, 'call'],
       );
 
       expect(callRows.length, 2);
@@ -421,12 +423,12 @@ void main() {
       final perCallRows = await db.query(
         'audit_log',
         where: 'action = ? AND entity_type = ?',
-        whereArgs: [DatabaseHelper.auditActionDelete, 'call'],
+        whereArgs: [kAuditActionDelete, 'call'],
       );
       final bulkRows = await db.query(
         'audit_log',
         where: 'action = ?',
-        whereArgs: [DatabaseHelper.auditActionBulkDelete],
+        whereArgs: [kAuditActionBulkDelete],
       );
 
       // Μία εγγραφή ανά κλήση: μόνο εκεί χωρούν τα `oldValues` της καθεμιάς.

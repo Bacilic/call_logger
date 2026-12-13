@@ -10,7 +10,6 @@
 import 'dart:io';
 
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/tasks_repository.dart';
 import 'package:call_logger/features/tasks/models/task.dart';
 import 'package:call_logger/features/tasks/models/task_filter.dart';
@@ -98,7 +97,7 @@ void main() {
     test('η χειροκίνητη δημιουργία σφραγίζεται με τον ενεργό χρήστη', () async {
       final me = activateTestOperator('Βασίλης', id: 11);
 
-      final id = await repo.createTask(sample('Νέα εκκρεμότητα'));
+      final id = await repo.createTask(sample('Νέα Εκκρεμότητα'));
 
       expect(await ownerOf(id), me.id);
     });
@@ -381,7 +380,7 @@ void main() {
           reason:
               'Η κενή οθόνη λέει «υπάρχουν N ακόμη» με βάση αυτή τη μέτρηση — '
               'αν αποκλίνει από τη λίστα, υπόσχεται εκκρεμότητες που δεν θα '
-              'εμφανιστούν όταν πατηθεί το «Δείξε όλες».',
+              'εμφανιστούν όταν πατηθεί το «Εμφάνιση Όλων».',
         );
       }
     });
@@ -455,33 +454,30 @@ void main() {
       });
     }
 
-    test(
-      'γράφει τον υπεύθυνο και αφήνει ίχνος με ΟΝΟΜΑΤΑ, όχι αριθμούς',
-      () async {
-        final taskId = await seedTask();
-        final vlasisId = await seedOperator('Βλάσης');
-        await db.delete('audit_log');
+    test('γράφει τον υπεύθυνο και αφήνει ίχνος με ΟΝΟΜΑΤΑ, όχι αριθμούς', () async {
+      final taskId = await seedTask();
+      final vlasisId = await seedOperator('Βλάσης');
+      await db.delete('audit_log');
 
-        await repo.assignTask(taskId, vlasisId);
+      await repo.assignTask(taskId, vlasisId);
 
-        final row = (await db.query(
-          'tasks',
-          where: 'id = ?',
-          whereArgs: [taskId],
-        )).single;
-        expect(row['assigned_operator_id'], vlasisId);
+      final row = (await db.query(
+        'tasks',
+        where: 'id = ?',
+        whereArgs: [taskId],
+      )).single;
+      expect(row['assigned_operator_id'], vlasisId);
 
-        final audit = (await db.query('audit_log')).single;
-        expect('${audit['old_values_json']}', contains('Χωρίς ανάθεση'));
-        expect('${audit['new_values_json']}', contains('Βλάσης'));
-        expect(
-          '${audit['search_text']}',
-          contains('υπευθυν'),
-          reason:
-              'Το «ποιος ανέλαβε τι» πρέπει να απαντιέται και από την αναζήτηση.',
-        );
-      },
-    );
+      final audit = (await db.query('audit_log')).single;
+      expect('${audit['old_values_json']}', contains('Χωρίς ανάθεση'));
+      expect('${audit['new_values_json']}', contains('Βλάσης'));
+      expect(
+        '${audit['search_text']}',
+        contains('υπευθυν'),
+        reason:
+            'Το «ποιος ανέλαβε τι» πρέπει να απαντιέται και από την αναζήτηση.',
+      );
+    });
 
     test(
       'ίδια τιμή δεν γράφει τίποτα — ούτε στη βάση ούτε στο Ιστορικό',
@@ -527,6 +523,8 @@ void main() {
           phoneText: null,
           departmentText: null,
           equipmentText: null,
+          categoryId: null,
+          categoryText: null,
           assignedOperatorId: stored.assignedOperatorId,
         ),
       );
@@ -567,6 +565,8 @@ void main() {
             phoneText: null,
             departmentText: null,
             equipmentText: null,
+            categoryId: null,
+            categoryText: null,
             assignedOperatorId: vlasisId,
           ),
         );
@@ -576,60 +576,5 @@ void main() {
         expect('${audit['new_values_json']}', contains('Βλάσης'));
       },
     );
-  });
-
-  group('Αναβάθμιση v53', () {
-    late Database db;
-
-    setUp(() async {
-      initSqfliteFfiForTests();
-      db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await db.execute('''
-        CREATE TABLE tasks (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          title TEXT,
-          status TEXT,
-          is_deleted INTEGER DEFAULT 0
-        )
-      ''');
-    });
-
-    tearDown(() async {
-      await db.close();
-    });
-
-    Future<Set<String>> columns() async {
-      final info = await db.rawQuery('PRAGMA table_info(tasks)');
-      return info.map((r) => r['name'] as String).toSet();
-    }
-
-    test('προσθέτει και τις δύο στήλες', () async {
-      await migrateDatabaseToV53(db);
-
-      expect(
-        await columns(),
-        containsAll(<String>['created_by_operator_id', 'assigned_operator_id']),
-      );
-    });
-
-    test('οι υπάρχουσες εκκρεμότητες μένουν κενές, δεν αποδίδονται', () async {
-      await db.insert('tasks', {'title': 'Παλιά', 'status': 'open'});
-
-      await migrateDatabaseToV53(db);
-
-      final row = (await db.query('tasks')).single;
-      expect(row['created_by_operator_id'], isNull);
-      expect(row['title'], 'Παλιά');
-    });
-
-    test('ξανατρέχει χωρίς παρενέργειες', () async {
-      await db.insert('tasks', {'title': 'Παλιά', 'status': 'open'});
-
-      await migrateDatabaseToV53(db);
-      await migrateDatabaseToV53(db);
-
-      expect((await db.query('tasks')).length, 1);
-      expect(await columns(), contains('created_by_operator_id'));
-    });
   });
 }

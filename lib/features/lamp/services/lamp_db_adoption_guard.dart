@@ -29,7 +29,9 @@ class LampDbAdoptionDecision {
 }
 
 bool _isCallLoggerFamily(DatabaseFileKind kind) =>
-    kind == DatabaseFileKind.callLogger || kind == DatabaseFileKind.hybrid;
+    kind == DatabaseFileKind.callLogger ||
+    kind == DatabaseFileKind.legacyCallLogger ||
+    kind == DatabaseFileKind.hybrid;
 
 /// Κρίνει αν επιτρέπεται η αντιγραφή του [pickedPath] στον [destinationPath].
 ///

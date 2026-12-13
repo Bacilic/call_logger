@@ -3,7 +3,6 @@
 //
 //   flutter test test/features/operators/operator_permissions_reach_other_station_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_repository.dart';
 import 'package:call_logger/core/models/app_permission.dart';
@@ -29,7 +28,7 @@ void main() {
     setUp(() async {
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       await db.execute(kCreateAuditLogTable);
       repository = OperatorRepository(db);
       CurrentOperator.reset();
@@ -53,34 +52,31 @@ void main() {
       return vlasis;
     }
 
-    test(
-      'ο διαχειριστής ΔΙΝΕΙ πρόσβαση και ο συνάδελφος τη βλέπει χωρίς να κλείσει την εφαρμογή',
-      () async {
-        final vlasis = await seatVlasis();
-        expect(
-          PermissionService.instance.can(AppPermission.viewApplicationAudit),
-          isFalse,
-          reason: 'Το Ιστορικό Εφαρμογής είναι κλειστό από προεπιλογή',
-        );
+    test('ο διαχειριστής ΔΙΝΕΙ πρόσβαση και ο συνάδελφος τη βλέπει χωρίς να κλείσει την εφαρμογή', () async {
+      final vlasis = await seatVlasis();
+      expect(
+        PermissionService.instance.can(AppPermission.viewApplicationAudit),
+        isFalse,
+        reason: 'Το Ιστορικό Εφαρμογής είναι κλειστό από προεπιλογή',
+      );
 
-        // Ο διαχειριστής, από τον δικό ΤΟΥ σταθμό.
-        await repository.update(
-          vlasis.copyWith(
-            permissionOverrides: {AppPermission.viewApplicationAudit.key: true},
-          ),
-          expected: vlasis,
-        );
+      // Ο διαχειριστής, από τον δικό ΤΟΥ σταθμό.
+      await repository.update(
+        vlasis.copyWith(
+          permissionOverrides: {AppPermission.viewApplicationAudit.key: true},
+        ),
+        expected: vlasis,
+      );
 
-        final changed = await refreshCurrentOperatorProfile(db);
+      final changed = await refreshCurrentOperatorProfile(db);
 
-        expect(changed, isTrue);
-        expect(
-          PermissionService.instance.can(AppPermission.viewApplicationAudit),
-          isTrue,
-        );
-        expect(announcements, 1);
-      },
-    );
+      expect(changed, isTrue);
+      expect(
+        PermissionService.instance.can(AppPermission.viewApplicationAudit),
+        isTrue,
+      );
+      expect(announcements, 1);
+    });
 
     test(
       'ο διαχειριστής ΑΦΑΙΡΕΙ πρόσβαση και η προστασία αρχίζει να ισχύει',

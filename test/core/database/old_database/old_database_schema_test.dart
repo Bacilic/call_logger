@@ -16,9 +16,9 @@ void main() {
       for (final statement in oldDatabaseIndexStatements) {
         await db.execute(statement);
       }
-      final columns = (await db.rawQuery(
-        'PRAGMA table_info(equipment)',
-      )).map((row) => row['name'] as String).toSet();
+      final columns = (await db.rawQuery('PRAGMA table_info(equipment)'))
+          .map((row) => row['name'] as String)
+          .toSet();
       expect(
         columns,
         containsAll(<String>[

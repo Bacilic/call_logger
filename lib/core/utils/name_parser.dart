@@ -131,9 +131,10 @@ class NameParserUtility {
   static List<({String firstName, String lastName})> parseBothOrders(
     String fullName,
   ) {
-    final normalized = stripDisplayDecorations(
-      fullName,
-    ).trim().replaceAll(RegExp(r'\s+'), ' ').trim();
+    final normalized = stripDisplayDecorations(fullName)
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     if (normalized.isEmpty) return const [];
 
     final commaIndex = normalized.indexOf(',');

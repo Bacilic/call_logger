@@ -100,9 +100,9 @@ void main() {
       await _insertEquipment(dbPath, code: 302, ipAddress: 'κείμενο');
 
       final result = await repository.scanIntegrityIssues(dbPath);
-      final networkIssues = _scannerNetworkIssues(
-        result.issues,
-      ).where((issue) => issue['issue_type'] == 'network_invalid_ip').toList();
+      final networkIssues = _scannerNetworkIssues(result.issues)
+          .where((issue) => issue['issue_type'] == 'network_invalid_ip')
+          .toList();
 
       expect(networkIssues, hasLength(2));
       expect(networkIssues.map((i) => i['row_number']).toSet(), <Object?>{

@@ -13,19 +13,16 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  test(
-    'δύο begin και μία end: η ενέργεια παραμένει ενεργή (αναπαραγωγή σφάλματος)',
-    () {
-      ops.begin(CriticalOperation.databaseSwitch);
-      ops.begin(CriticalOperation.databaseSwitch);
-      ops.end(CriticalOperation.databaseSwitch);
+  test('δύο begin και μία end: η ενέργεια παραμένει ενεργή (αναπαραγωγή σφάλματος)', () {
+    ops.begin(CriticalOperation.databaseSwitch);
+    ops.begin(CriticalOperation.databaseSwitch);
+    ops.end(CriticalOperation.databaseSwitch);
 
-      expect(
-        container.read(activeCriticalOperationsProvider),
-        contains(CriticalOperation.databaseSwitch),
-      );
-    },
-  );
+    expect(
+      container.read(activeCriticalOperationsProvider),
+      contains(CriticalOperation.databaseSwitch),
+    );
+  });
 
   test('δύο begin και δύο end: φεύγει μόνο μετά τη δεύτερη end', () {
     ops.begin(CriticalOperation.databaseSwitch);

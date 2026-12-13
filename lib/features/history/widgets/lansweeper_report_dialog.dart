@@ -1161,17 +1161,76 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
     );
   }
 
+  OwnerFilter get _ownerFilter =>
+      ref.watch(lansweeperReportOwnerFilterProvider).value ??
+      OwnerFilter.everyone;
+
+  /// Η συμβουλή της άδειας λίστας για τα φίλτρα που ισχύουν τώρα· `null`
+  /// όσο δεν έχει απαντήσει ακόμη αν άλλοι χρήστες έχουν εκκρεμότητες —
+  /// καλύτερα καμία πρόταση παρά μια λάθος που αλλάζει μετά από λίγο.
+  LansweeperEmptyListAdvice? _emptyListAdvice() {
+    final owner = _ownerFilter;
+    final othersHaveQueued = owner.isEveryone
+        ? false
+        : ref.watch(lansweeperReportOthersQueuedProvider).value;
+    if (othersHaveQueued == null) return null;
+    return lansweeperEmptyListAdvice(
+      range: ref.watch(lansweeperReportScopeProvider).range,
+      everyone: owner.isEveryone,
+      othersHaveQueued: othersHaveQueued,
+    );
+  }
+
+  static const _tryAllTime =
+      'Δοκιμάστε το διάστημα «Όλο το ιστορικό» παραπάνω.';
+
+  /// «Φαίνεται πως ο χρήστης 👤 Όνομα δεν έχει ακαταχώρητες κλήσεις…» — με
+  /// το εικονίδιο και το όνομα όπως στο φίλτρο χρήστη.
+  Widget _ownerHasNoneText(TextStyle? style) {
+    final name = OwnerFilterOption.labelFor(
+      ref.watch(callOwnerOptionsProvider).value ?? const [],
+      _ownerFilter,
+    );
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          const TextSpan(text: 'Φαίνεται πως ο χρήστης '),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Icon(Icons.person_outline, size: 18, color: style?.color),
+          ),
+          TextSpan(
+            text: ' $name',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const TextSpan(
+            text:
+                ' δεν έχει ακαταχώρητες κλήσεις σε αυτό το διάστημα.\n'
+                'Δοκιμάστε κάποιον άλλο χρήστη ή το «Όλοι».',
+          ),
+        ],
+      ),
+      textAlign: TextAlign.center,
+    );
+  }
+
   Widget _buildNoCallsInFilterEmptyState(BuildContext context) {
+    final advice = _emptyListAdvice();
+    final style = Theme.of(context).textTheme.bodyLarge
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Text(
-          'Δεν υπάρχουν κλήσεις στην επιλεγμένη κατηγορία Lansweeper.\n'
-          'Δοκιμάστε άλλο φίλτρο (π.χ. «Όλες»).',
-          style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-          textAlign: TextAlign.center,
-        ),
+        child: advice == LansweeperEmptyListAdvice.otherUsers
+            ? _ownerHasNoneText(style)
+            : Text(
+                'Όλες οι κλήσεις αυτού του διαστήματος είναι ήδη '
+                'καταχωρημένες ή εξαιρεσμένες.'
+                '${advice == LansweeperEmptyListAdvice.allTime ? '\n$_tryAllTime' : ''}',
+                style: style,
+                textAlign: TextAlign.center,
+              ),
       ),
     );
   }
@@ -1181,6 +1240,10 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
     String reportRangeTitle,
   ) {
     final theme = Theme.of(context);
+    final advice = _emptyListAdvice();
+    final style = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -1201,20 +1264,8 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            Text(
-              'Στο εύρος «$reportRangeTitle» δεν υπάρχουν κλήσεις.\n\n'
-              'Δοκιμάστε άλλο διάστημα από τα κουμπιά «Διάστημα» παραπάνω — '
-              'το «Όλες οι ακαταχώρητες» αγνοεί εντελώς τις ημερομηνίες.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            // Όταν αυτό που αδειάζει τη λίστα είναι το φίλτρο χρήστη, το
-            // «δοκιμάστε άλλο διάστημα» θα οδηγούσε σε λάθος πόρτα.
-            if (!(ref.watch(lansweeperReportOwnerFilterProvider).value ??
-                    OwnerFilter.everyone)
-                .isEveryone) ...[
+            if (advice == LansweeperEmptyListAdvice.otherUsers) ...[
+              _ownerHasNoneText(style),
               const SizedBox(height: 16),
               FilledButton.tonalIcon(
                 onPressed: () => ref
@@ -1223,7 +1274,13 @@ class LansweeperReportDialogState extends ConsumerState<LansweeperReportDialog>
                 icon: const Icon(Icons.groups_outlined),
                 label: const Text('Δείξε όλων των χρηστών'),
               ),
-            ],
+            ] else
+              Text(
+                'Στο εύρος «$reportRangeTitle» δεν υπάρχουν κλήσεις.'
+                '${advice == LansweeperEmptyListAdvice.allTime ? '\n\n$_tryAllTime' : ''}',
+                style: style,
+                textAlign: TextAlign.center,
+              ),
           ],
         ),
       ),

@@ -1614,11 +1614,7 @@ void main() {
               ),
             ],
             equipment: [
-              EquipmentModel(
-                id: 946,
-                code: '946',
-                departmentId: deptId,
-              ),
+              EquipmentModel(id: 946, code: '946', departmentId: deptId),
             ],
             departments: [DepartmentModel(id: deptId, name: deptName)],
             userToEquipmentIds: {
@@ -1668,11 +1664,7 @@ void main() {
                 ),
               ],
               equipment: [
-                EquipmentModel(
-                  id: 946,
-                  code: '946',
-                  departmentId: deptId,
-                ),
+                EquipmentModel(id: 946, code: '946', departmentId: deptId),
               ],
               departments: [DepartmentModel(id: deptId, name: deptName)],
               userToEquipmentIds: {
@@ -1723,11 +1715,7 @@ void main() {
                 ),
               ],
               equipment: [
-                EquipmentModel(
-                  id: 946,
-                  code: '946',
-                  departmentId: deptId,
-                ),
+                EquipmentModel(id: 946, code: '946', departmentId: deptId),
               ],
               departments: [
                 DepartmentModel(id: deptId, name: deptName),
@@ -1867,7 +1855,7 @@ void main() {
           final lookup = container.read(lookupServiceProvider).value!.service;
           final tooltip = state.associationTooltip(lookup);
           expect(tooltip, isNotNull);
-          expect(tooltip!, contains('στο τμήμα: Άδειες'));
+          expect(tooltip!, contains('στο τμήμα Άδειες'));
           expect(tooltip, isNot(contains('(νέο τμήμα)')));
         });
 
@@ -1892,7 +1880,7 @@ void main() {
             final lookup = container.read(lookupServiceProvider).value!.service;
             final tooltip = state.associationTooltip(lookup);
             expect(tooltip, isNotNull);
-            expect(tooltip!, contains('στο τμήμα: Δοκιμη (νέο τμήμα)'));
+            expect(tooltip!, contains('στο τμήμα Δοκιμη (νέο τμήμα)'));
           },
         );
 
@@ -1954,8 +1942,11 @@ void main() {
           final tooltip = state.associationTooltip(lookup);
           expect(tooltip, isNotNull);
           final tooltipText = tooltip ?? '';
-          expect(tooltipText, startsWith('Προσθήκη ως κοινόχρηστων στο τμήμα'));
-          expect(tooltipText, contains('εξοπλισμό: NEW-946'));
+          expect(
+            tooltipText,
+            startsWith('Καταχώριση ως κοινόχρηστων στο τμήμα'),
+          );
+          expect(tooltipText, contains('ο εξοπλισμός NEW-946'));
           expect(tooltip, isNot(contains('τηλέφωνο:')));
         });
 
@@ -3066,7 +3057,6 @@ void main() {
 
         await db.insert('equipment', {
           'code_equipment': 'EQ-DEPT-1',
-          'type': 'PC',
           'department_id': deptId,
           'is_deleted': 0,
         });

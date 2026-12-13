@@ -18,6 +18,10 @@ const double kFloorPlanLengthStepCm = 5;
 /// Το μικρότερο άνοιγμα που δημιουργείται — κάτω από αυτό ήταν λάθος κλικ.
 const double kFloorPlanMinOpeningCm = 20;
 
+/// Το ελάχιστο πλάτος πόρτας όταν ο χρήστης δεν έχει ορίσει άλλο στις
+/// «Ρυθμίσεις χάρτη» (απόφαση Διευθυντή 12/12/2026).
+const double kFloorPlanDefaultMinDoorWidthCm = 90;
+
 /// Πού βρέθηκε η άκρη ενός σημείου που κουμπώνει.
 enum FloorPlanSnapKind {
   /// Κανένας μαγνήτης (ή Shift πατημένο).
@@ -630,6 +634,177 @@ String formatCmAsMeters(double cm) =>
   final end = math.max(a, b);
   if (end - start < kFloorPlanMinOpeningCm) return null;
   return (start: start, end: end);
+}
+
+/// Ως πόση απόκλιση από την παραλληλία (ημίτονο γωνίας, ~1°) δύο τοίχοι
+/// θεωρούνται ο ένας πάνω στον άλλον.
+const double _kSameDirectionSine = 0.02;
+
+/// Δύο τοίχοι μοιράζονται σώμα: είναι παράλληλοι και τα πάχη τους
+/// επικαλύπτονται — ο ένας κάθεται πάνω στον άλλον, όπως ο παχύς τοίχος που
+/// σχεδιάστηκε πάνω σε κομμάτι μακρύτερου λεπτού. Το μήκος δεν κρίνεται εδώ.
+bool wallsShareBody(FloorPlanSegment p, FloorPlanSegment w) {
+  final lp = p.length;
+  final lw = w.length;
+  if (lp == 0 || lw == 0) return false;
+  final dp = (p.b - p.a) / lp;
+  final dw = (w.b - w.a) / lw;
+  if ((dp.dx * dw.dy - dp.dy * dw.dx).abs() > _kSameDirectionSine) {
+    return false;
+  }
+  double apart(Offset q) {
+    final r = q - p.a;
+    return (dp.dx * r.dy - dp.dy * r.dx).abs();
+  }
+
+  return (apart(w.a) + apart(w.b)) / 2 < (p.thickness + w.thickness) / 2;
+}
+
+/// Τα ανοίγματα ενός συρσίματος πόρτας: στον τοίχο [picked] που πιάστηκε
+/// **και** σε κάθε άλλο τοίχο των [walls] που μοιράζεται σώμα μαζί του —
+/// αλλιώς ο λεπτός τοίχος κάτω από τον παχύ μένει κλειστός μέσα στο κενό της
+/// πόρτας. Κάθε τοίχος ανοίγει μόνο όσο φτάνει το μήκος του· όποιος δεν
+/// πέφτει μέσα στο σύρσιμο δεν ανοίγει.
+List<({FloorPlanSegment wall, double start, double end})> openingsFromDrag(
+  FloorPlanSegment picked,
+  Iterable<FloorPlanSegment> walls,
+  Offset dragStart,
+  Offset dragEnd,
+) {
+  return [
+    for (final w in [
+      picked,
+      ...walls.where((w) => w.id != picked.id && wallsShareBody(picked, w)),
+    ])
+      if (openingFromDrag(w, dragStart, dragEnd) case final range?)
+        (wall: w, start: range.start, end: range.end),
+  ];
+}
+
+/// Ο ίδιος τοίχος: με το ίδιο id, ή — όταν δεν έχει — το ίδιο αντικείμενο.
+bool _sameWall(FloorPlanSegment a, FloorPlanSegment b) =>
+    a.id != null ? a.id == b.id : identical(a, b);
+
+/// Πόσο λοξά μετρά το πάχος ενός τοίχου που τέμνει πολύ πλάγια: ως εδώ.
+const double _kMinCrossingSine = 0.2;
+
+/// Ο ελεύθερος δρόμος μιας πόρτας πάνω στον τοίχο [picked], γύρω από το
+/// σημείο [anchor] (απόσταση από την αρχή του): από τον προηγούμενο ως τον
+/// επόμενο τοίχο των [walls] που τον διασχίζει ή τον ακουμπά — η πόρτα ποτέ
+/// δεν περνά μέσα από τοίχο — και ποτέ πέρα από εκεί που τελειώνει ο τοίχος
+/// (ή ο τοίχος με τον οποίο μοιράζεται σώμα, δες [wallsShareBody]).
+/// Αποστάσεις από την αρχή του [picked]· `null` όταν το [anchor] πέφτει μέσα
+/// σε άλλον τοίχο.
+({double lo, double hi})? openingRun(
+  FloorPlanSegment picked,
+  Iterable<FloorPlanSegment> walls,
+  double anchor,
+) {
+  final length = picked.length;
+  if (length == 0) return null;
+  final dir = (picked.b - picked.a) / length;
+  double along(Offset p) =>
+      (p.dx - picked.a.dx) * dir.dx + (p.dy - picked.a.dy) * dir.dy;
+
+  final body = [
+    picked,
+    ...walls.where((w) => !_sameWall(w, picked) && wallsShareBody(picked, w)),
+  ];
+  var lo = double.infinity;
+  var hi = double.negativeInfinity;
+  for (final w in body) {
+    for (final p in [w.a, w.b]) {
+      lo = math.min(lo, along(p));
+      hi = math.max(hi, along(p));
+    }
+  }
+  final at = anchor.clamp(lo, hi);
+
+  for (final w in walls) {
+    final wl = w.length;
+    if (wl == 0 || body.any((b) => _sameWall(b, w))) continue;
+    final wd = (w.b - w.a) / wl;
+    final sine = (dir.dx * wd.dy - dir.dy * wd.dx).abs();
+    if (sine < _kSameDirectionSine) continue;
+    final half = w.thickness / 2 / math.max(sine, _kMinCrossingSine);
+    for (final b in body) {
+      // Η τομή των δύο αξόνων· μετρά και όταν ο ένας σταματά στην παρειά
+      // του άλλου, όχι ακριβώς στη μέση του.
+      final bv = b.b - b.a;
+      final wv = w.b - w.a;
+      final denom = bv.dx * wv.dy - bv.dy * wv.dx;
+      if (denom == 0) continue;
+      final r = w.a - b.a;
+      final sb = (r.dx * wv.dy - r.dy * wv.dx) / denom;
+      final sw = (r.dx * bv.dy - r.dy * bv.dx) / denom;
+      final slackB = (w.thickness / 2 + 1) / b.length;
+      final slackW = (b.thickness / 2 + 1) / wl;
+      if (sb < -slackB || sb > 1 + slackB) continue;
+      if (sw < -slackW || sw > 1 + slackW) continue;
+      final c = along(b.a + bv * sb);
+      if (c - half < at && at < c + half) return null;
+      if (c + half <= at) lo = math.max(lo, c + half);
+      if (c - half >= at) hi = math.min(hi, c - half);
+    }
+  }
+  return (lo: lo, hi: hi);
+}
+
+/// Η πόρτα από το [fixed] ως το [moving] μέσα στον δρόμο [run]: τουλάχιστον
+/// [minWidth], απλωμένη προς τη μεριά του [moving] (σκέτο κλικ: προς τα
+/// εμπρός). Όπου ο δρόμος δεν φτάνει, η πόρτα γλιστρά πίσω — και αν ο
+/// δρόμος είναι στενότερος από το [minWidth], τον γεμίζει ολόκληρο.
+({double start, double end}) fitOpening(
+  ({double lo, double hi}) run,
+  double fixed,
+  double moving, {
+  required double minWidth,
+}) {
+  final f = fixed.clamp(run.lo, run.hi);
+  var m = moving.clamp(run.lo, run.hi);
+  final forward = moving >= fixed;
+  if ((m - f).abs() < minWidth) m = forward ? f + minWidth : f - minWidth;
+  var start = math.min(f, m);
+  var end = math.max(f, m);
+  if (end > run.hi) {
+    start -= end - run.hi;
+    end = run.hi;
+  }
+  if (start < run.lo) {
+    end += run.lo - start;
+    start = run.lo;
+  }
+  return (start: start, end: math.min(end, run.hi));
+}
+
+/// Τα ανοίγματα ενός συρσίματος πόρτας με το εργαλείο «Πόρτα», από
+/// [dragStart] ως [dragEnd] πάνω στον τοίχο [picked]: όπως το
+/// [openingsFromDrag], αλλά μέσα στον ελεύθερο δρόμο ([openingRun]) και με
+/// πλάτος τουλάχιστον [minWidthCm] ([fitOpening]). Σκέτο κλικ = πόρτα
+/// [minWidthCm]. Κενό όταν εκεί δεν χωρά πόρτα.
+List<({FloorPlanSegment wall, double start, double end})> doorFromDrag(
+  FloorPlanSegment picked,
+  Iterable<FloorPlanSegment> walls,
+  Offset dragStart,
+  Offset dragEnd, {
+  required double minWidthCm,
+}) {
+  final length = picked.length;
+  if (length == 0) return const [];
+  final dir = (picked.b - picked.a) / length;
+  double along(Offset p) =>
+      (p.dx - picked.a.dx) * dir.dx + (p.dy - picked.a.dy) * dir.dy;
+  final from = along(dragStart);
+  final run = openingRun(picked, walls, from);
+  if (run == null) return const [];
+  final fit = fitOpening(run, from, along(dragEnd), minWidth: minWidthCm);
+  if (fit.end - fit.start < kFloorPlanMinOpeningCm) return const [];
+  return openingsFromDrag(
+    picked,
+    walls,
+    picked.a + dir * fit.start,
+    picked.a + dir * fit.end,
+  );
 }
 
 /// Τα κομμάτια του τοίχου που μένουν όταν αφαιρεθούν τα ανοίγματά του.

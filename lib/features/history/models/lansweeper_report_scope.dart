@@ -112,3 +112,35 @@ abstract final class LansweeperReportRangeSetting {
     return null;
   }
 }
+
+/// Τι προτείνει η άδεια Αναφορά — μόνο πραγματικά κουμπιά, και μόνο όσα δεν
+/// είναι ήδη επιλεγμένα (απόφαση Διευθυντή 12/12/2026).
+enum LansweeperEmptyListAdvice {
+  /// Το φίλτρο χρήστη αδειάζει τη λίστα: άλλοι χρήστες έχουν ακαταχώρητες
+  /// κλήσεις στο ίδιο διάστημα. Πρόταση: άλλος χρήστης ή «Όλοι».
+  otherUsers,
+
+  /// Πρόταση: το διάστημα «Όλο το ιστορικό».
+  allTime,
+
+  /// Δεν μένει τίποτα να προταθεί.
+  nothing,
+}
+
+/// Η συμβουλή για την άδεια Αναφορά. Όταν το διάστημα έχει ακαταχώρητες
+/// κλήσεις άλλων ([othersHaveQueued]), φταίει ο χρήστης που διαλέχτηκε — όχι
+/// το διάστημα· αλλιώς, το «Όλοι» δεν θα έφερνε τίποτα και προτείνεται
+/// μεγαλύτερο διάστημα, αν δεν είναι ήδη «Όλο το ιστορικό».
+LansweeperEmptyListAdvice lansweeperEmptyListAdvice({
+  required LansweeperReportRange range,
+  required bool everyone,
+  required bool othersHaveQueued,
+}) {
+  if (!everyone && othersHaveQueued) {
+    return LansweeperEmptyListAdvice.otherUsers;
+  }
+  if (range != LansweeperReportRange.allTime) {
+    return LansweeperEmptyListAdvice.allTime;
+  }
+  return LansweeperEmptyListAdvice.nothing;
+}

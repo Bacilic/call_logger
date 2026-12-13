@@ -312,9 +312,8 @@ void main() {
   test('broken JSON → failure manifestInvalid', () async {
     final currentDir = Directory(p.join(tempDir.path, 'current'));
     await currentDir.create(recursive: true);
-    await File(
-      p.join(currentDir.path, 'version.json'),
-    ).writeAsString('{not-json');
+    await File(p.join(currentDir.path, 'version.json'))
+        .writeAsString('{not-json');
 
     final service = buildService(
       resolveFolder: () async => tempDir.path,

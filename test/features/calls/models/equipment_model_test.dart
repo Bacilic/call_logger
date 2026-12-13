@@ -33,145 +33,133 @@ List<RemoteTool> _realisticCatalog() => [
 ];
 
 void main() {
-  group(
-    'EquipmentModel effectiveDefaultRemoteToolId / hasInconsistentDefaultRemoteTool',
-    () {
-      late List<RemoteTool> catalog;
+  group('EquipmentModel effectiveDefaultRemoteToolId / hasInconsistentDefaultRemoteTool', () {
+    late List<RemoteTool> catalog;
 
-      setUp(() {
-        catalog = _realisticCatalog();
-      });
+    setUp(() {
+      catalog = _realisticCatalog();
+    });
 
-      test(
-        'αναπαραγωγή 1002: default 2 αλλά μόνο VNC επιλεγμένο → ασυνέπεια',
-        () {
-          final eq = EquipmentModel(
-            defaultRemoteTool: '2',
-            remoteParams: {'1': '4324324'},
-          );
+    test(
+      'αναπαραγωγή 1002: default 2 αλλά μόνο VNC επιλεγμένο → ασυνέπεια',
+      () {
+        final eq = EquipmentModel(
+          defaultRemoteTool: '2',
+          remoteParams: {'1': '4324324'},
+        );
 
-          expect(eq.effectiveDefaultRemoteToolId(catalog), 1);
-          expect(eq.hasInconsistentDefaultRemoteTool(catalog), isTrue);
-        },
+        expect(eq.effectiveDefaultRemoteToolId(catalog), 1);
+        expect(eq.hasInconsistentDefaultRemoteTool(catalog), isTrue);
+      },
+    );
+
+    test('συνεπές: default και επιλογή ταυτίζονται', () {
+      final eq = EquipmentModel(
+        defaultRemoteTool: '1',
+        remoteParams: {'1': 'x'},
       );
 
-      test('συνεπές: default και επιλογή ταυτίζονται', () {
+      expect(eq.hasInconsistentDefaultRemoteTool(catalog), isFalse);
+    });
+
+    test('κενό defaultRemoteTool → όχι ασυνέπεια', () {
+      final eq = EquipmentModel(remoteParams: {'1': 'x'});
+
+      expect(eq.hasInconsistentDefaultRemoteTool(catalog), isFalse);
+    });
+
+    test(
+      'μη-αριθμητικό defaultRemoteTool → όχι ασυνέπεια (χειρίζεται ο resolver)',
+      () {
         final eq = EquipmentModel(
-          defaultRemoteTool: '1',
+          defaultRemoteTool: 'AnyDesk',
           remoteParams: {'1': 'x'},
         );
 
         expect(eq.hasInconsistentDefaultRemoteTool(catalog), isFalse);
-      });
+      },
+    );
 
-      test('κενό defaultRemoteTool → όχι ασυνέπεια', () {
-        final eq = EquipmentModel(remoteParams: {'1': 'x'});
+    test('αποθηκευμένο id χωρίς επιλεγμένο εργαλείο → ασυνέπεια', () {
+      final eq = EquipmentModel(defaultRemoteTool: '2', remoteParams: {});
 
-        expect(eq.hasInconsistentDefaultRemoteTool(catalog), isFalse);
-      });
+      expect(eq.effectiveDefaultRemoteToolId(catalog), isNull);
+      expect(eq.hasInconsistentDefaultRemoteTool(catalog), isTrue);
+    });
 
-      test(
-        'μη-αριθμητικό defaultRemoteTool → όχι ασυνέπεια (χειρίζεται ο resolver)',
-        () {
-          final eq = EquipmentModel(
-            defaultRemoteTool: 'AnyDesk',
-            remoteParams: {'1': 'x'},
-          );
-
-          expect(eq.hasInconsistentDefaultRemoteTool(catalog), isFalse);
-        },
+    test('δεσμευμένα κλειδιά αγνοούνται στο effective', () {
+      final eq = EquipmentModel(
+        defaultRemoteTool: '1',
+        remoteParams: {EquipmentRemoteParamKey.exclusiveToolKey: '2', '1': 'x'},
       );
 
-      test('αποθηκευμένο id χωρίς επιλεγμένο εργαλείο → ασυνέπεια', () {
-        final eq = EquipmentModel(defaultRemoteTool: '2', remoteParams: {});
+      expect(eq.effectiveDefaultRemoteToolId(catalog), 1);
+      expect(eq.hasInconsistentDefaultRemoteTool(catalog), isFalse);
+    });
 
-        expect(eq.effectiveDefaultRemoteToolId(catalog), isNull);
-        expect(eq.hasInconsistentDefaultRemoteTool(catalog), isTrue);
+    test('κενή τιμή παραμέτρου στο remote_params αγνοείται στο effective', () {
+      final eq = EquipmentModel(
+        defaultRemoteTool: '1',
+        remoteParams: const {'1': ''},
+      );
+
+      expect(eq.effectiveDefaultRemoteToolId(catalog), isNull);
+      expect(eq.hasInconsistentDefaultRemoteTool(catalog), isTrue);
+    });
+
+    test(
+      'toMap περιλαμβάνει null default_remote_tool για εκκαθάριση στη βάση',
+      () {
+        final eq = EquipmentModel(code: 'X');
+
+        expect(eq.toMap().containsKey('default_remote_tool'), isTrue);
+        expect(eq.toMap()['default_remote_tool'], isNull);
+      },
+    );
+
+    group('displayPrimaryRemoteToolId (υπολογιζόμενο κύριο για τη λίστα)', () {
+      test('χωρίς αποκλειστικό → το effective (πρώτο κατά σειρά)', () {
+        final eq = EquipmentModel(remoteParams: {'1': 'x', '2': 'y'});
+
+        expect(eq.displayPrimaryRemoteToolId(catalog), 1);
       });
 
-      test('δεσμευμένα κλειδιά αγνοούνται στο effective', () {
+      test('αγνοεί το αποθηκευμένο default_remote_tool (1002: default 2 → δείχνει 1)', () {
         final eq = EquipmentModel(
-          defaultRemoteTool: '1',
+          defaultRemoteTool: '2',
+          remoteParams: {'1': '4324324'},
+        );
+
+        expect(eq.displayPrimaryRemoteToolId(catalog), 1);
+      });
+
+      test('αποκλειστικό εργαλείο υπερισχύει του effective', () {
+        final eq = EquipmentModel(
           remoteParams: {
-            EquipmentRemoteParamKey.exclusiveToolKey: '2',
             '1': 'x',
+            EquipmentRemoteParamKey.exclusiveToolKey: '2',
           },
         );
 
-        expect(eq.effectiveDefaultRemoteToolId(catalog), 1);
-        expect(eq.hasInconsistentDefaultRemoteTool(catalog), isFalse);
+        expect(eq.displayPrimaryRemoteToolId(catalog), 2);
       });
 
-      test(
-        'κενή τιμή παραμέτρου στο remote_params αγνοείται στο effective',
-        () {
-          final eq = EquipmentModel(
-            defaultRemoteTool: '1',
-            remoteParams: const {'1': ''},
-          );
-
-          expect(eq.effectiveDefaultRemoteToolId(catalog), isNull);
-          expect(eq.hasInconsistentDefaultRemoteTool(catalog), isTrue);
-        },
-      );
-
-      test(
-        'toMap περιλαμβάνει null default_remote_tool για εκκαθάριση στη βάση',
-        () {
-          final eq = EquipmentModel(code: 'X');
-
-          expect(eq.toMap().containsKey('default_remote_tool'), isTrue);
-          expect(eq.toMap()['default_remote_tool'], isNull);
-        },
-      );
-
-      group('displayPrimaryRemoteToolId (υπολογιζόμενο κύριο για τη λίστα)', () {
-        test('χωρίς αποκλειστικό → το effective (πρώτο κατά σειρά)', () {
-          final eq = EquipmentModel(remoteParams: {'1': 'x', '2': 'y'});
-
-          expect(eq.displayPrimaryRemoteToolId(catalog), 1);
-        });
-
-        test(
-          'αγνοεί το αποθηκευμένο default_remote_tool (1002: default 2 → δείχνει 1)',
-          () {
-            final eq = EquipmentModel(
-              defaultRemoteTool: '2',
-              remoteParams: {'1': '4324324'},
-            );
-
-            expect(eq.displayPrimaryRemoteToolId(catalog), 1);
+      test('αποκλειστικό id εκτός καταλόγου → πέφτει στο effective', () {
+        final eq = EquipmentModel(
+          remoteParams: {
+            '1': 'x',
+            EquipmentRemoteParamKey.exclusiveToolKey: '99',
           },
         );
 
-        test('αποκλειστικό εργαλείο υπερισχύει του effective', () {
-          final eq = EquipmentModel(
-            remoteParams: {
-              '1': 'x',
-              EquipmentRemoteParamKey.exclusiveToolKey: '2',
-            },
-          );
-
-          expect(eq.displayPrimaryRemoteToolId(catalog), 2);
-        });
-
-        test('αποκλειστικό id εκτός καταλόγου → πέφτει στο effective', () {
-          final eq = EquipmentModel(
-            remoteParams: {
-              '1': 'x',
-              EquipmentRemoteParamKey.exclusiveToolKey: '99',
-            },
-          );
-
-          expect(eq.displayPrimaryRemoteToolId(catalog), 1);
-        });
-
-        test('χωρίς παραμέτρους και χωρίς αποκλειστικό → null', () {
-          final eq = EquipmentModel(remoteParams: const {});
-
-          expect(eq.displayPrimaryRemoteToolId(catalog), isNull);
-        });
+        expect(eq.displayPrimaryRemoteToolId(catalog), 1);
       });
-    },
-  );
+
+      test('χωρίς παραμέτρους και χωρίς αποκλειστικό → null', () {
+        final eq = EquipmentModel(remoteParams: const {});
+
+        expect(eq.displayPrimaryRemoteToolId(catalog), isNull);
+      });
+    });
+  });
 }

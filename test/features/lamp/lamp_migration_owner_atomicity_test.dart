@@ -55,28 +55,25 @@ void main() {
       };
     }
 
-    test(
-      'αποτυχία στη μέση (_syncOwnerEquipmentLinks) → καμία μερική εγγραφή χρήστη',
-      () async {
-        await expectLater(
-          service.save(
-            target: LampTransferTarget.owner,
-            formValues: ownerForm(),
-            selectedCandidateId: null,
-            confirmEntityCreations: false,
-          ),
-          throwsA(isA<StateError>()),
-        );
+    test('αποτυχία στη μέση (_syncOwnerEquipmentLinks) → καμία μερική εγγραφή χρήστη', () async {
+      await expectLater(
+        service.save(
+          target: LampTransferTarget.owner,
+          formValues: ownerForm(),
+          selectedCandidateId: null,
+          confirmEntityCreations: false,
+        ),
+        throwsA(isA<StateError>()),
+      );
 
-        final db = await DatabaseHelper.instance.database;
-        expect(
-          await db.query('users', where: 'first_name = ?', whereArgs: ['Νέος']),
-          isEmpty,
-        );
-        expect(await db.query('user_phones'), isEmpty);
-        expect(await db.query('user_equipment'), isEmpty);
-      },
-    );
+      final db = await DatabaseHelper.instance.database;
+      expect(
+        await db.query('users', where: 'first_name = ?', whereArgs: ['Νέος']),
+        isEmpty,
+      );
+      expect(await db.query('user_phones'), isEmpty);
+      expect(await db.query('user_equipment'), isEmpty);
+    });
 
     test(
       'επιτυχής αποθήκευση νέου κατόχου με εξοπλισμό παραμένει ατομική (smoke)',

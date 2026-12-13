@@ -11,6 +11,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα συμπεριφοράς εξοπλισμού πριν από Φάση Γ.2β (EquipmentRepository).
 void main() {
   group('EquipmentRepository behavior — lock πριν εξαγωγή', () {
@@ -465,7 +467,7 @@ void main() {
         await db.query(
           'audit_log',
           where: 'entity_id = ? AND action = ?',
-          whereArgs: [eqId, DatabaseHelper.auditActionDelete],
+          whereArgs: [eqId, kAuditActionDelete],
         ),
         hasLength(1),
       );
@@ -485,7 +487,7 @@ void main() {
         await db.query(
           'audit_log',
           where: 'entity_id = ? AND action = ?',
-          whereArgs: [eqId, DatabaseHelper.auditActionRestore],
+          whereArgs: [eqId, kAuditActionRestore],
         ),
         hasLength(1),
       );

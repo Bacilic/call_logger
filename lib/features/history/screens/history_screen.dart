@@ -299,9 +299,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       final compact = constraints.maxWidth < 980;
                       final keywordField = CallEntityTextFilterField(
                         icon: Icons.search,
-                        hintText: compact
-                            ? 'Αναζήτηση ιστορικού'
-                            : 'Αναζήτηση (Σε όλα τα πεδία, εκτός από ώρα και διάρκεια)',
+                        hintText: compact ? 'Αναζήτηση ιστορικού' : 'Αναζήτηση (Σε όλα τα πεδία, εκτός από ώρα και διάρκεια)',
                         clearTooltip: 'Καθαρισμός αναζήτησης',
                         value: filter.keyword,
                         enabled: filtersEnabled,

@@ -1,5 +1,7 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../config/audited_settings.dart';
+import 'audit_service.dart';
 import 'settings_secret_sealing.dart';
 
 /// Κλειδί αποθήκευσης για URL Lansweeper στο `app_settings`.
@@ -80,12 +82,25 @@ class SettingsRepository {
   }) async {
     final e = executor ?? db;
     await _ensureTable(executor: e);
+    final label = kAuditedSettingLabels[key];
+    final previous = label == null ? null : await getSetting(key, executor: e);
     await e.insert('app_settings', {
       'key': key,
       'value': kSealedSettingKeys.contains(key)
           ? sealSettingValue(value)
           : value,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+    // Μόνο ποια ρύθμιση άλλαξε, ποιος και πότε — ποτέ η τιμή, που μπορεί να
+    // είναι κλειδί API. Η ίδια τιμή ξανά δεν είναι αλλαγή.
+    if (label != null && (previous ?? '') != value) {
+      await AuditService.log(
+        e,
+        action: AuditActions.modifySetting,
+        userPerforming: AuditService.performingUser(),
+        entityType: AuditEntityTypes.setting,
+        entityName: label,
+      );
+    }
   }
 
   /// Ατομική αντικατάσταση με σύγκριση: γράφει τη [newValue] ΜΟΝΟ αν η

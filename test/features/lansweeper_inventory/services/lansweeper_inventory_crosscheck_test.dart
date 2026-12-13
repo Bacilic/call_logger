@@ -88,6 +88,28 @@ void main() {
     expect(finding.proposal, isNull);
   });
 
+  test('εξοπλισμός εταιρείας ή εξωτερικής μονάδας που λείπει από την '
+      'αναφορά δεν είναι «άγνωστο»· αν υπάρχει, ελέγχεται κανονικά', () {
+    LansweeperCheckSubject outside(String code, {int? assetId}) =>
+        LansweeperCheckSubject(
+          kind: LansweeperSubjectKind.equipment,
+          id: 1,
+          label: code,
+          lansweeperName: equipmentLansweeperName(code: code),
+          assetId: assetId,
+          outsideHospital: true,
+        );
+    expect(_check(outside('2412')), isEmpty);
+    expect(
+      _check(outside('2828')).single.kind,
+      LansweeperFindingKind.assetIdToFill,
+    );
+    expect(
+      _check(outside('3438', assetId: 25369)).single.kind,
+      LansweeperFindingKind.assetIdNotInReport,
+    );
+  });
+
   test('το «Αναγνωριστικό Lansweeper» νικά τον κωδικό', () {
     final finding = _check(_equipment('9999', name: 'PC2828')).single;
     expect(finding.proposal!.value, 673);

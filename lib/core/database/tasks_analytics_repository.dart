@@ -7,8 +7,8 @@ import '../../features/tasks/models/task.dart';
 import '../../features/tasks/models/task_analytics_summary.dart';
 import '../../features/tasks/utils/task_overdue_timeline.dart';
 import 'audit_service.dart';
-import 'database_helper.dart';
 import '../utils/calendar_day.dart';
+import 'audit_action_labels.dart';
 
 /// Η Ανάλυση εκκρεμοτήτων: πλήθη, ποσοστά, προέλευση και καμπύλες ανά ημέρα.
 ///
@@ -114,12 +114,7 @@ class TasksAnalyticsRepository {
       "JOIN tasks t ON t.id = a.entity_id AND COALESCE(t.is_deleted, 0) = 1 "
       "WHERE a.entity_type = ? AND a.action = ? GROUP BY a.entity_id) "
       "WHERE ts >= ? AND ts < ?",
-      [
-        AuditEntityTypes.task,
-        DatabaseHelper.auditActionDelete,
-        startIso,
-        endExclusiveIso,
-      ],
+      [AuditEntityTypes.task, kAuditActionDelete, startIso, endExclusiveIso],
     );
     // Η τύχη όσων ΑΝΟΙΞΑΝ στο διάστημα, ως το τέλος του: ολοκληρώθηκαν,
     // ακυρώθηκαν ή εκκρεμούν. Τα ποσοστά βγαίνουν από αυτές και μόνο, οπότε
@@ -137,7 +132,7 @@ class TasksAnalyticsRepository {
       [
         endExclusiveIso,
         AuditEntityTypes.task,
-        DatabaseHelper.auditActionDelete,
+        kAuditActionDelete,
         endExclusiveIso,
         startIso,
         endExclusiveIso,
@@ -220,6 +215,35 @@ class TasksAnalyticsRepository {
         percent: percent,
       );
     }).toList()..sort((a, b) => b.count.compareTo(a.count));
+
+    // Ίδιο σύνολο με την προέλευση: οι εκκρεμότητες που δημιουργήθηκαν στο
+    // εύρος (οι διαγραμμένες δεν μετρούν). «Ανοιχτή» = ό,τι δεν ολοκληρώθηκε.
+    final categoryRows = await db.rawQuery(
+      "SELECT t.category_id AS id, "
+      "MAX(COALESCE(NULLIF(TRIM(cat.name), ''), NULLIF(TRIM(t.category_text), ''))) AS name, "
+      "COUNT(*) AS count, "
+      "SUM(CASE WHEN t.status = 'closed' THEN 0 ELSE 1 END) AS open_count "
+      "FROM tasks t "
+      "LEFT JOIN categories cat ON cat.id = t.category_id "
+      "WHERE COALESCE(t.is_deleted, 0) = 0 "
+      "AND t.created_at >= ? AND t.created_at < ? "
+      "GROUP BY t.category_id",
+      [startIso, endExclusiveIso],
+    );
+    final categoryDistribution =
+        [
+          for (final row in categoryRows)
+            TaskAnalyticsCategorySlice(
+              name: row['id'] == null ? null : (row['name'] as String?),
+              count: (row['count'] as num?)?.toInt() ?? 0,
+              openCount: (row['open_count'] as num?)?.toInt() ?? 0,
+            ),
+        ]..sort((a, b) {
+          if ((a.name == null) != (b.name == null)) {
+            return a.name == null ? 1 : -1;
+          }
+          return b.count.compareTo(a.count);
+        });
 
     final snoozeRows = await db.rawQuery(
       "SELECT snooze_history_json FROM tasks "
@@ -312,6 +336,7 @@ class TasksAnalyticsRepository {
       avgCompletionSeconds: avgCompletionSeconds,
       avgSnoozesPerTask: avgSnoozesPerTask,
       originDistribution: originDistribution,
+      categoryDistribution: categoryDistribution,
       backlogGrowth: backlogGrowth,
       sparklineActive: sparkData.active,
       sparklineClosed: sparkData.closed,
@@ -412,12 +437,7 @@ class TasksAnalyticsRepository {
       "WHERE a.entity_type = ? AND a.action = ? GROUP BY a.entity_id) "
       "WHERE ts >= ? AND ts < ? "
       "GROUP BY SUBSTR(ts, 1, 10)",
-      [
-        AuditEntityTypes.task,
-        DatabaseHelper.auditActionDelete,
-        startIso,
-        endExclusiveIso,
-      ],
+      [AuditEntityTypes.task, kAuditActionDelete, startIso, endExclusiveIso],
     );
     // Όσες εκκρεμούσαν έστω και μία μέρα του παραθύρου — και όσες έκλεισαν ή
     // διαγράφηκαν αργότερα: εκείνες τις μέρες ήταν ακόμη ανοιχτές. Από αυτές
@@ -439,7 +459,7 @@ class TasksAnalyticsRepository {
       "OR (deleted = 1 AND deleted_moment >= ?)",
       [
         AuditEntityTypes.task,
-        DatabaseHelper.auditActionDelete,
+        kAuditActionDelete,
         endExclusiveIso,
         startIso,
         startIso,

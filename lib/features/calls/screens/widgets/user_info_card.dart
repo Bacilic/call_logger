@@ -63,7 +63,7 @@ Future<void> _openDepartmentCatalogForm(
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Δεν βρέθηκε το τμήμα στον κατάλογο (ή δεν έχει οριστεί τμήμα για τον υπάλληλο).',
+            'Το τμήμα δεν βρέθηκε στον κατάλογο ή δεν έχει οριστεί τμήμα για τον υπάλληλο',
           ),
         ),
       );
@@ -131,7 +131,7 @@ class UserInfoCard extends ConsumerWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                  'Το κείμενο αντιγράφηκε στο πρόχειρο.',
+                                  'Το κείμενο αντιγράφηκε στο πρόχειρο',
                                 ),
                               ),
                             );
@@ -155,7 +155,7 @@ class UserInfoCard extends ConsumerWidget {
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.copy),
-                          title: Text('Αντιγραφή κειμένου'),
+                          title: Text('Αντιγραφή Κειμένου'),
                           subtitle: Text(
                             'Αντιγράφει τα στοιχεία της κάρτας για επικόλληση',
                             style: TextStyle(fontSize: 12),
@@ -168,7 +168,7 @@ class UserInfoCard extends ConsumerWidget {
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.edit_outlined),
-                          title: Text('Άνοιγμα καρτέλας χρήστη'),
+                          title: Text('Άνοιγμα Καρτέλας Υπαλλήλου'),
                           subtitle: Text(
                             'Φόρμα επεξεργασίας υπαλλήλου',
                             style: TextStyle(fontSize: 12),
@@ -181,7 +181,7 @@ class UserInfoCard extends ConsumerWidget {
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.apartment_outlined),
-                          title: Text('Άνοιγμα καρτέλας τμήματος'),
+                          title: Text('Άνοιγμα Καρτέλας Τμήματος'),
                           subtitle: Text(
                             'Φόρμα επεξεργασίας τμήματος',
                             style: TextStyle(fontSize: 12),

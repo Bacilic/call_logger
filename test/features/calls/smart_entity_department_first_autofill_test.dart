@@ -134,11 +134,7 @@ Future<ProviderContainer> _containerShared({
     equipment: [
       if (personalEquipment) EquipmentModel(id: 95, code: '5001'),
       if (departmentEquipment)
-        EquipmentModel(
-          id: 96,
-          code: '5002',
-          departmentId: deptId,
-        ),
+        EquipmentModel(id: 96, code: '5002', departmentId: deptId),
     ],
     departmentRows: [DepartmentModel(id: deptId, name: 'Γραμματεία Κίνησης')],
     userToEquipmentIds: {

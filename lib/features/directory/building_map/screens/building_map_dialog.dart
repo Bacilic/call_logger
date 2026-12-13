@@ -20,6 +20,11 @@ Future<void> showBuildingMapDialog(
   WidgetRef ref, {
   BuildingMapJumpTarget? pendingEntity,
 }) async {
+  // Η οθόνη που άνοιξε τον χάρτη μπορεί να φύγει όσο εκείνος είναι ανοιχτός
+  // (ο χρήστης πηγαίνει αλλού). Ό,τι διαβάζεται όσο ο χάρτης είναι ανοιχτός ή
+  // μετά το κλείσιμό του περνά από τον container, που ζει όσο η εφαρμογή —
+  // όχι από το `ref` της οθόνης, που πεθαίνει μαζί της.
+  final container = ProviderScope.containerOf(context, listen: false);
   ref.read(buildingMapSelectedDepartmentIdToMapProvider.notifier).setDept(null);
   ref.read(buildingMapToolProvider.notifier).setMode(MapToolMode.select);
   ref.read(buildingMapDraftShapeProvider.notifier).clear();
@@ -46,7 +51,7 @@ Future<void> showBuildingMapDialog(
   // καθολική, και το μηδένισμα θα άφηνε άλλον ανεκτικό διάλογο ξεκρέμαστο.
   final previousTolerance = appModalRouteTracker.refreshTolerantWhile;
   appModalRouteTracker.refreshTolerantWhile = () =>
-      !ref.read(buildingMapUiEditModeProvider);
+      !container.read(buildingMapUiEditModeProvider);
   try {
     await showDialog<void>(
       context: context,
@@ -58,19 +63,22 @@ Future<void> showBuildingMapDialog(
       // αμέσως — δεν υπάρχει τίποτα να χαθεί.
       routeSettings: readOnlyRouteSettingsWhile(
         () =>
-            !ref.read(buildingMapUiEditModeProvider) ||
+            !container.read(buildingMapUiEditModeProvider) ||
             !BuildingMapUnsavedDraft.exists,
       ),
       builder: (ctx) => const Dialog.fullscreen(child: BuildingMapDialog()),
     );
   } finally {
     appModalRouteTracker.refreshTolerantWhile = previousTolerance;
-    ref.read(buildingMapQuickCallBlockedProvider.notifier).setBlocked(false);
+    container
+        .read(buildingMapQuickCallBlockedProvider.notifier)
+        .setBlocked(false);
   }
   // Ό,τι άλλαξε στον χάρτη ανανέωσε τον κατάλογο αναζήτησης· η αλυσίδα της
   // οθόνης Κλήσεων ξεπλένεται εδώ, όπως μετά από κάθε αλλαγή του Καταλόγου.
   // Όσο ο χάρτης ήταν ανοιχτός, η οθόνη Κλήσεων δεν φαινόταν — αρκεί μία φορά.
-  if (ref.context.mounted) flushCallsChainAfterDirectoryMutation(ref);
+  // Γίνεται και όταν η οθόνη που τον άνοιξε έχει φύγει: η αλλαγή ισχύει.
+  flushCallsChainAfterDirectoryMutationOn(container);
 }
 
 /// Κέλυφας fullscreen· εναλλαγή προβολής / επεξεργασίας μέσω [buildingMapUiEditModeProvider].

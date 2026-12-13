@@ -24,10 +24,14 @@ import 'lookup_provider.dart';
 ///   είναι· η υπόλοιπη καταχώρηση συνεχίζει.
 /// - `cancelled` — «Ακύρωση» ή καμία οθόνη για να ρωτηθεί· ο καλών δεν
 ///   γράφει **τίποτα**.
+///
+/// `keptOffInternalPhone`: εσωτερικό του νοσοκομείου που δεν συνδέθηκε επειδή
+/// ο καλών είναι σε εταιρεία ή εξωτερική μονάδα — για να αναγγελθεί.
 typedef PhoneAssociationAnswer = ({
   bool cancelled,
   String? phone,
   UserPhoneConflictBatchResult? resolutions,
+  String? keptOffInternalPhone,
 });
 
 /// Η απάντηση στην ερώτηση «Εξοπλισμός άλλου τμήματος — να μεταφερθεί;».
@@ -64,6 +68,15 @@ class AssociationQuestions {
   ///
   /// [targetIsNewDepartment]: το τμήμα του υπαλλήλου θα δημιουργηθεί μετά την
   /// ερώτηση — η μεταφορά του τηλεφώνου εκεί προσφέρεται κανονικά.
+  ///
+  /// [destinationIsNewDepartment]: ο καλών μετακινείται σε τμήμα που δεν έχει
+  /// ακόμη id, ενώ το [targetDepartmentId] δείχνει το σημερινό του. Το νέο
+  /// τμήμα είναι του νοσοκομείου, άρα δέχεται εσωτερικά.
+  ///
+  /// **Πρώτα ο κανόνας του εσωτερικού** (απόφαση 12/12/2026): τετραψήφιο του
+  /// κέντρου μας δεν συνδέεται με καλούντα εταιρείας ή εξωτερικής μονάδας —
+  /// χωρίς ερώτηση, ούτε όταν ανήκει ήδη σε κλινική. Ζει εδώ, ώστε καμία από
+  /// τις ροές του «+» να μην μπορεί να τον ξεχάσει.
   Future<PhoneAssociationAnswer> askPhoneAssociation({
     required BuildContext? context,
     required String phone,
@@ -72,10 +85,19 @@ class AssociationQuestions {
     required String userDisplayName,
     required String targetDepartmentName,
     bool targetIsNewDepartment = false,
+    bool destinationIsNewDepartment = false,
   }) async {
     final trimmed = phone.trim();
     if (trimmed.isEmpty) {
-      return (cancelled: false, phone: null, resolutions: null);
+      return _phoneAnswer(phone: null);
+    }
+
+    if (!_destinationAcceptsPhone(
+      phone: trimmed,
+      targetDepartmentId: targetDepartmentId,
+      destinationIsNew: targetIsNewDepartment || destinationIsNewDepartment,
+    )) {
+      return _phoneAnswer(phone: null, keptOffInternalPhone: trimmed);
     }
 
     final conflicts = PhoneDepartmentPolicy.findConflictsForUserAssignment(
@@ -84,11 +106,16 @@ class AssociationQuestions {
       editingUserId: editingUserId,
     );
     if (conflicts.isEmpty) {
-      return (cancelled: false, phone: trimmed, resolutions: null);
+      return _phoneAnswer(phone: trimmed);
     }
 
     if (context == null || !context.mounted) {
-      return (cancelled: true, phone: null, resolutions: null);
+      return (
+        cancelled: true,
+        phone: null,
+        resolutions: null,
+        keptOffInternalPhone: null,
+      );
     }
 
     final result = await showUserPhoneDepartmentConflictDialog(
@@ -100,15 +127,54 @@ class AssociationQuestions {
       targetIsNewDepartment: targetIsNewDepartment,
     );
     if (result == null) {
-      return (cancelled: true, phone: null, resolutions: null);
+      return (
+        cancelled: true,
+        phone: null,
+        resolutions: null,
+        keptOffInternalPhone: null,
+      );
     }
 
     // «Μένει στο τμήμα του» σημαίνει ότι δεν συνδέεται με τον καλούντα — αλλιώς
     // η επιλογή θα ζητιόταν και θα αγνοούνταν.
     if (result.detaches(trimmed)) {
-      return (cancelled: false, phone: null, resolutions: null);
+      return _phoneAnswer(phone: null);
     }
-    return (cancelled: false, phone: trimmed, resolutions: result);
+    return _phoneAnswer(phone: trimmed, resolutions: result);
+  }
+
+  /// Απάντηση που **δεν** ακυρώνει το «+».
+  static PhoneAssociationAnswer _phoneAnswer({
+    required String? phone,
+    UserPhoneConflictBatchResult? resolutions,
+    String? keptOffInternalPhone,
+  }) => (
+    cancelled: false,
+    phone: phone,
+    resolutions: resolutions,
+    keptOffInternalPhone: keptOffInternalPhone,
+  );
+
+  /// Δέχεται το τμήμα όπου καταλήγει ο καλών αυτόν τον αριθμό; Άγνωστο ή
+  /// νεοσύστατο τμήμα διαβάζεται ως νοσοκομείο — η ίδια παραδοχή με την
+  /// αλλαγή τμήματος.
+  bool _destinationAcceptsPhone({
+    required String phone,
+    required int? targetDepartmentId,
+    required bool destinationIsNew,
+  }) {
+    if (destinationIsNew) return true;
+    final lookup = ref.read(lookupServiceProvider).value?.service;
+    final kind =
+        lookup?.departmentKindById(targetDepartmentId) ??
+        DepartmentKind.hospital;
+    return departmentKindAcceptsPhones(
+      kind: kind,
+      phones: [phone],
+      rules:
+          ref.read(catalogValidationRulesProvider).value ??
+          const CatalogValidationRules(),
+    );
   }
 
   /// Εξοπλισμός που ανήκει σε υπάλληλο **άλλου** τμήματος: ρητή ερώτηση πριν

@@ -21,21 +21,20 @@ abstract final class SpellingLookupAiService {
     String template = '',
     http.Client? client,
   }) {
-    return AiModelChainRunner(
-      registry: registry,
-    ).run<SpellingLookupGeminiResult>(
-      models: settings.candidateModels,
-      taskLabel: taskLabel,
-      attempt: (model) => SpellingLookupGeminiService.suggest(
-        word: word,
-        apiKey: settings.apiKey,
-        endpoint: settings.endpoint,
-        template: template,
-        primaryModel: model,
-        client: client,
-      ),
-      classify: classifyFailure,
-    );
+    return AiModelChainRunner(registry: registry)
+        .run<SpellingLookupGeminiResult>(
+          models: settings.candidateModels,
+          taskLabel: taskLabel,
+          attempt: (model) => SpellingLookupGeminiService.suggest(
+            word: word,
+            apiKey: settings.apiKey,
+            endpoint: settings.endpoint,
+            template: template,
+            primaryModel: model,
+            client: client,
+          ),
+          classify: classifyFailure,
+        );
   }
 
   /// Μεταφράζει μια αποτυχία Gemini σε γλώσσα που καταλαβαίνει η αλυσίδα.

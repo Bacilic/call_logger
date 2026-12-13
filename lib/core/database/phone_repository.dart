@@ -2,9 +2,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../utils/asset_history_labels.dart';
 import 'audit_service.dart';
-import 'database_helper.dart';
 import 'directory_support.dart';
 import '../utils/display_text_sort.dart';
+import 'audit_action_labels.dart';
 
 /// Persistence τηλεφώνων (`phones`, `department_phones`, σχετικά junctions).
 class PhoneRepository {
@@ -337,7 +337,7 @@ class PhoneRepository {
         );
         await AuditService.log(
           txn,
-          action: DatabaseHelper.auditActionDelete,
+          action: kAuditActionDelete,
           userPerforming: user,
           details: DirectorySupport.mergeAuditDetailLines(
             'phones id=$id',
@@ -381,7 +381,7 @@ class PhoneRepository {
         );
         await AuditService.log(
           txn,
-          action: DatabaseHelper.auditActionRestore,
+          action: kAuditActionRestore,
           userPerforming: user,
           details: 'phones id=$id',
           entityType: AuditEntityTypes.phone,

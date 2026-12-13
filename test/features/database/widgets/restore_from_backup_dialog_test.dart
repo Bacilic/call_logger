@@ -461,15 +461,21 @@ void main() {
       tester,
       backupProfile: const DatabaseFileProfile(
         kind: DatabaseFileKind.callLogger,
-        userVersion: 17,
+        userVersion: kDatabaseSchemaVersion,
       ),
       currentProfile: const DatabaseFileProfile(
         kind: DatabaseFileKind.callLogger,
-        userVersion: 59,
+        userVersion: kDatabaseSchemaVersion,
       ),
     );
-    expect(find.text('Τρέχουσα (έκδ. 59)'), findsOneWidget);
-    expect(find.text('Αντίγραφο (έκδ. 17)'), findsOneWidget);
+    expect(
+      find.text('Τρέχουσα (έκδ. $kDatabaseSchemaVersion)'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Αντίγραφο (έκδ. $kDatabaseSchemaVersion)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('άγνωστη έκδοση δεν γεμίζει την κεφαλίδα με μηδενικά', (

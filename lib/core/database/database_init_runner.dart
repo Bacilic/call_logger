@@ -10,7 +10,6 @@ import '../services/settings_service.dart';
 import '../services/startup_asset_integrity_service.dart';
 import 'database_file_classifier.dart';
 import 'database_helper.dart';
-import 'remote_tools_repository.dart';
 import '../services/crash_log_service.dart';
 import 'operator_settings_repository.dart';
 import 'settings_repository.dart';
@@ -55,25 +54,6 @@ Future<void> _sealStoredSecrets() async {
   } catch (e, st) {
     reportStartupStepFailure(
       'Το σφράγισμα των αποθηκευμένων κλειδιών απέτυχε',
-      e,
-      st,
-    );
-  }
-}
-
-/// Μεταφέρει τα παλιά πεδία των εργαλείων απομακρυσμένης σύνδεσης στη νέα μορφή.
-///
-/// Η αποτυχία δεν σταματά την εκκίνηση, αλλά **γράφεται**: ένα εργαλείο που
-/// έμεινε με παλιά πεδία εμφανίζεται αργότερα ως «δεν δουλεύει το AnyDesk»,
-/// χωρίς κανένα ίχνος που να δείχνει προς την πραγματική αιτία.
-Future<void> _migrateRemoteToolFields() async {
-  try {
-    await RemoteToolsRepository(
-      DatabaseHelper.instance,
-    ).migrateLegacyFieldsToArguments();
-  } catch (e, st) {
-    reportStartupStepFailure(
-      'Η μετάπτωση των πεδίων απομακρυσμένης σύνδεσης απέτυχε',
       e,
       st,
     );
@@ -331,7 +311,6 @@ Future<DatabaseInitRunnerResult> _runDatabaseInitChecksUnlocked({
             _appSettingsSet,
             _appSettingsUpdate,
           );
-          await _migrateRemoteToolFields();
           await _sealStoredSecrets();
           isLocalDevMode = DatabaseHelper.instance.isUsingLocalDb;
           progressNotifier?.setStep('Έλεγχος υγείας βάσης');

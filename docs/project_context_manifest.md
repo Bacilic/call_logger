@@ -102,7 +102,7 @@
 | **WAL** | `PRAGMA journal_mode = WAL` σε άνοιγμα · **checkpoint** στο κλείσιμο παραθύρου |
 | **Διαδρομή** | Ρυθμιζόμενη · προεπιλογή `..\Data Base\call_logger.db` · **UNC fallback** σε τοπική dev αν το δίκτυο απουσιάζει |
 | **Άνοιγμα** | Timeout + retries · **fail-fast** σε schema mismatch |
-| **Multi-user / lock** | Κοινό `.db` σε δίκτυο → conflicts `database is locked` · **LockDiagnosticService** (handle.exe / PowerShell) · `forceReleaseLock` |
+| **Multi-user / lock** | Κοινό `.db` σε δίκτυο → conflicts `database is locked` · **LockDiagnosticService** (handle.exe / PowerShell) |
 | **Idempotent patch** | Στήλη `departments.map_hidden` χωρίς bump έκδοσης |
 
 **Κύριοι πίνακες (ενδεικτικά):** `calls`, `call_external_links`, `users`, `phones`, `departments`, `equipment`, `categories`, `tasks`, `building_map_floors`, `audit_log`, `app_settings`, `remote_tools`, `user_dictionary`, `full_dictionary`, `knowledge_base` (κυρίως browser/maintenance).

@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database_init_progress_provider.dart';
-import '../database/department_floor_migration.dart';
-import '../database/department_name_key_migration.dart';
 import '../services/audit_retention_runner.dart';
 import '../updates/update_providers.dart';
 import 'app_initializer.dart';
@@ -53,18 +51,10 @@ Future<AppInitResult> _runInitialization(
     // κέλυφος να μην ξαναρωτήσει το δίκτυο μόλις ανοίξει.
     await runStartupUpdateCheck(() => ref.read(updateCheckProvider.future));
     await AppInitializer.activateBackupSchedulingAfterDatabaseReady(ref);
-    // Soft-fail και τα τρία: κανένα βήμα νοικοκυριού δεν μπλοκάρει την εκκίνηση.
+    // Soft-fail και τα δύο: κανένα βήμα νοικοκυριού δεν μπλοκάρει την εκκίνηση.
     await runStartupHousekeeping(
       'Εκκαθάριση παλαιού ιστορικού ελέγχου',
       AuditRetentionRunner.applyIfConfiguredOnStartup,
-    );
-    await runStartupHousekeeping(
-      'Μεταφορά ορόφων τμημάτων',
-      DepartmentFloorMigrationRunner.runIfNeeded,
-    );
-    await runStartupHousekeeping(
-      'Επαναϋπολογισμός κλειδιών ονομάτων',
-      DepartmentNameKeyMigrationRunner.runIfNeeded,
     );
     await runStartupHousekeeping(
       'Καθαρισμός υπολειμμάτων εγκατάστασης',

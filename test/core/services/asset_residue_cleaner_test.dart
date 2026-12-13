@@ -177,9 +177,8 @@ void main() {
       final outsider = p.join(tempRoot.path, 'πολύτιμο.db');
       await File(outsider).writeAsString('δεδομένα');
 
-      final removed = await cleanerWith({
-        'assets/call_logger.ico',
-      }).clean(AssetResidueScan(removable: [outsider]));
+      final removed = await cleanerWith({'assets/call_logger.ico'})
+          .clean(AssetResidueScan(removable: [outsider]));
 
       expect(removed, isEmpty);
       expect(await File(outsider).exists(), isTrue);

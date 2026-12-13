@@ -85,10 +85,10 @@ class _RemoteConnectionButtonsState
   Widget _buildExclusiveToolsBanner(ThemeData theme, String exclusiveName) {
     final message = _showAll
         ? 'Εμφανίζονται όλα τα εργαλεία'
-        : 'Για αυτόν τον εξοπλισμό ορίστηκε μόνο το $exclusiveName';
+        : 'Για αυτόν τον εξοπλισμό έχει οριστεί μόνο το $exclusiveName';
     final actionLabel = _showAll
         ? 'Μόνο το $exclusiveName'
-        : 'Εμφάνιση και των υπολοίπων';
+        : 'Εμφάνιση και των Υπόλοιπων';
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -161,8 +161,8 @@ class _RemoteConnectionButtonsState
     required bool noRows,
   }) {
     final message = noRows
-        ? 'Δεν έχουν ρυθμιστεί εργαλεία απομακρυσμένης επιφάνειας.'
-        : 'Όλα τα εργαλεία απομακρυσμένης επιφάνειας είναι ανεργά.';
+        ? 'Δεν έχουν ρυθμιστεί εργαλεία απομακρυσμένης σύνδεσης'
+        : 'Όλα τα εργαλεία απομακρυσμένης σύνδεσης είναι ανενεργά';
     final screenW = MediaQuery.sizeOf(context).width;
     final textMax = math.max(110.0, math.min(170.0, screenW * 0.22));
     return Align(
@@ -255,8 +255,8 @@ class _RemoteConnectionButtonsState
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Text(
                         widget.tools.isEmpty
-                            ? 'Δεν έχουν ρυθμιστεί ενεργά εργαλεία απομακρυσμένης επιφάνειας.'
-                            : 'Δεν υπάρχουν εργαλεία απομακρυσμένης σύνδεσης για την τρέχουσα επιλογή.',
+                            ? 'Δεν έχουν ρυθμιστεί ενεργά εργαλεία απομακρυσμένης σύνδεσης'
+                            : 'Δεν υπάρχουν εργαλεία απομακρυσμένης σύνδεσης για την τρέχουσα επιλογή',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -433,7 +433,7 @@ class _RemoteConnectionButtonsState
                   ),
                 ),
                 error: (e, _) =>
-                    Text('Ρυθμίσεις UI: ${humanizeUserFacingError(e)}'),
+                    Text('Ρυθμίσεις διεπαφής: ${humanizeUserFacingError(e)}'),
               );
             },
             loading: () => const Padding(
@@ -547,10 +547,10 @@ class _RemoteConnectionButtonsState
 
   String _tooltipForTool(RemoteTool tool, bool pathValid, bool canConnect) {
     if (!pathValid) {
-      return 'Διαδρομή για «${tool.name}» δεν βρέθηκε.';
+      return 'Δεν βρέθηκε η διαδρομή για το «${tool.name}»';
     }
     if (!canConnect) {
-      return 'Δεν υπάρχει έγκυρος στόχος για «${tool.name}».';
+      return 'Δεν υπάρχει έγκυρος προορισμός για το «${tool.name}»';
     }
     return 'Απομακρυσμένη σύνδεση';
   }
@@ -589,8 +589,8 @@ class _RemoteConnectionButtonsState
   ) {
     final pathValid = status?.path != null;
     final tooltip = pathValid
-        ? 'Άνοιγμα ${tool.name} χωρίς παραμέτρους'
-        : (status?.errorReason ?? 'Φόρτωση...');
+        ? 'Άνοιγμα του ${tool.name} χωρίς παραμέτρους'
+        : (status?.errorReason ?? 'Φόρτωση…');
     final asset = _assetForLauncher(tool);
     return Tooltip(
       message: tooltip,
@@ -700,7 +700,7 @@ class _RemoteConnectionButtonsState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Δεν υπάρχει έγκυρος στόχος για ${tool.name}.'),
+            content: Text('Δεν υπάρχει έγκυρος προορισμός για ${tool.name}'),
           ),
         );
       }

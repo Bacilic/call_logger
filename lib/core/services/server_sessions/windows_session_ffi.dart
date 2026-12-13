@@ -49,25 +49,29 @@ final class _WtsSessionInfoW extends Struct {
 
 // --- Υπογραφές -------------------------------------------------------------
 
-typedef _WNetAddConnection2Native =
-    Uint32 Function(
-      Pointer<_NetResourceW> netResource,
-      Pointer<Utf16> password,
-      Pointer<Utf16> username,
-      Uint32 flags,
-    );
-typedef _WNetAddConnection2Dart =
-    int Function(
-      Pointer<_NetResourceW> netResource,
-      Pointer<Utf16> password,
-      Pointer<Utf16> username,
-      int flags,
-    );
+typedef _WNetAddConnection2Native = Uint32 Function(
+  Pointer<_NetResourceW> netResource,
+  Pointer<Utf16> password,
+  Pointer<Utf16> username,
+  Uint32 flags,
+);
+typedef _WNetAddConnection2Dart = int Function(
+  Pointer<_NetResourceW> netResource,
+  Pointer<Utf16> password,
+  Pointer<Utf16> username,
+  int flags,
+);
 
-typedef _WNetCancelConnection2Native =
-    Uint32 Function(Pointer<Utf16> name, Uint32 flags, Int32 force);
-typedef _WNetCancelConnection2Dart =
-    int Function(Pointer<Utf16> name, int flags, int force);
+typedef _WNetCancelConnection2Native = Uint32 Function(
+  Pointer<Utf16> name,
+  Uint32 flags,
+  Int32 force,
+);
+typedef _WNetCancelConnection2Dart = int Function(
+  Pointer<Utf16> name,
+  int flags,
+  int force,
+);
 
 typedef _WtsOpenServerNative = IntPtr Function(Pointer<Utf16> serverName);
 typedef _WtsOpenServerDart = int Function(Pointer<Utf16> serverName);
@@ -75,52 +79,60 @@ typedef _WtsOpenServerDart = int Function(Pointer<Utf16> serverName);
 typedef _WtsCloseServerNative = Void Function(IntPtr server);
 typedef _WtsCloseServerDart = void Function(int server);
 
-typedef _WtsEnumerateSessionsNative =
-    Int32 Function(
-      IntPtr server,
-      Uint32 reserved,
-      Uint32 version,
-      Pointer<Pointer<_WtsSessionInfoW>> ppSessionInfo,
-      Pointer<Uint32> pCount,
-    );
-typedef _WtsEnumerateSessionsDart =
-    int Function(
-      int server,
-      int reserved,
-      int version,
-      Pointer<Pointer<_WtsSessionInfoW>> ppSessionInfo,
-      Pointer<Uint32> pCount,
-    );
+typedef _WtsEnumerateSessionsNative = Int32 Function(
+  IntPtr server,
+  Uint32 reserved,
+  Uint32 version,
+  Pointer<Pointer<_WtsSessionInfoW>> ppSessionInfo,
+  Pointer<Uint32> pCount,
+);
+typedef _WtsEnumerateSessionsDart = int Function(
+  int server,
+  int reserved,
+  int version,
+  Pointer<Pointer<_WtsSessionInfoW>> ppSessionInfo,
+  Pointer<Uint32> pCount,
+);
 
-typedef _WtsQuerySessionInformationNative =
-    Int32 Function(
-      IntPtr server,
-      Uint32 sessionId,
-      Int32 infoClass,
-      Pointer<Pointer<Utf16>> ppBuffer,
-      Pointer<Uint32> pBytesReturned,
-    );
-typedef _WtsQuerySessionInformationDart =
-    int Function(
-      int server,
-      int sessionId,
-      int infoClass,
-      Pointer<Pointer<Utf16>> ppBuffer,
-      Pointer<Uint32> pBytesReturned,
-    );
+typedef _WtsQuerySessionInformationNative = Int32 Function(
+  IntPtr server,
+  Uint32 sessionId,
+  Int32 infoClass,
+  Pointer<Pointer<Utf16>> ppBuffer,
+  Pointer<Uint32> pBytesReturned,
+);
+typedef _WtsQuerySessionInformationDart = int Function(
+  int server,
+  int sessionId,
+  int infoClass,
+  Pointer<Pointer<Utf16>> ppBuffer,
+  Pointer<Uint32> pBytesReturned,
+);
 
 typedef _WtsFreeMemoryNative = Void Function(Pointer<NativeType> memory);
 typedef _WtsFreeMemoryDart = void Function(Pointer<NativeType> memory);
 
-typedef _WtsLogoffSessionNative =
-    Int32 Function(IntPtr server, Uint32 sessionId, Int32 wait);
-typedef _WtsLogoffSessionDart =
-    int Function(int server, int sessionId, int wait);
+typedef _WtsLogoffSessionNative = Int32 Function(
+  IntPtr server,
+  Uint32 sessionId,
+  Int32 wait,
+);
+typedef _WtsLogoffSessionDart = int Function(
+  int server,
+  int sessionId,
+  int wait,
+);
 
-typedef _WtsDisconnectSessionNative =
-    Int32 Function(IntPtr server, Uint32 sessionId, Int32 wait);
-typedef _WtsDisconnectSessionDart =
-    int Function(int server, int sessionId, int wait);
+typedef _WtsDisconnectSessionNative = Int32 Function(
+  IntPtr server,
+  Uint32 sessionId,
+  Int32 wait,
+);
+typedef _WtsDisconnectSessionDart = int Function(
+  int server,
+  int sessionId,
+  int wait,
+);
 
 typedef _GetLastErrorNative = Uint32 Function();
 typedef _GetLastErrorDart = int Function();

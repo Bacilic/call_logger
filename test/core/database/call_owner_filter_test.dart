@@ -11,7 +11,6 @@ import 'dart:io';
 
 import 'package:call_logger/core/database/calls_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/models/owner_filter.dart';
 import 'package:call_logger/features/calls/models/call_model.dart';
 import 'package:call_logger/features/history/providers/call_owner_filter_providers.dart';
@@ -209,9 +208,9 @@ void main() {
           const OwnerFilter.byOperator(11),
           const OwnerFilter.byOperator(99),
         ]) {
-          final sqlIssues = (await repo.getHistoryCalls(
-            owner: owner,
-          )).map((r) => '${r['issue']}').toSet();
+          final sqlIssues = (await repo.getHistoryCalls(owner: owner))
+              .map((r) => '${r['issue']}')
+              .toSet();
 
           final allRows = await repo.getHistoryCalls();
           final memoryIssues = {
@@ -231,43 +230,5 @@ void main() {
         }
       },
     );
-  });
-
-  group('Αναβάθμιση v54', () {
-    late Database rawDb;
-
-    setUp(() async {
-      rawDb = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await rawDb.execute('''
-        CREATE TABLE calls (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          issue TEXT,
-          is_deleted INTEGER DEFAULT 0
-        )
-      ''');
-    });
-
-    tearDown(() async {
-      await rawDb.close();
-    });
-
-    test('προσθέτει τη στήλη και δεν πειράζει τις υπάρχουσες', () async {
-      await rawDb.insert('calls', {'issue': 'Παλιά'});
-
-      await migrateDatabaseToV54(rawDb);
-
-      final row = (await rawDb.query('calls')).single;
-      expect(row['created_by_operator_id'], isNull);
-      expect(row['issue'], 'Παλιά');
-    });
-
-    test('ξανατρέχει χωρίς παρενέργειες', () async {
-      await migrateDatabaseToV54(rawDb);
-      await migrateDatabaseToV54(rawDb);
-
-      final info = await rawDb.rawQuery('PRAGMA table_info(calls)');
-      final columns = info.map((r) => r['name'] as String).toList();
-      expect(columns.where((c) => c == 'created_by_operator_id'), hasLength(1));
-    });
   });
 }

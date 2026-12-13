@@ -14,18 +14,16 @@ class DatabaseIdentityRepository {
 
   /// Το όνομα που έδωσε ο χρήστης· `null` όταν δεν έχει οριστεί.
   Future<String?> readLabel() async {
-    final raw = await SettingsRepository(
-      db,
-    ).getSetting(kDatabaseLabelSettingsKey);
+    final raw = await SettingsRepository(db)
+        .getSetting(kDatabaseLabelSettingsKey);
     return normalizeDatabaseLabel(raw);
   }
 
   /// Αποθηκεύει το όνομα· `null` ή κενό το σβήνει.
   Future<void> writeLabel(String? label) async {
     final normalized = normalizeDatabaseLabel(label);
-    await SettingsRepository(
-      db,
-    ).saveSetting(kDatabaseLabelSettingsKey, normalized ?? '');
+    await SettingsRepository(db)
+        .saveSetting(kDatabaseLabelSettingsKey, normalized ?? '');
   }
 
   /// Έκδοση σχήματος (`PRAGMA user_version`).

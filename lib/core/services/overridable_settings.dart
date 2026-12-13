@@ -138,9 +138,8 @@ abstract final class OverridableSettings {
         final operatorId = CurrentOperator.active?.id;
         final db = _database();
         if (operatorId == null || db == null) return;
-        await OperatorSettingsRepository(
-          db,
-        ).setValue(operatorId, setting.key, value);
+        await OperatorSettingsRepository(db)
+            .setValue(operatorId, setting.key, value);
     }
   }
 
@@ -154,9 +153,8 @@ abstract final class OverridableSettings {
         final operatorId = CurrentOperator.active?.id;
         final db = _database();
         if (operatorId == null || db == null) return;
-        await OperatorSettingsRepository(
-          db,
-        ).deleteValue(operatorId, setting.key);
+        await OperatorSettingsRepository(db)
+            .deleteValue(operatorId, setting.key);
     }
   }
 

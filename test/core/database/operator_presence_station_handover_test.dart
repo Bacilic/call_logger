@@ -6,7 +6,7 @@
 //
 //   flutter test test/core/database/operator_presence_station_handover_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_presence_repository.dart';
 import 'package:call_logger/core/models/operator_presence.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,12 +29,7 @@ void main() {
     setUp(() async {
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      // Ως την v50 χτίζεται ο πίνακας· η v52 του δίνει τη στήλη «ποιο ανοιχτό
-      // αντίγραφο». Οι ενδιάμεσες αφορούν το Ιστορικό και θέλουν πίνακες που
-      // αυτό το τεστ δεν έχει λόγο να στήσει.
-      await onDatabaseUpgradeSquashed(db, 46, 50);
-      await migrateDatabaseToV52(db);
-      await migrateDatabaseToV60(db);
+      await applyDatabaseV1Schema(db);
       repository = OperatorPresenceRepository(db);
     });
 
@@ -151,21 +146,6 @@ void main() {
         isFalse,
         reason: 'Φρέσκο ίχνος χωρίς κάτοχο είναι ιστορικό, όχι παρουσία.',
       );
-    });
-
-    test('η αναβάθμιση v52 ξανατρέχει χωρίς παρενέργειες', () async {
-      await repository.touch(
-        operatorId: 1,
-        station: station,
-        instance: app,
-        at: at1000,
-      );
-
-      await migrateDatabaseToV52(db);
-
-      final mark = await markFor(1);
-      expect(mark!.instance, app);
-      expect(mark.isOnlineAt(at1000), isTrue);
     });
   });
 }

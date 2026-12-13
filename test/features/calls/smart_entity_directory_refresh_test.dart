@@ -678,7 +678,7 @@ void main() {
       final message = await notifier.associateCurrentIfNeeded();
 
       expect(message!.split('\n').take(4).toList(), [
-        'Δημιουργήθηκε νέος χρήστης Μαρία Δαμανάκη στο τμήμα: Ακτινολογικό',
+        'Δημιουργήθηκε νέος υπάλληλος Μαρία Δαμανάκη στο τμήμα Ακτινολογικό',
         'Δημιουργήθηκε νέο τμήμα: Ακτινολογικό',
         'Συσχετίστηκε τηλέφωνο: 2600',
         'Δημιουργήθηκε νέος εξοπλισμός: 5555',
@@ -722,7 +722,7 @@ void main() {
       final message = await notifier.associateCurrentIfNeeded();
 
       expect(message!.split('\n').take(2).toList(), [
-        'Δημιουργήθηκε νέος χρήστης Μαρία Δαμανάκη στο τμήμα: Άδειες',
+        'Δημιουργήθηκε νέος υπάλληλος Μαρία Δαμανάκη στο τμήμα Άδειες',
         'Δημιουργήθηκε νέο τηλέφωνο: 2700',
       ]);
       expect(message, isNot(contains('νέο τμήμα')));
@@ -754,7 +754,7 @@ void main() {
       final first = (await db.query('tasks')).single;
       expect(
         first['description'],
-        '[QUICK_ADD] Δημιουργήθηκε νέος χρήστης Μαρία Δαμανάκη στο τμήμα: '
+        '[QUICK_ADD] Δημιουργήθηκε νέος υπάλληλος Μαρία Δαμανάκη στο τμήμα '
         'Άδειες\nΔημιουργήθηκε νέο τηλέφωνο: 2700',
       );
       expect(first['origin'], 'quick_add');
@@ -771,15 +771,18 @@ void main() {
       notifier.checkContent(equipmentText: '6000');
       final second = await notifier.associateCurrentIfNeeded();
 
-      expect(second, 'Προσθήκη εξοπλισμού: 6000 στο Μαρία Δαμανάκη');
+      expect(
+        second,
+        'Προστέθηκε στην καρτέλα του/της Μαρία Δαμανάκη ο εξοπλισμός 6000',
+      );
       final rows = await db.query('tasks');
       expect(rows, hasLength(1), reason: 'Μία εκκρεμότητα ανά κύκλο');
       final merged = rows.single;
       expect(
         merged['description'],
-        '[QUICK_ADD] Δημιουργήθηκε νέος χρήστης Μαρία Δαμανάκη στο τμήμα: '
+        '[QUICK_ADD] Δημιουργήθηκε νέος υπάλληλος Μαρία Δαμανάκη στο τμήμα '
         'Άδειες\nΔημιουργήθηκε νέο τηλέφωνο: 2700\n'
-        'Προσθήκη εξοπλισμού: 6000 στο Μαρία Δαμανάκη',
+        'Προστέθηκε στην καρτέλα του/της Μαρία Δαμανάκη ο εξοπλισμός 6000',
       );
       final equipment = (await db.query(
         'equipment',

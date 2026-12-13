@@ -256,9 +256,8 @@ class DirectoryNotifier extends Notifier<DirectoryState> {
     final dbUsers = await DatabaseHelper.instance.database;
     final repo = UserRepository(dbUsers);
     final rows = await repo.getAllUsers();
-    final nonUserRows = await PhoneRepository(
-      dbUsers,
-    ).getNonUserPhonesCatalogRows();
+    final nonUserRows = await PhoneRepository(dbUsers)
+        .getNonUserPhonesCatalogRows();
     if (!ref.mounted) return;
     final list = rows.map((m) => UserModel.fromMap(m)).toList();
     final nonUserList = <NonUserPhoneEntry>[];
@@ -732,9 +731,8 @@ class DirectoryNotifier extends Notifier<DirectoryState> {
     final dbClone = await DatabaseHelper.instance.database;
     final users = UserRepository(dbClone);
     final newId = await users.insertUserFromMap(u.toMap());
-    await EquipmentRepository(
-      dbClone,
-    ).copyUserEquipmentLinks(sourceUserId, newId);
+    await EquipmentRepository(dbClone)
+        .copyUserEquipmentLinks(sourceUserId, newId);
     await _refreshLookupCache();
     await loadUsers();
     await refreshDirectoryCaches(ref, equipment: true);
@@ -791,9 +789,8 @@ class DirectoryNotifier extends Notifier<DirectoryState> {
     final id = expected.id;
     if (id == null) return null;
     final db = await DatabaseHelper.instance.database;
-    return UserRepository(
-      db,
-    ).staleConflict(id, expected: userConflictBaseline(expected));
+    return UserRepository(db)
+        .staleConflict(id, expected: userConflictBaseline(expected));
   }
 
   /// Η αφετηρία **μετά** τις εγγραφές που έκανε η ίδια η αποθήκευση.

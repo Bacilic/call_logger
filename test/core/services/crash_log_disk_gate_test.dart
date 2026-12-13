@@ -422,30 +422,27 @@ void main() {
       return service;
     }
 
-    test(
-      'η εγγραφή της πτώσης κρατιέται τοπικά και φτάνει μόλις ο φάκελος γυρίσει',
-      () async {
-        final service = await silencedWithError();
-        expect(
-          spillFile().existsSync(),
-          isTrue,
-          reason: 'το σφάλμα δεν πετάχτηκε',
-        );
+    test('η εγγραφή της πτώσης κρατιέται τοπικά και φτάνει μόλις ο φάκελος γυρίσει', () async {
+      final service = await silencedWithError();
+      expect(
+        spillFile().existsSync(),
+        isTrue,
+        reason: 'το σφάλμα δεν πετάχτηκε',
+      );
 
-        folder.answers = true;
-        await service.pulseForTest();
-        await service.pendingWrites;
-        await service.pendingDrain;
+      folder.answers = true;
+      await service.pulseForTest();
+      await service.pendingWrites;
+      await service.pendingDrain;
 
-        final error = recordsIn(
-          sharedLogs,
-          errorTime,
-        ).where((r) => r.message.contains('σφάλμα της πτώσης'));
-        expect(error, hasLength(1));
-        expect(error.single.time, errorTime, reason: 'με την αρχική του ώρα');
-        expect(spillFile().existsSync(), isFalse);
-      },
-    );
+      final error = recordsIn(
+        sharedLogs,
+        errorTime,
+      ).where((r) => r.message.contains('σφάλμα της πτώσης'));
+      expect(error, hasLength(1));
+      expect(error.single.time, errorTime, reason: 'με την αρχική του ώρα');
+      expect(spillFile().existsSync(), isFalse);
+    });
 
     test('η επόμενη εκκίνηση μεταφέρει ό,τι περίμενε', () async {
       await silencedWithError();

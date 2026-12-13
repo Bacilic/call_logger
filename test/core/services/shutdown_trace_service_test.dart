@@ -57,9 +57,8 @@ void main() {
     final buffer = StringBuffer();
     for (final name in sessionFiles()) {
       buffer.write(
-        File(
-          '${logsDir.path}${Platform.pathSeparator}$name',
-        ).readAsStringSync(),
+        File('${logsDir.path}${Platform.pathSeparator}$name')
+            .readAsStringSync(),
       );
     }
     return buffer.toString();

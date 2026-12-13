@@ -14,9 +14,8 @@ import 'overridable_settings.dart';
 Future<String> resolveGeminiApiKey() async {
   final db = await DatabaseHelper.instance.database;
   final shared =
-      (await SettingsRepository(
-        db,
-      ).getSetting(kGeminiApiKeySettingKey))?.trim() ??
+      (await SettingsRepository(db).getSetting(kGeminiApiKeySettingKey))
+          ?.trim() ??
       '';
   final resolved = await OverridableSettings.resolve(
     OverridableSettingKeys.geminiApiKey,

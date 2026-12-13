@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../database/database_reachability.dart';
+import '../database/database_schema_version.dart';
 import 'crash_log_service.dart';
 import 'current_operator.dart';
 import 'database_contact.dart';
@@ -63,6 +64,7 @@ class SessionLivenessKeeper {
       // έχει δοθεί χειριστής, κανείς δεν θα δει σημείωμα, και ο αιτών πρέπει να
       // το ξέρει αντί να μετρά αντίστροφα στο κενό.
       listensForShutdownRequests: onShutdownRequested != null,
+      readsSchemaUpTo: kDatabaseSchemaVersion,
     );
     await lock
         .writeAsString(_currentMark!.encode(), flush: true)
@@ -155,6 +157,16 @@ class SessionLivenessKeeper {
     final mark = _currentMark;
     if (mark == null) return;
     _currentMark = mark.copyWith(listensForShutdownRequests: handler != null);
+    unawaited(_markAlive());
+  }
+
+  /// Η εφαρμογή στέκεται στην οθόνη σφάλματος εκκίνησης ([stopped]) ή έφυγε
+  /// από αυτήν. Το ίχνος ξαναγράφεται αμέσως, ώστε ο συνάδελφος να μη διαβάζει
+  /// «ξεκινά ακόμη» για εφαρμογή που δεν θα ακούσει ποτέ.
+  void markStoppedAtStartupError(bool stopped) {
+    final mark = _currentMark;
+    if (mark == null || mark.stoppedAtStartupError == stopped) return;
+    _currentMark = mark.copyWith(stoppedAtStartupError: stopped);
     unawaited(_markAlive());
   }
 

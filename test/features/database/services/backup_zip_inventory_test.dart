@@ -34,127 +34,121 @@ void main() {
     };
   }
 
-  test(
-    'επτά αρχεία βάσης: τρεις έγκυροι, τέσσερις απορριφθέντες με ονομαστική αιτία· '
-    'η βάση Λάμπας στον φάκελό της δεν είναι υποψήφια',
-    () async {
-      final entries = <BackupZipListedEntry>[
-        BackupZipListedEntry(
-          entryName: 'giannis.db',
-          sizeBytes: 100,
-          bytes: Uint8List.fromList([1]),
+  test('επτά αρχεία βάσης: τρεις έγκυροι, τέσσερις απορριφθέντες με ονομαστική αιτία· '
+      'η βάση Λάμπας στον φάκελό της δεν είναι υποψήφια', () async {
+    final entries = <BackupZipListedEntry>[
+      BackupZipListedEntry(
+        entryName: 'giannis.db',
+        sizeBytes: 100,
+        bytes: Uint8List.fromList([1]),
+      ),
+      BackupZipListedEntry(
+        entryName: 'db1.db',
+        sizeBytes: 110,
+        bytes: Uint8List.fromList([2]),
+      ),
+      BackupZipListedEntry(
+        entryName: 'call_logger.db',
+        sizeBytes: 120,
+        bytes: Uint8List.fromList([3]),
+      ),
+      BackupZipListedEntry(
+        entryName: 'noise_unknown.db',
+        sizeBytes: 50,
+        bytes: Uint8List.fromList([4]),
+      ),
+      BackupZipListedEntry(
+        entryName: 'emptyish.db',
+        sizeBytes: 40,
+        bytes: Uint8List.fromList([5]),
+      ),
+      BackupZipListedEntry(
+        entryName: 'hybrid.db',
+        sizeBytes: 60,
+        bytes: Uint8List.fromList([6]),
+      ),
+      BackupZipListedEntry(
+        entryName: '${PortableLampStorage.backupZipLampDbFolderName}/lamp.db',
+        sizeBytes: 200,
+        bytes: Uint8List.fromList([7]),
+      ),
+    ];
+
+    final kinds = <String, DatabaseFileKind>{
+      'giannis.db': DatabaseFileKind.callLogger,
+      'db1.db': DatabaseFileKind.callLogger,
+      'call_logger.db': DatabaseFileKind.incompleteCallLogger,
+      'noise_unknown.db': DatabaseFileKind.unknown,
+      'emptyish.db': DatabaseFileKind.empty,
+      'hybrid.db': DatabaseFileKind.hybrid,
+      '${PortableLampStorage.backupZipLampDbFolderName}/lamp.db':
+          DatabaseFileKind.lamp,
+    };
+
+    final inventory = await inventoryBackupZipListedEntries(
+      entries: entries,
+      otherEntryNames: const <String>[],
+      profile: profilerFor(kinds),
+    );
+
+    expect(inventory.eligibleCandidates, hasLength(3));
+    expect(inventory.eligibleCandidates.map((c) => c.entryName).toSet(), {
+      'giannis.db',
+      'db1.db',
+      'call_logger.db',
+    });
+    expect(inventory.rejectedCandidates, hasLength(4));
+    expect(
+      inventory.rejectedCandidates.any(
+        (r) => r.entryName.startsWith(
+          '${PortableLampStorage.backupZipLampDbFolderName}/',
         ),
-        BackupZipListedEntry(
-          entryName: 'db1.db',
-          sizeBytes: 110,
-          bytes: Uint8List.fromList([2]),
-        ),
+      ),
+      isTrue,
+    );
+    expect(
+      inventory.rejectedCandidates.map((r) => r.reason),
+      everyElement(isNotEmpty),
+    );
+    expect(
+      inventory.eligibleCandidates.any((c) => c.entryName.contains('lamp')),
+      isFalse,
+    );
+  });
+
+  test('πλήρες αντίγραφο ασφαλείας αναγνωρίζεται από φακέλους + manifest, όχι από όνομα zip', () async {
+    final full = await inventoryBackupZipListedEntries(
+      entries: [
         BackupZipListedEntry(
           entryName: 'call_logger.db',
-          sizeBytes: 120,
-          bytes: Uint8List.fromList([3]),
+          sizeBytes: 10,
+          bytes: Uint8List.fromList([1]),
         ),
+      ],
+      otherEntryNames: [
+        BackupZipManifest.zipEntryName,
+        '${BuildingMapStorage.backupZipMapsFolderName}/floor1.png',
+        '${AppConfig.portableImagesDirName}/icon.png',
+      ],
+      profile: (_) async =>
+          const DatabaseFileProfile(kind: DatabaseFileKind.callLogger),
+    );
+    expect(full.isFullBackupArchive, isTrue);
+
+    final bare = await inventoryBackupZipListedEntries(
+      entries: [
         BackupZipListedEntry(
-          entryName: 'noise_unknown.db',
-          sizeBytes: 50,
-          bytes: Uint8List.fromList([4]),
+          entryName: 'call_logger.db',
+          sizeBytes: 10,
+          bytes: Uint8List.fromList([1]),
         ),
-        BackupZipListedEntry(
-          entryName: 'emptyish.db',
-          sizeBytes: 40,
-          bytes: Uint8List.fromList([5]),
-        ),
-        BackupZipListedEntry(
-          entryName: 'hybrid.db',
-          sizeBytes: 60,
-          bytes: Uint8List.fromList([6]),
-        ),
-        BackupZipListedEntry(
-          entryName: '${PortableLampStorage.backupZipLampDbFolderName}/lamp.db',
-          sizeBytes: 200,
-          bytes: Uint8List.fromList([7]),
-        ),
-      ];
-
-      final kinds = <String, DatabaseFileKind>{
-        'giannis.db': DatabaseFileKind.callLogger,
-        'db1.db': DatabaseFileKind.callLogger,
-        'call_logger.db': DatabaseFileKind.incompleteCallLogger,
-        'noise_unknown.db': DatabaseFileKind.unknown,
-        'emptyish.db': DatabaseFileKind.empty,
-        'hybrid.db': DatabaseFileKind.hybrid,
-        '${PortableLampStorage.backupZipLampDbFolderName}/lamp.db':
-            DatabaseFileKind.lamp,
-      };
-
-      final inventory = await inventoryBackupZipListedEntries(
-        entries: entries,
-        otherEntryNames: const <String>[],
-        profile: profilerFor(kinds),
-      );
-
-      expect(inventory.eligibleCandidates, hasLength(3));
-      expect(inventory.eligibleCandidates.map((c) => c.entryName).toSet(), {
-        'giannis.db',
-        'db1.db',
-        'call_logger.db',
-      });
-      expect(inventory.rejectedCandidates, hasLength(4));
-      expect(
-        inventory.rejectedCandidates.any(
-          (r) => r.entryName.startsWith(
-            '${PortableLampStorage.backupZipLampDbFolderName}/',
-          ),
-        ),
-        isTrue,
-      );
-      expect(
-        inventory.rejectedCandidates.map((r) => r.reason),
-        everyElement(isNotEmpty),
-      );
-      expect(
-        inventory.eligibleCandidates.any((c) => c.entryName.contains('lamp')),
-        isFalse,
-      );
-    },
-  );
-
-  test(
-    'πλήρες αντίγραφο ασφαλείας αναγνωρίζεται από φακέλους + manifest, όχι από όνομα zip',
-    () async {
-      final full = await inventoryBackupZipListedEntries(
-        entries: [
-          BackupZipListedEntry(
-            entryName: 'call_logger.db',
-            sizeBytes: 10,
-            bytes: Uint8List.fromList([1]),
-          ),
-        ],
-        otherEntryNames: [
-          BackupZipManifest.zipEntryName,
-          '${BuildingMapStorage.backupZipMapsFolderName}/floor1.png',
-          '${AppConfig.portableImagesDirName}/icon.png',
-        ],
-        profile: (_) async =>
-            const DatabaseFileProfile(kind: DatabaseFileKind.callLogger),
-      );
-      expect(full.isFullBackupArchive, isTrue);
-
-      final bare = await inventoryBackupZipListedEntries(
-        entries: [
-          BackupZipListedEntry(
-            entryName: 'call_logger.db',
-            sizeBytes: 10,
-            bytes: Uint8List.fromList([1]),
-          ),
-        ],
-        otherEntryNames: const <String>[],
-        profile: (_) async =>
-            const DatabaseFileProfile(kind: DatabaseFileKind.callLogger),
-      );
-      expect(bare.isFullBackupArchive, isFalse);
-    },
-  );
+      ],
+      otherEntryNames: const <String>[],
+      profile: (_) async =>
+          const DatabaseFileProfile(kind: DatabaseFileKind.callLogger),
+    );
+    expect(bare.isFullBackupArchive, isFalse);
+  });
 
   test('ανώτατο όριο υποψηφίων δηλώνεται ρητά', () async {
     final entries = List<BackupZipListedEntry>.generate(

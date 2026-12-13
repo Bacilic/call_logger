@@ -239,18 +239,18 @@ class _DepartmentTransferConfirmDialogState
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(
-            context,
-          ).pop(DepartmentTransferDialogResult.cancelTransfer),
+          onPressed: () =>
+              Navigator.of(context)
+                  .pop(DepartmentTransferDialogResult.cancelTransfer),
           child: Text(
             widget.useAddToDepartmentMessage ? 'Ακύρωση' : 'Ακύρωση μεταφοράς',
           ),
         ),
         FilledButton(
           onPressed: _confirmTransfer
-              ? () => Navigator.of(
-                  context,
-                ).pop(DepartmentTransferDialogResult.confirm)
+              ? () =>
+                    Navigator.of(context)
+                        .pop(DepartmentTransferDialogResult.confirm)
               : null,
           child: Text(_confirmButtonLabel),
         ),

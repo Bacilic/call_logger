@@ -28,8 +28,7 @@ void main() {
       expect(
         BuildEnvironment.isDevelopmentBuild(
           isDebug: false,
-          executablePath:
-              r'F:\flutter_projects\call_logger\build\windows\x64\runner\Release',
+          executablePath: r'F:\flutter_projects\call_logger\build\windows\x64\runner\Release',
         ),
         isTrue,
       );
@@ -59,8 +58,7 @@ void main() {
       expect(
         BuildEnvironment.isDevelopmentBuild(
           isDebug: false,
-          executablePath:
-              'F:/flutter_projects/call_logger/build/windows/x64/runner/Release',
+          executablePath: 'F:/flutter_projects/call_logger/build/windows/x64/runner/Release',
         ),
         isTrue,
       );

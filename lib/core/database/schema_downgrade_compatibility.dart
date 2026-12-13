@@ -5,15 +5,19 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'database_file_classifier.dart';
 import 'database_v1_schema.dart';
+import 'schema_minimum_reader.dart';
 
 /// Ετυμηγορία για την υποβάθμιση μιας ΝΕΟΤΕΡΗΣ βάσης στην έκδοση της εφαρμογής.
 ///
-/// Η απόφαση δεν βασίζεται σε δηλώσεις ανά μετάπτωση — η εφαρμογή δεν μπορεί να
-/// γνωρίζει τι έκαναν μεταπτώσεις που γράφτηκαν ΜΕΤΑ από αυτήν. Βασίζεται σε
-/// **γεγονότα**: το πραγματικό σχήμα του αρχείου συγκρίνεται με το σχήμα που
-/// περιμένει η εφαρμογή. Αν το αρχείο είναι υπερσύνολο (όλα τα αναμενόμενα
-/// υπάρχουν αυτούσια, τα επιπλέον είναι ακίνδυνα), η υποβάθμιση είναι μία μόνο
-/// εγγραφή: ο αριθμός έκδοσης γυρίζει πίσω και τίποτα άλλο δεν αγγίζεται.
+/// Η εφαρμογή δεν μπορεί να γνωρίζει τι έκαναν μεταπτώσεις που γράφτηκαν ΜΕΤΑ
+/// από αυτήν. Κρίνει από δύο **γεγονότα** μέσα στο αρχείο:
+///
+/// 1. Το πραγματικό σχήμα, συγκριτικά με αυτό που περιμένει. Αν το αρχείο
+///    είναι υπερσύνολο (όλα τα αναμενόμενα αυτούσια, τα επιπλέον ακίνδυνα),
+///    η υποβάθμιση είναι μία μόνο εγγραφή: ο αριθμός έκδοσης γυρίζει πίσω.
+/// 2. Την ένδειξη «ελάχιστη έκδοση που διαβάζει σωστά»
+///    (`schema_minimum_reader.dart`), που γράφει όποια νεότερη μετάπτωση
+///    αλλάζει το νόημα των δεδομένων χωρίς να αλλάξει δομή.
 class SchemaDowngradeAssessment {
   const SchemaDowngradeAssessment({
     required this.fileVersion,
@@ -78,6 +82,11 @@ Future<SchemaDowngradeAssessment> assessSchemaDowngrade(
   Database? db;
   try {
     db = await openDatabase(dbPath, readOnly: true, singleInstance: false);
+    final meaningBlocker = minimumReaderBlocker(
+      await readMinimumReaderSchema(db),
+      appSchemaVersion: databaseSchemaVersionV1,
+    );
+    if (meaningBlocker != null) blockers.add(meaningBlocker);
     final actual = await _readSchemaShapes(db);
 
     for (final table in expected.values) {

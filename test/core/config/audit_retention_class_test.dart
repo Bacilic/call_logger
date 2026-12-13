@@ -95,6 +95,30 @@ void main() {
       );
     });
 
+    test(
+      'χάρτης: η διαγραφή ορόφου μένει για πάντα, όλα τα άλλα σβήνονται',
+      () {
+        expect(
+          classifyAuditRow(
+            entityType: 'building_map',
+            action: 'ΔΙΑΓΡΑΦΗ ΟΡΟΦΟΥ',
+          ),
+          AuditRetentionClass.permanent,
+        );
+        for (final action in [
+          'ΔΗΜΙΟΥΡΓΙΑ ΟΡΟΦΟΥ',
+          'ΣΧΕΔΙΑΣΗ ΧΑΡΤΗ',
+          'ΔΙΑΓΡΑΦΗ ΑΝΤΙΚΕΙΜΕΝΟΥ ΧΑΡΤΗ',
+        ]) {
+          expect(
+            classifyAuditRow(entityType: 'building_map', action: action),
+            AuditRetentionClass.operational,
+            reason: action,
+          );
+        }
+      },
+    );
+
     test('κενά πεδία δεν ρίχνουν την κατάταξη', () {
       expect(
         classifyAuditRow(entityType: null, action: null),
@@ -136,6 +160,10 @@ void main() {
       (type: 'user', action: 'συσχέτιση από κλήση'),
       (type: 'user', action: 'ΔΙΑΓΡΑΦΗ'),
       (type: 'user', action: 'ΕΠΙΔΙΟΡΘΩΣΗ ΑΚΕΡΑΙΟΤΗΤΑΣ'),
+      (type: 'building_map', action: 'ΔΙΑΓΡΑΦΗ ΟΡΟΦΟΥ'),
+      (type: 'building_map', action: 'ΔΗΜΙΟΥΡΓΙΑ ΟΡΟΦΟΥ'),
+      (type: 'building_map', action: 'ΣΧΕΔΙΑΣΗ ΧΑΡΤΗ'),
+      (type: 'building_map', action: 'ΔΙΑΓΡΑΦΗ ΑΝΤΙΚΕΙΜΕΝΟΥ ΧΑΡΤΗ'),
       (type: null, action: null),
       (type: '', action: ''),
     ];

@@ -187,24 +187,21 @@ void main() {
       expect(c.toRemoteTool(id: 9).sortOrder, 7);
     });
 
-    test(
-      'toRemoteTool: isExclusive πάντα false ακόμα κι αν το αρχικό εργαλείο ήταν exclusive',
-      () {
-        final existing = RemoteTool(
-          id: 11,
-          name: 'Was Exclusive',
-          role: ToolRole.vnc,
-          executablePath: r'C:\vnc.exe',
-          sortOrder: 3,
-          isActive: true,
-          isExclusive: true,
-        );
-        final c = RemoteToolFormController(initialTool: existing);
-        addTearDown(c.dispose);
+    test('toRemoteTool: isExclusive πάντα false ακόμα κι αν το αρχικό εργαλείο ήταν exclusive', () {
+      final existing = RemoteTool(
+        id: 11,
+        name: 'Was Exclusive',
+        role: ToolRole.vnc,
+        executablePath: r'C:\vnc.exe',
+        sortOrder: 3,
+        isActive: true,
+        isExclusive: true,
+      );
+      final c = RemoteToolFormController(initialTool: existing);
+      addTearDown(c.dispose);
 
-        expect(c.toRemoteTool(id: 11).isExclusive, isFalse);
-      },
-    );
+      expect(c.toRemoteTool(id: 11).isExclusive, isFalse);
+    });
 
     test(
       'formStateSignature: αλλάζει με reorder και (απ)ενεργοποίηση ορίσματος',
@@ -298,9 +295,8 @@ void main() {
       );
       expect(RemoteTool.fromMap(tool.toMap()).connectWaitSeconds, 12);
       expect(
-        RemoteTool.fromMap(
-          {...tool.toMap()}..remove('connect_wait_seconds'),
-        ).connectWaitSeconds,
+        RemoteTool.fromMap({...tool.toMap()}..remove('connect_wait_seconds'))
+            .connectWaitSeconds,
         RemoteTool.defaultConnectWaitSeconds,
         reason:
             'Βάση γραμμένη από παλαιότερη έκδοση δεν έχει τη στήλη· η '

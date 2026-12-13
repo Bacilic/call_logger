@@ -443,6 +443,74 @@ void main() {
   group('Ανοίγματα', () {
     const wall = FloorPlanSegment(Offset(0, 0), Offset(500, 0), id: 1);
 
+    group('σε διπλό τοίχο', () {
+      // Μακρύς λεπτός τοίχος, και πάνω του ένας παχύς σε ένα κομμάτι του,
+      // λίγο έκκεντρος — όπως σχεδιάζεται πάνω από πατρόν.
+      const thin = FloorPlanSegment(Offset(0, 0), Offset(1000, 0), id: 1);
+      const thick = FloorPlanSegment(
+        Offset(300, 8),
+        Offset(600, 8),
+        id: 2,
+        thickness: 40,
+      );
+      // Παράλληλος τοίχος του διπλανού διαδρόμου: δεν μοιράζεται σώμα.
+      const corridor = FloorPlanSegment(
+        Offset(0, 120),
+        Offset(1000, 120),
+        id: 3,
+      );
+      const walls = [thin, thick, corridor];
+
+      ({double start, double end})? rangeOf(
+        List<({FloorPlanSegment wall, double start, double end})> cuts,
+        int id,
+      ) {
+        for (final c in cuts) {
+          if (c.wall.id == id) return (start: c.start, end: c.end);
+        }
+        return null;
+      }
+
+      test('το σύρσιμο ανοίγει όλους τους τοίχους του σημείου, όποιον κι αν '
+          'έπιασε', () {
+        for (final picked in [thin, thick]) {
+          final cuts = openingsFromDrag(
+            picked,
+            walls,
+            const Offset(400, 5),
+            const Offset(480, 5),
+          );
+          expect(cuts.map((c) => c.wall.id).toSet(), {1, 2});
+          expect(rangeOf(cuts, 1)!.start, closeTo(400, 1e-9));
+          expect(rangeOf(cuts, 2)!.start, closeTo(100, 1e-9));
+          expect(rangeOf(cuts, 2)!.end, closeTo(180, 1e-9));
+        }
+      });
+
+      test('σύρσιμο πέρα από την άκρη του παχιού: ο παχύς ως την άκρη του, ο '
+          'λεπτός σε όλο το μήκος', () {
+        final cuts = openingsFromDrag(
+          thin,
+          walls,
+          const Offset(560, 0),
+          const Offset(660, 0),
+        );
+        expect(rangeOf(cuts, 1), (start: 560.0, end: 660.0));
+        expect(rangeOf(cuts, 2)!.start, closeTo(260, 1e-9));
+        expect(rangeOf(cuts, 2)!.end, closeTo(300, 1e-9));
+      });
+
+      test('έξω από τον παχύ ανοίγει μόνο ο λεπτός', () {
+        final cuts = openingsFromDrag(
+          thin,
+          walls,
+          const Offset(700, 0),
+          const Offset(780, 0),
+        );
+        expect(cuts.map((c) => c.wall.id), [1]);
+      });
+    });
+
     test('το σύρσιμο δίνει αποστάσεις από την αρχή, μικρότερη πρώτη', () {
       final r = openingFromDrag(
         wall,
@@ -548,6 +616,91 @@ void main() {
       expect(next, const Offset(500, 100));
       // Ένα σημείο της εικόνας πάνω στο anchor απέχει από το κέντρο −200·k.
       expect(next + (anchor - center) * 2, anchor);
+    });
+  });
+
+  group('Κανόνες πόρτας', () {
+    // Τοίχος 0–1000· στο 300 τον ακουμπά από κάτω ένας κάθετος (Τ), στο 700
+    // τον διασχίζει ένας άλλος. Και οι δύο 20 εκ.: πιάνουν 290–310 και 690–710.
+    const host = FloorPlanSegment(Offset(0, 0), Offset(1000, 0), id: 1);
+    const tee = FloorPlanSegment(
+      Offset(300, 0),
+      Offset(300, 400),
+      id: 2,
+      thickness: 20,
+    );
+    const cross = FloorPlanSegment(
+      Offset(700, -200),
+      Offset(700, 200),
+      id: 3,
+      thickness: 20,
+    );
+    // Κάθετος που δεν φτάνει ως τον τοίχο: δεν τον εμποδίζει.
+    const apart = FloorPlanSegment(
+      Offset(500, 100),
+      Offset(500, 400),
+      id: 4,
+      thickness: 20,
+    );
+    const walls = [host, tee, cross, apart];
+
+    ({double start, double end}) door(
+      double from,
+      double to, {
+      List<FloorPlanSegment> others = walls,
+    }) {
+      final cuts = doorFromDrag(
+        host,
+        others,
+        Offset(from, 0),
+        Offset(to, 0),
+        minWidthCm: 90,
+      );
+      return (start: cuts.single.start, end: cuts.single.end);
+    }
+
+    test('ο ελεύθερος δρόμος είναι ανάμεσα στους δύο κάθετους', () {
+      expect(openingRun(host, walls, 500), (lo: 310.0, hi: 690.0));
+    });
+
+    test('η πόρτα σταματά στον κάθετο τοίχο και στην άκρη του τοίχου', () {
+      expect(door(400, 900), (start: 400.0, end: 690.0));
+      expect(door(100, -300), (start: 0.0, end: 100.0));
+    });
+
+    test('μικρή πόρτα ή σκέτο κλικ: μεγαλώνει στο ελάχιστο, προς τη μεριά '
+        'του συρσίματος', () {
+      expect(door(400, 400), (start: 400.0, end: 490.0));
+      expect(door(400, 430), (start: 400.0, end: 490.0));
+      expect(door(400, 380), (start: 310.0, end: 400.0));
+      // Δίπλα στον κάθετο δεν χωρά προς τα εμπρός: γλιστρά πίσω.
+      expect(door(650, 650), (start: 600.0, end: 690.0));
+    });
+
+    test('στενότερο κενό από το ελάχιστο: η πόρτα το γεμίζει', () {
+      const near = FloorPlanSegment(
+        Offset(380, 0),
+        Offset(380, 300),
+        id: 5,
+        thickness: 20,
+      );
+      expect(door(330, 330, others: [...walls, near]), (
+        start: 310.0,
+        end: 370.0,
+      ));
+    });
+
+    test('κλικ πάνω στον κάθετο τοίχο: καμία πόρτα', () {
+      expect(
+        doorFromDrag(
+          host,
+          walls,
+          const Offset(300, 0),
+          const Offset(300, 0),
+          minWidthCm: 90,
+        ),
+        isEmpty,
+      );
     });
   });
 }

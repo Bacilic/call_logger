@@ -7,6 +7,7 @@ import '../../../core/database/database_helper.dart';
 import '../../calls/models/call_model.dart';
 import '../../../core/models/owner_filter.dart';
 import '../models/lansweeper_report_scope.dart';
+import '../models/lansweeper_sync_state.dart';
 import 'call_owner_filter_providers.dart';
 import '../../../core/services/profile_settings.dart';
 import '../../../core/services/scoped_settings.dart';
@@ -77,3 +78,32 @@ final lansweeperReportCallsProvider =
           if (callMatchesOwner(owner, call.createdByOperatorId)) call,
       ];
     });
+
+/// Έχουν οι [calls] ακαταχώρητες κλήσεις που **δεν** ανήκουν στον χρήστη του
+/// φίλτρου [owner]; Με «Όλοι» πάντα όχι — δεν υπάρχουν «άλλοι».
+bool othersHaveQueuedCalls(List<CallModel> calls, OwnerFilter owner) {
+  if (owner.isEveryone) return false;
+  return calls.any(
+    (call) =>
+        LansweeperSyncState.isQueued(call.lansweeperState) &&
+        !callMatchesOwner(owner, call.createdByOperatorId),
+  );
+}
+
+/// Αν, στο διάστημα της Αναφοράς, άλλοι χρήστες από τον επιλεγμένο έχουν
+/// ακαταχώρητες κλήσεις — για να ξέρει η άδεια λίστα αν φταίει ο χρήστης ή
+/// το διάστημα. Ρωτά τη βάση μόνο όταν το ζητήσει η άδεια λίστα.
+final lansweeperReportOthersQueuedProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
+  final owner =
+      ref.watch(lansweeperReportOwnerFilterProvider).value ??
+      OwnerFilter.everyone;
+  if (owner.isEveryone) return false;
+  final filter = ref
+      .watch(lansweeperReportScopeProvider)
+      .resolveFilter(DateTime.now());
+  final db = await DatabaseHelper.instance.database;
+  final calls = await CallsDashboardRepository(db).getDashboardCalls(filter);
+  return othersHaveQueuedCalls(calls, owner);
+});

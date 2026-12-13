@@ -19,6 +19,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Ημερομηνίες σε σταθερό, περασμένο μήνα: το τεστ δεν επιτρέπεται να αλλάζει
 /// συμπεριφορά ανάλογα με το πότε τρέχει.
 final DateTime _created = DateTime(2026, 3, 1, 9);
@@ -177,31 +179,28 @@ void main() {
   });
 
   group('παλιές εγγραφές χωρίς σφραγίδα', () {
-    test(
-      'εγγραφή χωρίς completed_at μετριέται από την τελευταία αλλαγή',
-      () async {
-        // Η μετάπτωση v40 γέμισε τις υπάρχουσες, αλλά μια βάση που δεν πέρασε
-        // ποτέ από εκεί δεν επιτρέπεται να χάσει τις ολοκληρώσεις της.
-        await db.insert('tasks', {
-          'title': 'Παλιά κλειστή χωρίς σφραγίδα',
-          'status': 'closed',
-          'created_at': _created.toIso8601String(),
-          'completed_at': null,
-          'updated_at': _completed.toIso8601String(),
-          'is_deleted': 0,
-        });
+    test('εγγραφή χωρίς completed_at μετριέται από την τελευταία αλλαγή', () async {
+      // Η μετάπτωση v40 γέμισε τις υπάρχουσες, αλλά μια βάση που δεν πέρασε
+      // ποτέ από εκεί δεν επιτρέπεται να χάσει τις ολοκληρώσεις της.
+      await db.insert('tasks', {
+        'title': 'Παλιά κλειστή χωρίς σφραγίδα',
+        'status': 'closed',
+        'created_at': _created.toIso8601String(),
+        'completed_at': null,
+        'updated_at': _completed.toIso8601String(),
+        'is_deleted': 0,
+      });
 
-        final summary = await repo.getTaskAnalytics(rangeOfCompletionOnly);
+      final summary = await repo.getTaskAnalytics(rangeOfCompletionOnly);
 
-        expect(
-          summary.closedInRangeCount,
-          1,
-          reason:
-              'Χωρίς σφραγίδα, η ώρα τελευταίας αλλαγής είναι η καλύτερη γνωστή '
-              'προσέγγιση — δεν εξαφανίζουμε την εγγραφή.',
-        );
-      },
-    );
+      expect(
+        summary.closedInRangeCount,
+        1,
+        reason:
+            'Χωρίς σφραγίδα, η ώρα τελευταίας αλλαγής είναι η καλύτερη γνωστή '
+            'προσέγγιση — δεν εξαφανίζουμε την εγγραφή.',
+      );
+    });
   });
 
   group('καμπύλη καθυστερημένων ανά ημέρα', () {
@@ -306,7 +305,7 @@ void main() {
       await db.insert('audit_log', {
         'entity_type': AuditEntityTypes.task,
         'entity_id': id,
-        'action': DatabaseHelper.auditActionDelete,
+        'action': kAuditActionDelete,
         'timestamp': DateTime(2026, 3, 4, 9).toIso8601String(),
       });
 
@@ -357,7 +356,7 @@ void main() {
         await db.insert('audit_log', {
           'entity_type': AuditEntityTypes.task,
           'entity_id': cancelledId,
-          'action': DatabaseHelper.auditActionDelete,
+          'action': kAuditActionDelete,
           'timestamp': DateTime(2026, 3, 4, 9).toIso8601String(),
         });
         for (final day in [3, 4]) {
@@ -535,7 +534,7 @@ void main() {
       await db.insert('audit_log', {
         'entity_type': AuditEntityTypes.task,
         'entity_id': cancelledId,
-        'action': DatabaseHelper.auditActionDelete,
+        'action': kAuditActionDelete,
         'timestamp': DateTime(2026, 3, 6, 9).toIso8601String(),
       });
       await insert({

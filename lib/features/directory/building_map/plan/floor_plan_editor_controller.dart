@@ -22,6 +22,8 @@ import 'floor_plan_rooms.dart' show polygonContains;
 import 'floor_plan_selection.dart';
 import 'floor_plan_stack.dart';
 import 'floor_plan_wall_clearance.dart';
+import 'services/floor_plan_audit_recorder.dart';
+import 'services/floor_plan_audit_tally.dart';
 import 'services/floor_plan_pattern_cache.dart';
 
 /// Τα εργαλεία της οθόνης σχεδίασης.
@@ -124,7 +126,9 @@ class FloorPlanEditorController extends ChangeNotifier {
     FloorPlanPlacementsRepository? placementsRepository,
     FloorPlanPortsRepository? portsRepository,
     FloorPlanPatternCache? patternCache,
+    FloorPlanAuditRecorder? auditRecorder,
   }) : _repo = repository,
+       _audit = auditRecorder,
        _objectsRepo = objectsRepository,
        _placementsRepo = placementsRepository,
        _portsRepo = portsRepository,
@@ -151,6 +155,14 @@ class FloorPlanEditorController extends ChangeNotifier {
 
   /// Μήνυμα προς τον χρήστη όταν μια εγγραφή αποτύχει.
   final void Function(String message) onError;
+
+  /// Το Ιστορικό του ορόφου· χωρίς αυτό η σχεδίαση δεν αφήνει ίχνος.
+  final FloorPlanAuditRecorder? _audit;
+
+  /// Τα καλώδια όπως ήταν πριν από την τρέχουσα εγγραφή: ένα καλώδιο που
+  /// μόλις σβήστηκε λείπει πια από τα [portCables], αλλά το Ιστορικό θέλει
+  /// να γράψει ποιες θύρες ένωνε.
+  List<FloorPlanCableLine> _linesBeforeWrite = const [];
 
   bool _loading = true;
   bool get loading => _loading;
@@ -358,6 +370,12 @@ class FloorPlanEditorController extends ChangeNotifier {
       await _reloadPatternImage();
     } catch (e) {
       onError('Ο χάρτης δεν διαβάστηκε: $e');
+    }
+    try {
+      await _mergeStackedOpenings();
+    } catch (e) {
+      // Ο όροφος διαβάστηκε· οι στοίβες απλώς μένουν ως είχαν.
+      onError('Οι στοιβαγμένες πόρτες δεν ενώθηκαν: $e');
     }
     _loading = false;
     notifyListeners();
@@ -621,16 +639,77 @@ class FloorPlanEditorController extends ChangeNotifier {
     );
   }
 
-  Future<void> addOpening(int wallId, double start, double end) async {
-    await _add([
-      FloorPlanElement(
+  /// Νέα πόρτα στον τοίχο [wallId]. Αν πέφτει πάνω σε υπάρχουσες πόρτες του
+  /// ίδιου τοίχου ή τις ακουμπά, δεν γράφεται χωριστά: η παλαιότερη μεγαλώνει
+  /// ώστε να τις καλύπτει όλες, και οι υπόλοιπες σβήνονται — μία κίνηση, μία
+  /// αναίρεση. Στοιβαγμένες πόρτες δεν φαίνονται, αλλά θέλουν μία διαγραφή η
+  /// καθεμιά.
+  Future<void> addOpening(int wallId, double start, double end) =>
+      addOpenings([(wallId: wallId, start: start, end: end)]);
+
+  /// Η ίδια πόρτα σε πολλούς τοίχους μαζί — ο διπλός τοίχος, όπου ένα
+  /// σύρσιμο ανοίγει και τον παχύ και τον λεπτό από κάτω — ως **μία** κίνηση.
+  /// Σε κάθε τοίχο ισχύει χωριστά ο κανόνας του [addOpening].
+  Future<void> addOpenings(
+    List<({int wallId, double start, double end})> cuts,
+  ) async {
+    if (cuts.isEmpty) return;
+    final inserts = <FloorPlanElement>[];
+    final mergedBefore = <FloorPlanElement>[];
+    final mergedAfter = <FloorPlanElement>[];
+    for (final cut in cuts) {
+      final draft = FloorPlanElement(
         id: 0,
         floorId: floorId,
         kind: FloorPlanElementKind.opening,
-        points: [Offset(start, 0), Offset(end, 0)],
-        parentId: wallId,
+        points: [Offset(cut.start, 0), Offset(cut.end, 0)],
+        parentId: cut.wallId,
+      );
+      final group = stackedOpeningGroups([
+        for (final e in _elements)
+          if (e.kind == FloorPlanElementKind.opening &&
+              e.parentId == cut.wallId)
+            e,
+        draft,
+      ]).where((g) => g.any((o) => identical(o, draft))).firstOrNull;
+      if (group == null) {
+        inserts.add(draft);
+      } else {
+        mergedBefore.addAll(group.where((o) => o.id > 0));
+        mergedAfter.add(mergedOpening(group));
+      }
+    }
+    await _run(() async {
+      final stored = <FloorPlanElement>[];
+      for (final d in inserts) {
+        stored.add(d.copyWith(id: await _repo.insertElement(d)));
+      }
+      var merged = _PlanChange(before: mergedBefore, after: mergedAfter);
+      if (mergedBefore.isEmpty) {
+        await _refreshElements();
+      } else {
+        merged = await _apply(merged);
+      }
+      _record(
+        _PlanChange(before: merged.before, after: [...stored, ...merged.after]),
+      );
+    });
+  }
+
+  /// Ενώνει τις πόρτες που βρέθηκαν στοιβαγμένες στο άνοιγμα του ορόφου —
+  /// γεννήθηκαν πριν η νέα πόρτα αρχίσει να ενώνεται με τις υπάρχουσες. Δεν
+  /// αλλάζει τίποτα ορατό, οπότε δεν μπαίνει στην αναίρεση· γράφεται όμως στο
+  /// Ιστορικό, όπως κάθε αλλαγή του χάρτη.
+  Future<void> _mergeStackedOpenings() async {
+    final groups = stackedOpeningGroups(_elements);
+    if (groups.isEmpty) return;
+    final applied = await _apply(
+      _PlanChange(
+        before: [for (final g in groups) ...g],
+        after: [for (final g in groups) mergedOpening(g)],
       ),
-    ]);
+    );
+    _auditChange(applied);
   }
 
   /// Νέος χώρος με γωνίες [corners] — τμήμα **ή** ελεύθερο όνομα.
@@ -2046,6 +2125,81 @@ class FloorPlanEditorController extends ChangeNotifier {
     return result;
   }
 
+  /// Το ελάχιστο πλάτος πόρτας των «Ρυθμίσεων χάρτη», σε εκατοστά — η
+  /// αλλαγή μεγέθους δεν μικραίνει πόρτα κάτω από αυτό.
+  double minDoorWidthCm = kFloorPlanDefaultMinDoorWidthCm;
+
+  /// Η αλλαγή μεγέθους πόρτας που σύρεται τώρα, ως την εγγραφή της.
+  ({List<FloorPlanElement> kept, List<FloorPlanElement> removed})?
+  _openingResize;
+
+  /// Αλλάζει το μέγεθος της πόρτας [id] σέρνοντας την άκρη της [end] (0 =
+  /// αρχή, 1 = τέλος) προς το [to], μόνο στην οθόνη· γράφεται με το
+  /// [commitOpeningResize]. Σε διπλό τοίχο αλλάζουν μαζί και οι δίδυμες.
+  void previewOpeningEnd(int id, int end, Offset to) {
+    final span = openingSpan(id, _elements);
+    if (span == null) return;
+    final result = resizeOpeningSpan(
+      span,
+      end,
+      to,
+      _elements,
+      minWidthCm: minDoorWidthCm,
+    );
+    _openingResize = result;
+    _preview = {
+      for (final o in result.kept) o.id: o,
+      // Όσες φεύγουν δείχνονται ως άνοιγμα μηδενικού μήκους: τίποτα.
+      for (final o in result.removed)
+        o.id: o.copyWith(points: const [Offset.zero, Offset.zero]),
+    };
+    notifyListeners();
+  }
+
+  /// Γράφει την αλλαγή μεγέθους πόρτας ως **μία** κίνηση: οι πόρτες που
+  /// άλλαξαν, όσες έφυγαν, και — με τον κανόνα του [addOpening] — η ένωση με
+  /// όποια διπλανή πόρτα του ίδιου τοίχου ακούμπησαν.
+  Future<void> commitOpeningResize() async {
+    final resize = _openingResize;
+    _openingResize = null;
+    _preview = null;
+    if (resize == null || resize.kept.isEmpty) {
+      notifyListeners();
+      return;
+    }
+    final keptById = {for (final o in resize.kept) o.id: o};
+    final removedIds = {for (final o in resize.removed) o.id};
+    final walls = {for (final o in resize.kept) o.parentId};
+    final groups = stackedOpeningGroups([
+      for (final e in _elements)
+        if (e.kind == FloorPlanElementKind.opening &&
+            walls.contains(e.parentId) &&
+            !removedIds.contains(e.id))
+          keptById[e.id] ?? e,
+    ]);
+    final grouped = {
+      for (final g in groups)
+        for (final o in g) o.id,
+    };
+    final after = [
+      for (final o in resize.kept)
+        if (!grouped.contains(o.id) && !_samePlace(o, elementById(o.id))) o,
+      for (final g in groups) mergedOpening(g),
+    ];
+    final touched = {...removedIds, ...grouped, for (final o in after) o.id};
+    final before = [
+      for (final e in _elements)
+        if (touched.contains(e.id)) e,
+    ];
+    if (after.isEmpty && removedIds.isEmpty) {
+      notifyListeners();
+      return;
+    }
+    await _run(() async {
+      _record(await _apply(_PlanChange(before: before, after: after)));
+    });
+  }
+
   /// Σέρνει το όνομα του χώρου [id] στη θέση [offset] από το κέντρο του,
   /// μόνο στην οθόνη· γράφεται με το [commitPreview].
   void previewRoomLabel(int id, Offset offset) {
@@ -2084,6 +2238,7 @@ class FloorPlanEditorController extends ChangeNotifier {
   }
 
   void cancelPreview() {
+    _openingResize = null;
     if (_preview == null &&
         _objectPreview == null &&
         _placementPreview == null) {
@@ -2173,7 +2328,7 @@ class FloorPlanEditorController extends ChangeNotifier {
 
   Future<void> deleteSelected() async {
     if (!hasSelection) return;
-    final ids = _selected;
+    final ids = withOpeningTwins(_selected, _elements);
     final objectIds = _selectedObjects;
     final placementIds = _selectedPlacements;
     await _run(() async {
@@ -2434,6 +2589,50 @@ class FloorPlanEditorController extends ChangeNotifier {
   void _record(_PlanChange change) {
     _undo.add(change);
     _redo.clear();
+    _auditChange(change);
+  }
+
+  /// Κάθε κίνηση του χάρτη περνά από εδώ — και η αναίρεση — ώστε καμία να μη
+  /// μείνει χωρίς ίχνος στο Ιστορικό.
+  void _auditChange(_PlanChange change) {
+    _audit?.record(
+      FloorPlanAuditChange(
+        elementsBefore: change.before,
+        elementsAfter: change.after,
+        objectsBefore: change.objectsBefore,
+        objectsAfter: change.objectsAfter,
+        placementsBefore: change.placementsBefore,
+        placementsAfter: change.placementsAfter,
+        cablesBefore: change.cablesBefore,
+        cablesAfter: change.cablesAfter,
+      ),
+      FloorPlanAuditNames(
+        placement: _placementAuditName,
+        cable: _cableAuditName,
+      ),
+    );
+  }
+
+  String _placementAuditName(FloorPlanPlacement p) {
+    final label = _catalog[(p.type, p.entityId)]?.label.trim() ?? '';
+    if (label.isNotEmpty) return label;
+    return switch (p.type) {
+      FloorPlanPlacementType.user => 'Υπάλληλος #${p.entityId}',
+      FloorPlanPlacementType.phone => 'Τηλέφωνο #${p.entityId}',
+      FloorPlanPlacementType.equipment => 'Εξοπλισμός #${p.entityId}',
+    };
+  }
+
+  String _cableAuditName(FloorPlanCable cable) {
+    String end(FloorPlanCableEnd e) {
+      final written = e.writtenName?.trim() ?? '';
+      return written.isNotEmpty ? written : floorPlanCableEndName(e);
+    }
+
+    for (final line in [..._portCables.lines, ..._linesBeforeWrite]) {
+      if (line.cableId == cable.id) return '${end(line.a)} ↔ ${end(line.b)}';
+    }
+    return 'Καλώδιο #${cable.id}';
   }
 
   Future<void> undo() async {
@@ -2442,6 +2641,7 @@ class FloorPlanEditorController extends ChangeNotifier {
     await _run(() async {
       final applied = await _apply(change.inverse);
       _redo.add(applied.inverse);
+      _auditChange(applied);
     });
   }
 
@@ -2451,6 +2651,7 @@ class FloorPlanEditorController extends ChangeNotifier {
     await _run(() async {
       final applied = await _apply(change);
       _undo.add(applied);
+      _auditChange(applied);
     });
   }
 
@@ -2601,6 +2802,7 @@ class FloorPlanEditorController extends ChangeNotifier {
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
     _busy = true;
+    _linesBeforeWrite = _portCables.lines;
     try {
       await action();
     } catch (e) {
@@ -2634,6 +2836,7 @@ class FloorPlanEditorController extends ChangeNotifier {
         patternHidden: false,
       );
       await _repo.setPattern(floorId, bytes, placement);
+      _audit?.notePatternChanged();
       _state = await _repo.readState(floorId);
       // Τα bytes είναι ήδη εδώ — μόλις τα γράψαμε. Χωρίς αυτό, η φόρτωση
       // κάτοψης θα κατέβαζε αμέσως από το δίκτυο ό,τι μόλις ανέβασε.
@@ -2645,6 +2848,7 @@ class FloorPlanEditorController extends ChangeNotifier {
   Future<void> removePattern() async {
     await _run(() async {
       await _repo.clearPattern(floorId);
+      _audit?.notePatternChanged();
       _state = await _repo.readState(floorId);
       await _reloadPatternImage();
     });
@@ -2658,7 +2862,10 @@ class FloorPlanEditorController extends ChangeNotifier {
   }
 
   Future<void> commitPattern() async {
-    await _run(() => _repo.savePatternPlacement(_state));
+    await _run(() async {
+      await _repo.savePatternPlacement(_state);
+      _audit?.notePatternChanged();
+    });
   }
 
   Future<void> updatePattern(FloorPlanState next) async {

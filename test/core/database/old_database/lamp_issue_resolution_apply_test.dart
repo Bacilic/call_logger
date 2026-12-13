@@ -86,115 +86,109 @@ void main() {
       },
     );
 
-    test(
-      'reassign_scientific_serial εφαρμόζεται ακόμη κι αν ο σειριακός υπάρχει σε άλλον εξοπλισμό',
-      () async {
-        await _seedBaseReferenceData(dbPath);
-        await _insertEquipment(
-          dbPath,
-          code: 4200,
-          serialNo: '4,928E+11',
-          description: 'Laptop Excel',
-        );
-        await _insertEquipment(
-          dbPath,
-          code: 4201,
-          serialNo: 'BARCODE-DUP',
-          description: 'Άλλος εξοπλισμός',
-        );
-        final issueId = await _insertIssue(
-          dbPath,
-          issueType: 'serial_scientific_notation',
-          rawValue: '4,928E+11',
-          columnName: 'serial_no',
-          rowNumber: 4200,
-        );
+    test('reassign_scientific_serial εφαρμόζεται ακόμη κι αν ο σειριακός υπάρχει σε άλλον εξοπλισμό', () async {
+      await _seedBaseReferenceData(dbPath);
+      await _insertEquipment(
+        dbPath,
+        code: 4200,
+        serialNo: '4,928E+11',
+        description: 'Laptop Excel',
+      );
+      await _insertEquipment(
+        dbPath,
+        code: 4201,
+        serialNo: 'BARCODE-DUP',
+        description: 'Άλλος εξοπλισμός',
+      );
+      final issueId = await _insertIssue(
+        dbPath,
+        issueType: 'serial_scientific_notation',
+        rawValue: '4,928E+11',
+        columnName: 'serial_no',
+        rowNumber: 4200,
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.scientificSerial,
-        );
-        final proposal = proposals.single;
-        final option = proposal.options.singleWhere(
-          (o) => o.metadata['operation'] == 'reassign_scientific_serial',
-        );
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.scientificSerial,
+      );
+      final proposal = proposals.single;
+      final option = proposal.options.singleWhere(
+        (o) => o.metadata['operation'] == 'reassign_scientific_serial',
+      );
 
-        await service.applyDecisions(
-          databasePath: dbPath,
-          decisions: <LampIssueResolutionDecision>[
-            LampIssueResolutionDecision(
-              proposal: proposal,
-              option: option,
-              textInput: 'BARCODE-DUP',
-            ),
-          ],
-        );
+      await service.applyDecisions(
+        databasePath: dbPath,
+        decisions: <LampIssueResolutionDecision>[
+          LampIssueResolutionDecision(
+            proposal: proposal,
+            option: option,
+            textInput: 'BARCODE-DUP',
+          ),
+        ],
+      );
 
-        expect(await _issueExists(dbPath, issueId), isFalse);
-        expect(await _serialNoForCode(dbPath, 4200), 'BARCODE-DUP');
-        expect(await _serialNoForCode(dbPath, 4201), 'BARCODE-DUP');
-      },
-    );
+      expect(await _issueExists(dbPath, issueId), isFalse);
+      expect(await _serialNoForCode(dbPath, 4200), 'BARCODE-DUP');
+      expect(await _serialNoForCode(dbPath, 4201), 'BARCODE-DUP');
+    });
 
-    test(
-      'ομάδα 3 εξοπλισμών με ίδιο asset_no: reassign σε έναν κρατά την ουρά ανοιχτή',
-      () async {
-        await _seedBaseReferenceData(dbPath);
-        await _insertEquipment(
-          dbPath,
-          code: 1001,
-          assetNo: 'DUP-ASSET',
-          description: 'Εξοπλισμός Α',
-        );
-        await _insertEquipment(
-          dbPath,
-          code: 1002,
-          assetNo: 'DUP-ASSET',
-          description: 'Εξοπλισμός Β',
-        );
-        await _insertEquipment(
-          dbPath,
-          code: 1003,
-          assetNo: 'DUP-ASSET',
-          description: 'Εξοπλισμός Γ',
-        );
-        final issueId = await _insertIssue(
-          dbPath,
-          issueType: 'duplicate_asset_no',
-          rawValue: 'DUP-ASSET',
-          columnName: 'asset_no',
-        );
+    test('ομάδα 3 εξοπλισμών με ίδιο asset_no: reassign σε έναν κρατά την ουρά ανοιχτή', () async {
+      await _seedBaseReferenceData(dbPath);
+      await _insertEquipment(
+        dbPath,
+        code: 1001,
+        assetNo: 'DUP-ASSET',
+        description: 'Εξοπλισμός Α',
+      );
+      await _insertEquipment(
+        dbPath,
+        code: 1002,
+        assetNo: 'DUP-ASSET',
+        description: 'Εξοπλισμός Β',
+      );
+      await _insertEquipment(
+        dbPath,
+        code: 1003,
+        assetNo: 'DUP-ASSET',
+        description: 'Εξοπλισμός Γ',
+      );
+      final issueId = await _insertIssue(
+        dbPath,
+        issueType: 'duplicate_asset_no',
+        rawValue: 'DUP-ASSET',
+        columnName: 'asset_no',
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.duplicateAssetNo,
-        );
-        final proposal = proposals.single;
-        final option = proposal.options.firstWhere(
-          (o) => o.metadata['targetCode'] == 1001,
-        );
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.duplicateAssetNo,
+      );
+      final proposal = proposals.single;
+      final option = proposal.options.firstWhere(
+        (o) => o.metadata['targetCode'] == 1001,
+      );
 
-        await service.applyDecisions(
-          databasePath: dbPath,
-          decisions: <LampIssueResolutionDecision>[
-            LampIssueResolutionDecision(
-              proposal: proposal,
-              option: option,
-              textInput: 'ASSET-ΝΕΟ-1001',
-            ),
-          ],
-        );
+      await service.applyDecisions(
+        databasePath: dbPath,
+        decisions: <LampIssueResolutionDecision>[
+          LampIssueResolutionDecision(
+            proposal: proposal,
+            option: option,
+            textInput: 'ASSET-ΝΕΟ-1001',
+          ),
+        ],
+      );
 
-        final remaining = await _countIssues(
-          dbPath,
-          issueType: 'duplicate_asset_no',
-        );
-        expect(remaining, 1);
-        expect(await _issueExists(dbPath, issueId), isTrue);
-        final assetCounts = await _assetNoCounts(dbPath, 'DUP-ASSET');
-        expect(assetCounts, 2);
-      },
-    );
+      final remaining = await _countIssues(
+        dbPath,
+        issueType: 'duplicate_asset_no',
+      );
+      expect(remaining, 1);
+      expect(await _issueExists(dbPath, issueId), isTrue);
+      final assetCounts = await _assetNoCounts(dbPath, 'DUP-ASSET');
+      expect(assetCounts, 2);
+    });
 
     test(
       'ομάδα 2 εξοπλισμών με ίδιο asset_no: reassign σε έναν κλείνει την ουρά',
@@ -244,128 +238,122 @@ void main() {
       },
     );
 
-    test(
-      'δύο non_numeric_fk γραφείου με ίδιο κείμενο: «Νέα εγγραφή» δημιουργεί ένα γραφείο',
-      () async {
-        await _seedBaseReferenceData(dbPath);
-        const officeText = 'Νέο Τμήμα Δοκιμής';
-        await _insertEquipment(
-          dbPath,
-          code: 3001,
-          officeOriginalText: officeText,
-          description: 'Εξοπλισμός Γραφείο 1',
-        );
-        await _insertEquipment(
-          dbPath,
-          code: 3002,
-          officeOriginalText: officeText,
-          description: 'Εξοπλισμός Γραφείο 2',
-        );
-        final issueId1 = await _insertIssue(
-          dbPath,
-          issueType: 'non_numeric_fk',
-          rawValue: officeText,
-          columnName: 'office',
-          rowNumber: 3001,
-        );
-        final issueId2 = await _insertIssue(
-          dbPath,
-          issueType: 'non_numeric_fk',
-          rawValue: officeText,
-          columnName: 'office',
-          rowNumber: 3002,
-        );
+    test('δύο non_numeric_fk γραφείου με ίδιο κείμενο: «Νέα εγγραφή» δημιουργεί ένα γραφείο', () async {
+      await _seedBaseReferenceData(dbPath);
+      const officeText = 'Νέο Τμήμα Δοκιμής';
+      await _insertEquipment(
+        dbPath,
+        code: 3001,
+        officeOriginalText: officeText,
+        description: 'Εξοπλισμός Γραφείο 1',
+      );
+      await _insertEquipment(
+        dbPath,
+        code: 3002,
+        officeOriginalText: officeText,
+        description: 'Εξοπλισμός Γραφείο 2',
+      );
+      final issueId1 = await _insertIssue(
+        dbPath,
+        issueType: 'non_numeric_fk',
+        rawValue: officeText,
+        columnName: 'office',
+        rowNumber: 3001,
+      );
+      final issueId2 = await _insertIssue(
+        dbPath,
+        issueType: 'non_numeric_fk',
+        rawValue: officeText,
+        columnName: 'office',
+        rowNumber: 3002,
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.nonNumericFk,
-        );
-        expect(proposals.length, 2);
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.nonNumericFk,
+      );
+      expect(proposals.length, 2);
 
-        for (final proposal in proposals) {
-          expect(proposal.proposedAction, LampIssueResolutionAction.createNew);
-          await service.applyDecisions(
-            databasePath: dbPath,
-            decisions: <LampIssueResolutionDecision>[
-              LampIssueResolutionDecision(proposal: proposal),
-            ],
-          );
-        }
-
-        final db = await openDatabase(dbPath, singleInstance: false);
-        try {
-          final offices = await db.query(
-            'offices',
-            where: 'office_name = ?',
-            whereArgs: <Object?>[officeText],
-          );
-          expect(offices.length, 1);
-          final officeId = offices.single['office'] as int;
-
-          final equipment = await db.query(
-            'equipment',
-            columns: <String>['code', 'office'],
-            where: 'code IN (?, ?)',
-            whereArgs: <Object?>[3001, 3002],
-            orderBy: 'code ASC',
-          );
-          expect(equipment.map((row) => row['office']).toList(), <Object?>[
-            officeId,
-            officeId,
-          ]);
-        } finally {
-          await db.close();
-        }
-
-        expect(await _issueExists(dbPath, issueId1), isFalse);
-        expect(await _issueExists(dbPath, issueId2), isFalse);
-      },
-    );
-
-    test(
-      '«Νέα εγγραφή» με κείμενο που δεν υπάρχει δημιουργεί μία νέα εγγραφή γραφείου',
-      () async {
-        await _seedBaseReferenceData(dbPath);
-        const officeText = 'Μοναδικό Γραφείο XYZ';
-        await _insertEquipment(
-          dbPath,
-          code: 3101,
-          officeOriginalText: officeText,
-        );
-        await _insertIssue(
-          dbPath,
-          issueType: 'non_numeric_fk',
-          rawValue: officeText,
-          columnName: 'office',
-          rowNumber: 3101,
-        );
-
-        final proposal = (await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.nonNumericFk,
-        )).single;
-
-        final result = await service.applyDecisions(
+      for (final proposal in proposals) {
+        expect(proposal.proposedAction, LampIssueResolutionAction.createNew);
+        await service.applyDecisions(
           databasePath: dbPath,
           decisions: <LampIssueResolutionDecision>[
             LampIssueResolutionDecision(proposal: proposal),
           ],
         );
+      }
 
-        expect(result.created, 1);
-        final db = await openDatabase(dbPath, singleInstance: false);
-        try {
-          final offices = await db.query('offices');
-          expect(offices.length, 2);
-          expect(
-            offices.where((row) => row['office_name'] == officeText).length,
-            1,
-          );
-        } finally {
-          await db.close();
-        }
-      },
-    );
+      final db = await openDatabase(dbPath, singleInstance: false);
+      try {
+        final offices = await db.query(
+          'offices',
+          where: 'office_name = ?',
+          whereArgs: <Object?>[officeText],
+        );
+        expect(offices.length, 1);
+        final officeId = offices.single['office'] as int;
+
+        final equipment = await db.query(
+          'equipment',
+          columns: <String>['code', 'office'],
+          where: 'code IN (?, ?)',
+          whereArgs: <Object?>[3001, 3002],
+          orderBy: 'code ASC',
+        );
+        expect(equipment.map((row) => row['office']).toList(), <Object?>[
+          officeId,
+          officeId,
+        ]);
+      } finally {
+        await db.close();
+      }
+
+      expect(await _issueExists(dbPath, issueId1), isFalse);
+      expect(await _issueExists(dbPath, issueId2), isFalse);
+    });
+
+    test('«Νέα εγγραφή» με κείμενο που δεν υπάρχει δημιουργεί μία νέα εγγραφή γραφείου', () async {
+      await _seedBaseReferenceData(dbPath);
+      const officeText = 'Μοναδικό Γραφείο XYZ';
+      await _insertEquipment(
+        dbPath,
+        code: 3101,
+        officeOriginalText: officeText,
+      );
+      await _insertIssue(
+        dbPath,
+        issueType: 'non_numeric_fk',
+        rawValue: officeText,
+        columnName: 'office',
+        rowNumber: 3101,
+      );
+
+      final proposal = (await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.nonNumericFk,
+      )).single;
+
+      final result = await service.applyDecisions(
+        databasePath: dbPath,
+        decisions: <LampIssueResolutionDecision>[
+          LampIssueResolutionDecision(proposal: proposal),
+        ],
+      );
+
+      expect(result.created, 1);
+      final db = await openDatabase(dbPath, singleInstance: false);
+      try {
+        final offices = await db.query('offices');
+        expect(offices.length, 2);
+        expect(
+          offices.where((row) => row['office_name'] == officeText).length,
+          1,
+        );
+      } finally {
+        await db.close();
+      }
+    });
 
     test(
       'reassign asset_no σε τιμή που υπάρχει ήδη αποτυγχάνει με φιλικό μήνυμα',
@@ -435,75 +423,72 @@ void main() {
       },
     );
 
-    test(
-      'δύο ομάδες διπλότυπου σειριακού με ίδιο κείμενο αλλά διαφορετικό μοντέλο: επίλυση μίας κρατά την άλλη στην ουρά',
-      () async {
-        await _seedBaseReferenceData(dbPath);
-        await _insertModel(dbPath, model: 10, name: 'Model Ten');
-        await _insertModel(dbPath, model: 20, name: 'Model Twenty');
-        await _insertEquipment(
-          dbPath,
-          code: 5001,
-          model: 10,
-          serialNo: 'SHARED-SN',
-        );
-        await _insertEquipment(
-          dbPath,
-          code: 5002,
-          model: 10,
-          serialNo: 'SHARED-SN',
-        );
-        await _insertEquipment(
-          dbPath,
-          code: 6001,
-          model: 20,
-          serialNo: 'SHARED-SN',
-        );
-        await _insertEquipment(
-          dbPath,
-          code: 6002,
-          model: 20,
-          serialNo: 'SHARED-SN',
-        );
-        final issueModel10 = await _insertIssue(
-          dbPath,
-          issueType: 'duplicate_model_serial',
-          rawValue: 'SHARED-SN',
-          columnName: 'serial_no',
-        );
-        final issueModel20 = await _insertIssue(
-          dbPath,
-          issueType: 'duplicate_model_serial',
-          rawValue: 'SHARED-SN',
-          columnName: 'serial_no',
-        );
+    test('δύο ομάδες διπλότυπου σειριακού με ίδιο κείμενο αλλά διαφορετικό μοντέλο: επίλυση μίας κρατά την άλλη στην ουρά', () async {
+      await _seedBaseReferenceData(dbPath);
+      await _insertModel(dbPath, model: 10, name: 'Model Ten');
+      await _insertModel(dbPath, model: 20, name: 'Model Twenty');
+      await _insertEquipment(
+        dbPath,
+        code: 5001,
+        model: 10,
+        serialNo: 'SHARED-SN',
+      );
+      await _insertEquipment(
+        dbPath,
+        code: 5002,
+        model: 10,
+        serialNo: 'SHARED-SN',
+      );
+      await _insertEquipment(
+        dbPath,
+        code: 6001,
+        model: 20,
+        serialNo: 'SHARED-SN',
+      );
+      await _insertEquipment(
+        dbPath,
+        code: 6002,
+        model: 20,
+        serialNo: 'SHARED-SN',
+      );
+      final issueModel10 = await _insertIssue(
+        dbPath,
+        issueType: 'duplicate_model_serial',
+        rawValue: 'SHARED-SN',
+        columnName: 'serial_no',
+      );
+      final issueModel20 = await _insertIssue(
+        dbPath,
+        issueType: 'duplicate_model_serial',
+        rawValue: 'SHARED-SN',
+        columnName: 'serial_no',
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.duplicateModelSerial,
-        );
-        final proposalModel10 = proposals.firstWhere(
-          (p) => p.metadata['model'] == 10,
-        );
-        final option = proposalModel10.options.firstWhere(
-          (o) => o.metadata['targetCode'] == 5001,
-        );
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.duplicateModelSerial,
+      );
+      final proposalModel10 = proposals.firstWhere(
+        (p) => p.metadata['model'] == 10,
+      );
+      final option = proposalModel10.options.firstWhere(
+        (o) => o.metadata['targetCode'] == 5001,
+      );
 
-        await service.applyDecisions(
-          databasePath: dbPath,
-          decisions: <LampIssueResolutionDecision>[
-            LampIssueResolutionDecision(
-              proposal: proposalModel10,
-              option: option,
-              textInput: 'SN-ΜΟΝΑΔΙΚΟ-10',
-            ),
-          ],
-        );
+      await service.applyDecisions(
+        databasePath: dbPath,
+        decisions: <LampIssueResolutionDecision>[
+          LampIssueResolutionDecision(
+            proposal: proposalModel10,
+            option: option,
+            textInput: 'SN-ΜΟΝΑΔΙΚΟ-10',
+          ),
+        ],
+      );
 
-        expect(await _issueExists(dbPath, issueModel10), isFalse);
-        expect(await _issueExists(dbPath, issueModel20), isTrue);
-      },
-    );
+      expect(await _issueExists(dbPath, issueModel10), isFalse);
+      expect(await _issueExists(dbPath, issueModel20), isTrue);
+    });
 
     test(
       'η αρχική τιμή διπλότυπου δείχνει όνομα μοντέλου, όχι ωμό id',
@@ -619,28 +604,25 @@ void main() {
       },
     );
 
-    test(
-      'τρεις διαδοχικές applySingleDecision παράγουν τρία ζεύγη έναρξης/ολοκλήρωσης',
-      () async {
-        final decisions = await _threeOfficeAutoDecisions(dbPath, service);
-        final startLogs = <String>[];
+    test('τρεις διαδοχικές applySingleDecision παράγουν τρία ζεύγη έναρξης/ολοκλήρωσης', () async {
+      final decisions = await _threeOfficeAutoDecisions(dbPath, service);
+      final startLogs = <String>[];
 
-        for (final decision in decisions) {
-          await service.applySingleDecision(
-            databasePath: dbPath,
-            decision: decision,
-            onLog: (entry) {
-              if (entry.message.startsWith('Έναρξη εφαρμογής')) {
-                startLogs.add(entry.message);
-              }
-            },
-          );
-        }
+      for (final decision in decisions) {
+        await service.applySingleDecision(
+          databasePath: dbPath,
+          decision: decision,
+          onLog: (entry) {
+            if (entry.message.startsWith('Έναρξη εφαρμογής')) {
+              startLogs.add(entry.message);
+            }
+          },
+        );
+      }
 
-        expect(startLogs, hasLength(3));
-        expect(startLogs.every((m) => m.contains('1 αποφάσεων')), isTrue);
-      },
-    );
+      expect(startLogs, hasLength(3));
+      expect(startLogs.every((m) => m.contains('1 αποφάσεων')), isTrue);
+    });
 
     test(
       'παρτίδα 3 αυτόματων αποφάσεων: μία έναρξη και συγχωνευμένο αποτέλεσμα',
@@ -671,65 +653,62 @@ void main() {
       },
     );
 
-    test(
-      'set_field_manual: έγκυρος κωδικός γραφείου ενημερώνει εξοπλισμό και αφαιρεί πρόβλημα',
-      () async {
-        await _seedBaseReferenceData(dbPath);
-        await _insertEquipment(
-          dbPath,
-          code: 11001,
-          officeOriginalText: 'Άγνωστο Γραφείο',
-        );
-        final issueId = await _insertIssue(
-          dbPath,
-          issueType: 'unknown_id',
-          rawValue: '999',
-          columnName: 'office',
-          rowNumber: 11001,
-        );
+    test('set_field_manual: έγκυρος κωδικός γραφείου ενημερώνει εξοπλισμό και αφαιρεί πρόβλημα', () async {
+      await _seedBaseReferenceData(dbPath);
+      await _insertEquipment(
+        dbPath,
+        code: 11001,
+        officeOriginalText: 'Άγνωστο Γραφείο',
+      );
+      final issueId = await _insertIssue(
+        dbPath,
+        issueType: 'unknown_id',
+        rawValue: '999',
+        columnName: 'office',
+        rowNumber: 11001,
+      );
 
-        final proposal = LampIssueResolutionProposal(
-          issueType: LampIssueType.unknownId,
-          issueIds: <int>[issueId],
-          sheet: 'integrity_scan',
-          row: 11001,
-          column: 'office',
-          originalValue: '999',
-          proposedAction: LampIssueResolutionAction.unresolved,
-          confidence: 0,
-          notes: 'δοκιμή χειροκίνητου κωδικού',
-          metadata: <String, Object?>{
-            'operation': 'set_field_manual',
-            'fkColumn': 'office',
-            'code': 11001,
-          },
+      final proposal = LampIssueResolutionProposal(
+        issueType: LampIssueType.unknownId,
+        issueIds: <int>[issueId],
+        sheet: 'integrity_scan',
+        row: 11001,
+        column: 'office',
+        originalValue: '999',
+        proposedAction: LampIssueResolutionAction.unresolved,
+        confidence: 0,
+        notes: 'δοκιμή χειροκίνητου κωδικού',
+        metadata: <String, Object?>{
+          'operation': 'set_field_manual',
+          'fkColumn': 'office',
+          'code': 11001,
+        },
+      );
+
+      final result = await service.applyDecisions(
+        databasePath: dbPath,
+        decisions: <LampIssueResolutionDecision>[
+          LampIssueResolutionDecision(proposal: proposal, textInput: '1'),
+        ],
+      );
+
+      expect(result.unresolved, 0);
+      expect(await _issueExists(dbPath, issueId), isFalse);
+
+      final db = await openDatabase(dbPath, singleInstance: false);
+      try {
+        final row = await db.query(
+          'equipment',
+          columns: <String>['office', 'office_original_text'],
+          where: 'code = ?',
+          whereArgs: <Object?>[11001],
         );
-
-        final result = await service.applyDecisions(
-          databasePath: dbPath,
-          decisions: <LampIssueResolutionDecision>[
-            LampIssueResolutionDecision(proposal: proposal, textInput: '1'),
-          ],
-        );
-
-        expect(result.unresolved, 0);
-        expect(await _issueExists(dbPath, issueId), isFalse);
-
-        final db = await openDatabase(dbPath, singleInstance: false);
-        try {
-          final row = await db.query(
-            'equipment',
-            columns: <String>['office', 'office_original_text'],
-            where: 'code = ?',
-            whereArgs: <Object?>[11001],
-          );
-          expect(row.single['office'], 1);
-          expect(row.single['office_original_text'], isNull);
-        } finally {
-          await db.close();
-        }
-      },
-    );
+        expect(row.single['office'], 1);
+        expect(row.single['office_original_text'], isNull);
+      } finally {
+        await db.close();
+      }
+    });
 
     test(
       'set_field_manual: ανύπαρκτος κωδικός αποτυγχάνει χωρίς μερική εγγραφή',

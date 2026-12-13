@@ -62,29 +62,26 @@ void main() {
       expect(proposal.metadata['rowContextDescription'], 'Εξοπλισμός 100');
     });
 
-    test(
-      'ο αναλυτής βρίσκει τον κωδικό από το message όταν λείπει το row_number',
-      () async {
-        await _insertEquipment(dbPath, code: 100, setMaster: 999);
-        await _insertIssue(
-          dbPath,
-          issueType: 'set_master_missing_target',
-          rawValue: '999',
-          columnName: 'set_master',
-          rowNumber: null,
-          message:
-              'Το set_master δεν αντιστοιχεί σε υπαρκτό εξοπλισμό για code=100.',
-        );
+    test('ο αναλυτής βρίσκει τον κωδικό από το message όταν λείπει το row_number', () async {
+      await _insertEquipment(dbPath, code: 100, setMaster: 999);
+      await _insertIssue(
+        dbPath,
+        issueType: 'set_master_missing_target',
+        rawValue: '999',
+        columnName: 'set_master',
+        rowNumber: null,
+        message:
+            'Το set_master δεν αντιστοιχεί σε υπαρκτό εξοπλισμό για code=100.',
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.setMasterMissingTarget,
-        );
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.setMasterMissingTarget,
+      );
 
-        expect(proposals, hasLength(1));
-        expect(proposals.single.row, 100);
-      },
-    );
+      expect(proposals, hasLength(1));
+      expect(proposals.single.row, 100);
+    });
 
     test('χειροκίνητη σύνδεση με υπαρκτό κωδικό ενημερώνει το set_master '
         'και κλείνει την εγγραφή προβλήματος', () async {
@@ -123,80 +120,74 @@ void main() {
       expect(await _issueExists(dbPath, issueId), isFalse);
     });
 
-    test(
-      'η εκκαθάριση πεδίου μηδενίζει το set_master και κλείνει την εγγραφή',
-      () async {
-        await _insertEquipment(dbPath, code: 100, setMaster: 999);
-        final issueId = await _insertIssue(
-          dbPath,
-          issueType: 'set_master_missing_target',
-          rawValue: '999',
-          columnName: 'set_master',
-          rowNumber: 100,
-          message:
-              'Το set_master δεν αντιστοιχεί σε υπαρκτό εξοπλισμό για code=100.',
-        );
+    test('η εκκαθάριση πεδίου μηδενίζει το set_master και κλείνει την εγγραφή', () async {
+      await _insertEquipment(dbPath, code: 100, setMaster: 999);
+      final issueId = await _insertIssue(
+        dbPath,
+        issueType: 'set_master_missing_target',
+        rawValue: '999',
+        columnName: 'set_master',
+        rowNumber: 100,
+        message:
+            'Το set_master δεν αντιστοιχεί σε υπαρκτό εξοπλισμό για code=100.',
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.setMasterMissingTarget,
-        );
-        expect(proposals, hasLength(1));
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.setMasterMissingTarget,
+      );
+      expect(proposals, hasLength(1));
 
-        await service.applyDecisions(
-          databasePath: dbPath,
-          decisions: <LampIssueResolutionDecision>[
-            LampIssueResolutionDecision(
-              proposal: _withOperation(
-                proposals.single,
-                LampIssueResolutionOperations.clearField,
-              ),
+      await service.applyDecisions(
+        databasePath: dbPath,
+        decisions: <LampIssueResolutionDecision>[
+          LampIssueResolutionDecision(
+            proposal: _withOperation(
+              proposals.single,
+              LampIssueResolutionOperations.clearField,
             ),
-          ],
-        );
+          ),
+        ],
+      );
 
-        expect(await _equipmentSetMaster(dbPath, 100), isNull);
-        expect(await _issueExists(dbPath, issueId), isFalse);
-      },
-    );
+      expect(await _equipmentSetMaster(dbPath, 100), isNull);
+      expect(await _issueExists(dbPath, issueId), isFalse);
+    });
 
-    test(
-      'χειροκίνητη σύνδεση με ΑΝΥΠΑΡΚΤΟ κωδικό αποτυγχάνει και δεν αλλάζει τίποτα',
-      () async {
-        await _insertEquipment(dbPath, code: 100, setMaster: 999);
-        final issueId = await _insertIssue(
-          dbPath,
-          issueType: 'set_master_missing_target',
-          rawValue: '999',
-          columnName: 'set_master',
-          rowNumber: 100,
-          message:
-              'Το set_master δεν αντιστοιχεί σε υπαρκτό εξοπλισμό για code=100.',
-        );
+    test('χειροκίνητη σύνδεση με ΑΝΥΠΑΡΚΤΟ κωδικό αποτυγχάνει και δεν αλλάζει τίποτα', () async {
+      await _insertEquipment(dbPath, code: 100, setMaster: 999);
+      final issueId = await _insertIssue(
+        dbPath,
+        issueType: 'set_master_missing_target',
+        rawValue: '999',
+        columnName: 'set_master',
+        rowNumber: 100,
+        message:
+            'Το set_master δεν αντιστοιχεί σε υπαρκτό εξοπλισμό για code=100.',
+      );
 
-        final proposals = await service.analyzeIssues(
-          databasePath: dbPath,
-          issueType: LampIssueType.setMasterMissingTarget,
-        );
+      final proposals = await service.analyzeIssues(
+        databasePath: dbPath,
+        issueType: LampIssueType.setMasterMissingTarget,
+      );
 
-        final result = await service.applyDecisions(
-          databasePath: dbPath,
-          decisions: <LampIssueResolutionDecision>[
-            LampIssueResolutionDecision(
-              proposal: _withOperation(
-                proposals.single,
-                LampIssueResolutionOperations.setFieldManual,
-              ),
-              textInput: '555',
+      final result = await service.applyDecisions(
+        databasePath: dbPath,
+        decisions: <LampIssueResolutionDecision>[
+          LampIssueResolutionDecision(
+            proposal: _withOperation(
+              proposals.single,
+              LampIssueResolutionOperations.setFieldManual,
             ),
-          ],
-        );
+            textInput: '555',
+          ),
+        ],
+      );
 
-        expect(result.errors, isNotEmpty);
-        expect(await _equipmentSetMaster(dbPath, 100), 999);
-        expect(await _issueExists(dbPath, issueId), isTrue);
-      },
-    );
+      expect(result.errors, isNotEmpty);
+      expect(await _equipmentSetMaster(dbPath, 100), 999);
+      expect(await _issueExists(dbPath, issueId), isTrue);
+    });
   });
 }
 

@@ -187,8 +187,7 @@ void main() {
       expect(
         tester.widget<TextField>(_callerField()).controller?.text,
         _kTestCallerText,
-        reason:
-            'Το κείμενο καλούντα πρέπει να διατηρείται μετά την επιλογή τμήματος από τη λίστα',
+        reason: 'Το κείμενο καλούντα πρέπει να διατηρείται μετά την επιλογή τμήματος από τη λίστα',
       );
     }, semanticsEnabled: false);
 
@@ -225,8 +224,7 @@ void main() {
       expect(
         tester.widget<TextField>(_callerField()).controller?.text,
         _kTestCallerText,
-        reason:
-            'Μετά το flash από κλικ έξω, το κείμενο καλούντα πρέπει να διατηρείται',
+        reason: 'Μετά το flash από κλικ έξω, το κείμενο καλούντα πρέπει να διατηρείται',
       );
     }, semanticsEnabled: false);
   });

@@ -46,9 +46,8 @@ void main() {
     final currentDir = Directory(p.join(tempDir.path, 'current'));
     await currentDir.create(recursive: true);
     if (zip) {
-      await File(
-        p.join(currentDir.path, 'call_logger_0.23.1.zip'),
-      ).writeAsBytes([1]);
+      await File(p.join(currentDir.path, 'call_logger_0.23.1.zip'))
+          .writeAsBytes([1]);
     }
     if (app) {
       final appDir = Directory(p.join(currentDir.path, 'app'));
@@ -56,9 +55,8 @@ void main() {
       await File(p.join(appDir.path, 'call_logger.exe')).writeAsBytes([0x4D]);
     }
     if (installer) {
-      await File(
-        p.join(tempDir.path, 'install_call_logger.bat'),
-      ).writeAsBytes([1]);
+      await File(p.join(tempDir.path, 'install_call_logger.bat'))
+          .writeAsBytes([1]);
     }
   }
 

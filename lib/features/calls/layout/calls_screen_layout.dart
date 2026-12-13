@@ -851,21 +851,19 @@ class _CategoryTimerSubmitRow extends ConsumerWidget {
                   SnackBar(
                     content: Text(
                       outcome == CallSubmitOutcome.saved
-                          ? 'Κλήση αποθηκεύτηκε'
+                          ? 'Η κλήση αποθηκεύτηκε'
                           : 'Αποτυχία αποθήκευσης',
                     ),
                   ),
                 );
               } on CallSaveException catch (e) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(e.message)));
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(e.message)));
               } on TaskSaveException catch (e) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(e.message)));
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(e.message)));
               }
             }
           : null,
@@ -884,7 +882,7 @@ class _CategoryTimerSubmitRow extends ConsumerWidget {
         ? primarySubmit
         : CompactTooltip(
             message:
-                'Συμπληρώστε ένα αριθμό τηλεφώνου ώστε να είναι δυνατή η καταγραφή της κλήσης',
+                'Συμπλήρωσε έναν αριθμό τηλεφώνου για να καταγράψεις την κλήση',
             child: primarySubmit,
           );
   }

@@ -55,35 +55,29 @@ void main() {
     expect(items.first.detail, 'Δεν επιλέχθηκε για επαναφορά');
   });
 
-  test(
-    'στοιχείο που ξετσεκάρισε ο χρήστης λέει ΓΙΑΤΙ λείπει — δεν το περνά για έλλειψη',
-    () {
-      final items = _build(
-        mapsSkipped: true,
-        toolImagesSkipped: true,
-        lexiconSkipped: true,
-        lampDbSkipped: true,
-      );
-      for (final label in [
-        'Κατόψεις',
-        'Εικονίδια εργαλείων',
-        'Λεξικό',
-        'Βάση Λάμπας',
-      ]) {
-        final item = _item(items, label);
-        expect(item.status, RestoreReportStatus.skipped, reason: label);
-        expect(item.detail, 'Δεν επιλέχθηκε για επαναφορά', reason: label);
-      }
-    },
-  );
+  test('στοιχείο που ξετσεκάρισε ο χρήστης λέει ΓΙΑΤΙ λείπει — δεν το περνά για έλλειψη', () {
+    final items = _build(
+      mapsSkipped: true,
+      toolImagesSkipped: true,
+      lexiconSkipped: true,
+      lampDbSkipped: true,
+    );
+    for (final label in [
+      'Κατόψεις',
+      'Εικονίδια εργαλείων',
+      'Λεξικό',
+      'Βάση Λάμπας',
+    ]) {
+      final item = _item(items, label);
+      expect(item.status, RestoreReportStatus.skipped, reason: label);
+      expect(item.detail, 'Δεν επιλέχθηκε για επαναφορά', reason: label);
+    }
+  });
 
-  test(
-    'η παράλειψη νικά την αποτυχία στην αναφορά της Λάμπας — δεν αντιγράφηκε καν',
-    () {
-      final items = _build(lampDbSkipped: true, lampDbFailed: true);
-      expect(_item(items, 'Βάση Λάμπας').status, RestoreReportStatus.skipped);
-    },
-  );
+  test('η παράλειψη νικά την αποτυχία στην αναφορά της Λάμπας — δεν αντιγράφηκε καν', () {
+    final items = _build(lampDbSkipped: true, lampDbFailed: true);
+    expect(_item(items, 'Βάση Λάμπας').status, RestoreReportStatus.skipped);
+  });
 
   test('στοιχείο που δεν υπήρχε στο αντίγραφο = προειδοποίηση, όχι σφάλμα', () {
     final items = _build();
@@ -113,21 +107,18 @@ void main() {
     expect(_item(items, 'Βάση Λάμπας').status, RestoreReportStatus.success);
   });
 
-  test(
-    'έστω μία αποτυχία αντιγραφής σημαίνει το στοιχείο κόκκινο, με τα δύο πλήθη',
-    () {
-      final items = _build(
-        mapImagesCopied: 4,
-        mapImagesFailed: 1,
-        lampDbFailed: true,
-      );
-      final maps = _item(items, 'Κατόψεις');
-      expect(maps.status, RestoreReportStatus.failure);
-      expect(maps.detail, contains('4'));
-      expect(maps.detail, contains('1'));
-      expect(_item(items, 'Βάση Λάμπας').status, RestoreReportStatus.failure);
-    },
-  );
+  test('έστω μία αποτυχία αντιγραφής σημαίνει το στοιχείο κόκκινο, με τα δύο πλήθη', () {
+    final items = _build(
+      mapImagesCopied: 4,
+      mapImagesFailed: 1,
+      lampDbFailed: true,
+    );
+    final maps = _item(items, 'Κατόψεις');
+    expect(maps.status, RestoreReportStatus.failure);
+    expect(maps.detail, contains('4'));
+    expect(maps.detail, contains('1'));
+    expect(_item(items, 'Βάση Λάμπας').status, RestoreReportStatus.failure);
+  });
 
   test('η σύνδεση κατόψεων εμφανίζεται μόνο όταν έγινε', () {
     expect(

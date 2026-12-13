@@ -52,12 +52,53 @@ class ServersRepository {
     final nextOrder = all.isEmpty
         ? 1
         : (all.map((s) => s.sortOrder).reduce((a, b) => a > b ? a : b) + 1);
-    final id = await db.insert(
-      'servers',
-      server.copyWith(sortOrder: nextOrder).toInsertMap(),
-    );
-    if (server.isDefault) await setDefault(id);
+    final id = await db.transaction((txn) async {
+      final id = await txn.insert(
+        'servers',
+        server.copyWith(sortOrder: nextOrder).toInsertMap(),
+      );
+      await _log(txn, AuditActions.createServer, id, server.name);
+      if (server.isDefault) await _markDefault(txn, id);
+      return id;
+    });
     return id;
+  }
+
+  /// Μία γραμμή Ιστορικού: όνομα, ποιος και πότε — **ποτέ τιμές**, ο
+  /// διακομιστής κουβαλά τον κωδικό του διαχειριστή.
+  static Future<void> _log(
+    DatabaseExecutor executor,
+    String action,
+    int id,
+    String? name,
+  ) => AuditService.log(
+    executor,
+    action: action,
+    userPerforming: AuditService.performingUser(),
+    entityType: AuditEntityTypes.server,
+    entityId: id,
+    entityName: name,
+  );
+
+  static Future<String?> _nameOf(DatabaseExecutor executor, int id) async {
+    final rows = await executor.query(
+      'servers',
+      columns: ['name'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['name'] as String?;
+  }
+
+  static Future<void> _markDefault(DatabaseExecutor txn, int id) async {
+    await txn.update('servers', {'is_default': 0}, where: 'is_default = 1');
+    await txn.update(
+      'servers',
+      {'is_default': 1},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   /// Γράφει ολόκληρη την καρτέλα. Με [expected] (η εικόνα που άνοιξε η
@@ -93,8 +134,11 @@ class ServersRepository {
         where: 'id = ?',
         whereArgs: [server.id],
       );
+      await _log(txn, AuditActions.modifyServer, server.id, server.name);
+      // Η σήμανση «προεπιλεγμένος» μέσα από τη φόρμα είναι μέρος της ίδιας
+      // τροποποίησης· δεν γράφει δεύτερη γραμμή.
+      if (server.isDefault) await _markDefault(txn, server.id);
     });
-    if (server.isDefault) await setDefault(server.id);
   }
 
   /// Ένας και μόνο προεπιλεγμένος: η σήμανση καθαρίζεται από όλους τους άλλους
@@ -102,13 +146,8 @@ class ServersRepository {
   Future<void> setDefault(int id) async {
     final db = await _database;
     await db.transaction((txn) async {
-      await txn.update('servers', {'is_default': 0}, where: 'is_default = 1');
-      await txn.update(
-        'servers',
-        {'is_default': 1},
-        where: 'id = ?',
-        whereArgs: [id],
-      );
+      await _markDefault(txn, id);
+      await _log(txn, AuditActions.defaultServer, id, await _nameOf(txn, id));
     });
   }
 
@@ -125,6 +164,7 @@ class ServersRepository {
         where: 'id = ?',
         whereArgs: [id],
       );
+      await _log(txn, AuditActions.deleteServer, id, await _nameOf(txn, id));
       final rows = await txn.query('servers', where: 'deleted_at IS NULL');
       final remaining = rows.map(ManagedServer.fromMap).toList()
         ..sort(_compareSortOrder);

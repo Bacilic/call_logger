@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../../../core/database/database_helper.dart';
 import '../../../../../core/services/profile_settings.dart';
+import '../floor_plan_geometry.dart';
 
 /// Οι βοήθειες της σχεδίασης που ανοιγοκλείνουν από το γρανάζι.
 ///
@@ -64,6 +65,63 @@ class FloorPlanDrawingPreferences {
       db,
       setting: _key,
     ).write(_key, jsonEncode(aids.off.toList()..sort()));
+  }
+}
+
+/// Τα όρια της ρύθμισης «Ελάχιστο πλάτος πόρτας», σε εκατοστά: κάτω από 50
+/// δεν περνά άνθρωπος, και πάνω από 2 μ. το ελάχιστο θα απαγόρευε σχεδόν κάθε
+/// εσωτερική πόρτα (απόφαση Διευθυντή 12/12/2026).
+const double kFloorPlanMinDoorWidthLowestCm = 50;
+const double kFloorPlanMinDoorWidthHighestCm = 200;
+
+/// Το κείμενο που γράφτηκε ως ελάχιστο πλάτος πόρτας, σε εκατοστά· `null`
+/// με το μήνυμα λάθους όταν δεν είναι αριθμός ή βγαίνει εκτός ορίων.
+({double? cm, String? error}) parseMinDoorWidthCm(String text) {
+  final value = double.tryParse(text.trim().replaceAll(',', '.'));
+  if (value == null || value.isNaN || value.isInfinite) {
+    return (cm: null, error: 'Γράψτε πλάτος σε εκατοστά, π.χ. 90.');
+  }
+  if (value < kFloorPlanMinDoorWidthLowestCm) {
+    return (
+      cm: null,
+      error:
+          'Τουλάχιστον ${kFloorPlanMinDoorWidthLowestCm.round()} εκ. — '
+          'από στενότερη πόρτα δεν περνά άνθρωπος.',
+    );
+  }
+  if (value > kFloorPlanMinDoorWidthHighestCm) {
+    return (
+      cm: null,
+      error:
+          'Το πολύ ${kFloorPlanMinDoorWidthHighestCm.round()} εκ. — αλλιώς '
+          'δεν θα σχεδιάζεται σχεδόν καμία εσωτερική πόρτα.',
+    );
+  }
+  return (cm: value, error: null);
+}
+
+/// Το ελάχιστο πλάτος πόρτας του ενεργού χρήστη, σε εκατοστά — μέρος των
+/// «Ρυθμίσεων χάρτη». Μικρότερη πόρτα μεγαλώνει ως εκεί, όπου χωρά.
+class FloorPlanMinDoorWidthPreference {
+  const FloorPlanMinDoorWidthPreference._();
+
+  static const _key = ProfileSettingKeys.floorPlanMinDoorWidthCm;
+
+  /// Η προεπιλογή όταν δεν έχει οριστεί, δεν διαβάζεται ή βγαίνει εκτός ορίων.
+  static Future<double> read() async {
+    try {
+      final db = await DatabaseHelper.instance.database;
+      final raw = await ProfileSettings(db, setting: _key).read(_key);
+      return parseMinDoorWidthCm(raw ?? '').cm ??
+          kFloorPlanDefaultMinDoorWidthCm;
+    } catch (_) {
+      return kFloorPlanDefaultMinDoorWidthCm;
+    }
+  }
+
+  static Future<void> write(double cm) async {
+    final db = await DatabaseHelper.instance.database;
+    await ProfileSettings(db, setting: _key).write(_key, '$cm');
   }
 }
 

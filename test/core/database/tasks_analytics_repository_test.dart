@@ -49,9 +49,8 @@ void main() {
 
     final today = DateTime.now();
     final day = DateTime(today.year, today.month, today.day);
-    final summary = await TasksAnalyticsRepository(
-      db,
-    ).getTaskAnalytics(DateTimeRange(start: day, end: day));
+    final summary = await TasksAnalyticsRepository(db)
+        .getTaskAnalytics(DateTimeRange(start: day, end: day));
 
     expect(summary.cancelledInRangeCount, 1);
     expect(summary.sparklineCancelled.fold<double>(0, (a, b) => a + b), 1);

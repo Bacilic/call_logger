@@ -30,13 +30,11 @@ void main() {
     userDataImages = Directory(p.join(installDir.path, 'images'));
     await userDataDb.create(recursive: true);
     await userDataImages.create(recursive: true);
-    await File(
-      p.join(userDataDb.path, 'call_logger.db'),
-    ).writeAsBytes([1, 2, 3]);
+    await File(p.join(userDataDb.path, 'call_logger.db'))
+        .writeAsBytes([1, 2, 3]);
     await File(p.join(userDataImages.path, 'tool.png')).writeAsBytes([4, 5]);
-    await File(
-      p.join(installDir.path, 'call_logger.exe'),
-    ).writeAsBytes([0x4D, 0x5A]);
+    await File(p.join(installDir.path, 'call_logger.exe'))
+        .writeAsBytes([0x4D, 0x5A]);
   });
 
   tearDown(() async {
@@ -172,9 +170,8 @@ void main() {
         isTrue,
       );
       expect(
-        await File(
-          p.join(installDir.path, '.update_staging', 'updater.cmd'),
-        ).exists(),
+        await File(p.join(installDir.path, '.update_staging', 'updater.cmd'))
+            .exists(),
         isTrue,
       );
       // Δείκτης εκκρεμότητας γραμμένος.

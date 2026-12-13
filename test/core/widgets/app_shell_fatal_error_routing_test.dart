@@ -31,11 +31,8 @@ const _databaseFailure = DatabaseInitResult(
 
 const _child = Text('η εφαρμογή');
 
-Widget _screenFor(FatalErrorState? state) => screenForFatalError(
-  state,
-  child: _child,
-  onRetryDatabase: () async {},
-);
+Widget _screenFor(FatalErrorState? state) =>
+    screenForFatalError(state, child: _child, onRetryDatabase: () async {});
 
 void main() {
   test('χωρίς σφάλμα, το κέλυφος δείχνει την εφαρμογή', () {
@@ -54,9 +51,9 @@ void main() {
   });
 
   test('η οθόνη σφάλματος βάσης παίρνει το μήνυμα και τη διαδρομή', () {
-    final screen =
-        _screenFor(const DatabaseFatalError(_databaseFailure))
-            as DatabaseErrorScreen;
+    final screen = _screenFor(
+      const DatabaseFatalError(_databaseFailure),
+    ) as DatabaseErrorScreen;
 
     expect(screen.result.message, contains('phones'));
     expect(screen.dbPath, r'C:\data\Hospital.db');
@@ -78,13 +75,11 @@ void main() {
 
   test('η επαναδοκιμή της βάσης φτάνει ακέραιη στην οθόνη', () async {
     var retries = 0;
-    final screen =
-        screenForFatalError(
-              const DatabaseFatalError(_databaseFailure),
-              child: _child,
-              onRetryDatabase: () async => retries++,
-            )
-            as DatabaseErrorScreen;
+    final screen = screenForFatalError(
+      const DatabaseFatalError(_databaseFailure),
+      child: _child,
+      onRetryDatabase: () async => retries++,
+    ) as DatabaseErrorScreen;
 
     await screen.onRetry();
 

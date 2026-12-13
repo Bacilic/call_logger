@@ -9,8 +9,7 @@ import '../../../core/services/ai_prompt_template_syntax.dart';
 import '../../../core/services/gemini_json_request.dart';
 
 /// Η εργοστασιακή προτροπή της «Βελτίωσης με ΤΝ».
-const String kDefaultKnowledgeImprovePrompt =
-    '''Βελτίωσε τη διατύπωση του παρακάτω άρθρου βάσης γνώσης, χωρίς να αλλάξεις το νόημα, και πρότεινε λέξεις-κλειδιά.
+const String kDefaultKnowledgeImprovePrompt = '''Βελτίωσε τη διατύπωση του παρακάτω άρθρου βάσης γνώσης, χωρίς να αλλάξεις το νόημα, και πρότεινε λέξεις-κλειδιά.
 Τίτλος: {Τίτλος}
 Σύμπτωμα: {Σύμπτωμα}
 Λύση: {Λύση}

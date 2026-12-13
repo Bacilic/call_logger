@@ -8,6 +8,9 @@ import '../services/settings_service.dart';
 /// Ο φάκελος με τις εικόνες της οθόνης εκκίνησης.
 const String kSplashAssetFolder = 'assets/splash/';
 
+/// Ο φάκελος με τις εικόνες της οθόνης κλεισίματος.
+const String kShutdownAssetFolder = 'assets/shutdown/';
+
 /// Χρωματικές εναλλαγές που παίζουν όταν δεν υπάρχει διαθέσιμη εικόνα.
 ///
 /// Δεν είναι δεύτερη κατηγορία: μια εικόνα που λείπει ή δεν αποκωδικοποιείται
@@ -44,18 +47,33 @@ class SplashArtwork {
   bool get isImage => assetPath != null;
 }
 
-/// Διαλέγει τι θα δείξει η οθόνη εκκίνησης αυτή τη φορά.
+/// Διαλέγει τι θα δείξει η οθόνη εκκίνησης — ή η οθόνη κλεισίματος — αυτή
+/// τη φορά.
 ///
 /// Οι εικόνες διαβάζονται από το μανιφέστο των assets αντί για καρφωτή λίστα:
 /// έτσι μια νέα εικόνα στον φάκελο μπαίνει στην περιστροφή μόνη της, χωρίς
 /// αλλαγή κώδικα και χωρίς αριθμό που ξεχνιέται ενημερωμένος.
 class SplashArtworkPicker {
   const SplashArtworkPicker({
+    this.folder = kSplashAssetFolder,
+    this.remembersChoice = true,
     this.bundle,
     this.random,
     this.readLastAsset,
     this.writeLastAsset,
   });
+
+  /// Από ποιον φάκελο των assets διαλέγει.
+  final String folder;
+
+  /// Αν θυμάται την επιλογή του, ώστε η ίδια εικόνα να μη βγει δύο φορές στη
+  /// σειρά.
+  ///
+  /// Το κλείσιμο **δεν** θυμάται: η μνήμη γράφεται στις τοπικές ρυθμίσεις, και
+  /// μια εγγραφή που ξεκινά όσο η εφαρμογή τερματίζεται μπορεί να κοπεί στη
+  /// μέση και να χαλάσει το αρχείο όπου ζει και η διαδρομή της βάσης. Μια
+  /// σπάνια επανάληψη εικόνας κοστίζει πολύ λιγότερο.
+  final bool remembersChoice;
 
   /// Πηγή των assets· `null` σημαίνει το πακέτο της εφαρμογής.
   final AssetBundle? bundle;
@@ -76,7 +94,7 @@ class SplashArtworkPicker {
     // οθόνη εκκίνησης εμφανίζεται **μία φορά ανά άνοιγμα**, οπότε ένα πεδίο
     // στη μνήμη θα ήταν άδειο ακριβώς τη στιγμή που το χρειαζόμαστε — και η
     // αποφυγή επανάληψης δεν θα ίσχυε ποτέ.
-    final previous = await _readPrevious();
+    final previous = remembersChoice ? await _readPrevious() : null;
     try {
       final manifest = await AssetManifest.loadFromAssetBundle(
         bundle ?? rootBundle,
@@ -86,8 +104,7 @@ class SplashArtworkPicker {
               .listAssets()
               .where(
                 (a) =>
-                    a.startsWith(kSplashAssetFolder) &&
-                    !a.split('/').last.startsWith('_'),
+                    a.startsWith(folder) && !a.split('/').last.startsWith('_'),
               )
               .toList()
             ..sort();
@@ -95,7 +112,7 @@ class SplashArtworkPicker {
       if (candidates.isEmpty) {
         return SplashArtwork.gradient(
           _randomGradient(rng),
-          warning: 'Δεν βρέθηκε καμία εικόνα εκκίνησης.',
+          warning: 'Δεν βρέθηκε καμία εικόνα στο $folder.',
         );
       }
 
@@ -104,12 +121,12 @@ class SplashArtworkPicker {
         previous: previous,
         random: rng,
       );
-      await _writeChoice(choice);
+      if (remembersChoice) await _writeChoice(choice);
       return SplashArtwork.image(choice);
     } catch (e) {
       return SplashArtwork.gradient(
         _randomGradient(rng),
-        warning: 'Οι εικόνες εκκίνησης δεν διαβάστηκαν: $e',
+        warning: 'Οι εικόνες του $folder δεν διαβάστηκαν: $e',
       );
     }
   }

@@ -1,6 +1,7 @@
 import '../../../core/services/lookup_service.dart';
 import '../../../core/utils/search_text_normalizer.dart';
 import '../../../core/utils/user_similarity_finder.dart';
+import '../../directory/models/catalog_validation_rules.dart';
 import '../../directory/models/department_model.dart';
 import '../../directory/screens/widgets/similar_department_suggestion_dialog.dart';
 import '../../directory/screens/widgets/similar_users_dialog.dart';
@@ -118,8 +119,15 @@ class CallerQuickAddController {
         (callerDepartmentId == null && selectedDepartment == null);
   }
 
-  Future<void> run(LookupService? lookup) async {
-    if (actions.header.needsOrphanDepartmentQuickAddResolved(lookup)) {
+  /// [rules]: η γνώση «τι είναι εσωτερικό» — η ίδια με το κουμπί που πατήθηκε.
+  Future<void> run(
+    LookupService? lookup, {
+    CatalogValidationRules rules = const CatalogValidationRules(),
+  }) async {
+    if (actions.header.needsOrphanDepartmentQuickAddResolved(
+      lookup,
+      rules: rules,
+    )) {
       if (!await _resolveSimilarDepartments(lookup)) return;
       await _runOrphanQuickAdd();
       return;

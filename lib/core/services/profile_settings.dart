@@ -479,6 +479,13 @@ abstract final class ProfileSettingKeys {
     legacySource: ProfileSettingLegacySource.bornPersonal,
   );
 
+  /// Το ελάχιστο πλάτος πόρτας του χάρτη, σε εκατοστά (απόφαση Διευθυντή
+  /// 12/12/2026). **Προσωπική εξαρχής**, όπως οι υπόλοιπες «Ρυθμίσεις χάρτη».
+  static const ProfileSettingKey floorPlanMinDoorWidthCm = ProfileSettingKey(
+    'floor_plan_min_door_width_cm_v1',
+    legacySource: ProfileSettingLegacySource.bornPersonal,
+  );
+
   /// Το τελευταίο μόνιμο εργαλείο της σχεδίασης χάρτη — ένα για όλους τους
   /// ορόφους. **Προσωπικό εξαρχής**.
   static const ProfileSettingKey floorPlanLastTool = ProfileSettingKey(
@@ -578,6 +585,7 @@ abstract final class ProfileSettingKeys {
     floorPlanHiddenLayers,
     floorPlanDrawingAidsOff,
     floorPlanMaxLengthMeters,
+    floorPlanMinDoorWidthCm,
     floorPlanLayersPerFloor,
     floorPlanHiddenLayersByFloor,
     floorPlanLastTool,

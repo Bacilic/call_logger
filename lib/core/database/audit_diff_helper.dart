@@ -410,6 +410,10 @@ abstract final class AuditDiffHelper {
       return true;
     }
     if (field == 'caller_text' && keys.contains('caller_id')) return true;
+    // Η κατηγορία γράφεται ως όνομα **και** id (κλήσεις, εκκρεμότητες): μία
+    // αλλαγή, δύο κλειδιά. Μένει το όνομα — το id δεν έχει resolver, και το
+    // «3 → 5» δεν λέει τίποτα στον χρήστη.
+    if (field == 'category_id' && keys.contains('category_text')) return true;
     if (field == 'trigger' && keys.contains('trigger_el')) return true;
     // Ο κωδικός γράφεται μαζί με το id του εξοπλισμού σε κάθε συσχέτιση από
     // κλήση: μία σύνδεση, δύο κλειδιά — μετρούσαν «2 αλλαγές» για μία πράξη.
@@ -730,6 +734,7 @@ abstract final class AuditDiffHelper {
         'user_text',
         'equipment_text',
         'phone_text',
+        'category_text',
       ],
       'department' => const [
         'name',
@@ -807,58 +812,6 @@ abstract final class AuditDiffHelper {
       }
     }
     return out;
-  }
-
-  /// Σύνθεση diff από αλυσίδα γραμμών audit (παλιότερη → νεότερη).
-  static ({Map<String, dynamic> oldDiff, Map<String, dynamic> newDiff})
-  computeChainedDiff(
-    List<({Map<String, dynamic>? oldMap, Map<String, dynamic>? newMap})> chain,
-  ) {
-    Map<String, dynamic>? baselineOld;
-    Map<String, dynamic>? finalNew;
-    for (final step in chain) {
-      if (baselineOld == null &&
-          step.oldMap != null &&
-          step.oldMap!.isNotEmpty) {
-        baselineOld = Map<String, dynamic>.from(step.oldMap!);
-      }
-      if (step.newMap != null && step.newMap!.isNotEmpty) {
-        finalNew = Map<String, dynamic>.from(step.newMap!);
-      }
-    }
-    baselineOld ??= const <String, dynamic>{};
-    finalNew ??= const <String, dynamic>{};
-
-    final oldDiff = <String, dynamic>{};
-    final newDiff = <String, dynamic>{};
-    final allKeys = baselineOld.keys.toSet().union(finalNew.keys.toSet());
-    for (final key in allKeys) {
-      final oldValue = baselineOld[key];
-      final newValue = finalNew[key];
-      if (!shouldIncludeField(key, oldValue, newValue)) continue;
-      oldDiff[key] = oldValue;
-      newDiff[key] = newValue;
-    }
-    return (oldDiff: oldDiff, newDiff: newDiff);
-  }
-
-  /// Μορφή λεπτομερειών «N αλλαγές: …» (Φάση 1).
-  static String buildMultiChangeDetails({
-    required String entityType,
-    required int entityId,
-    required Map<String, dynamic> oldDiff,
-    required Map<String, dynamic> newDiff,
-    String? baseDetails,
-  }) {
-    final labels = changedFieldTitleLabels(
-      entityType: entityType,
-      oldMap: oldDiff,
-      newMap: newDiff,
-    );
-    final base = (baseDetails ?? '${entityType}s id=$entityId').trim();
-    if (labels.isEmpty) return base;
-    if (labels.length == 1) return base;
-    return '$base · ${labels.length} αλλαγές: ${labels.join(', ')}';
   }
 
   // ignore: unintended_html_in_doc_comment

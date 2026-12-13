@@ -6,8 +6,7 @@
 //
 //   flutter test test/features/directory/building_map/plan/floor_plan_editor_screen_test.dart
 
-import 'package:call_logger/core/database/database_foreign_keys.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/floor_plan_objects_repository.dart';
 import 'package:call_logger/core/database/floor_plan_placements_repository.dart';
 import 'package:call_logger/core/database/floor_plan_repository.dart';
@@ -92,8 +91,7 @@ void main() {
   setUp(() async {
     initSqfliteFfiForTests();
     db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-    await migrateDatabaseToV69(db);
-    await migrateDatabaseToV82(db);
+    await applyDatabaseV1Schema(db);
     repo = FloorPlanRepository(db);
     catalog = _FakeCatalog([
       DepartmentModel(id: 10, name: 'Ακτινολογικό', floorId: 1),
@@ -866,7 +864,6 @@ void main() {
     late FloorPlanObjectsRepository objects;
 
     setUp(() async {
-      await migrateDatabaseToV71(db);
       objects = FloorPlanObjectsRepository(db);
       await objects.addKind(
         name: 'Εκτυπωτής',
@@ -966,18 +963,6 @@ void main() {
     late FloorPlanPlacementsRepository placements;
 
     setUp(() async {
-      for (final table in [
-        kCreateDepartmentsTable,
-        kCreateUsersTable,
-        kCreatePhonesTable,
-        kCreateDepartmentPhonesTable,
-        kCreateEquipmentTable,
-        kCreateUserPhonesTable,
-        kCreateUserEquipmentTable,
-      ]) {
-        await db.execute(table);
-      }
-      await migrateDatabaseToV71(db);
       await db.insert('users', {
         'id': 1,
         'last_name': 'Παπαδόπουλος',

@@ -201,7 +201,7 @@ class _MiscellaneousTabState extends ConsumerState<MiscellaneousTab> {
               SizedBox(
                 width: cardWidth.clamp(280.0, 520.0),
                 child: _HubNavCard(
-                  title: 'Διασταύρωση με Lansweeper',
+                  title: 'Εξοπλισμός LANSweeper',
                   assetPath: 'assets/lansweeper_cross_check.png',
                   fallbackIcon: Icons.fact_check_outlined,
                   onTap: () =>

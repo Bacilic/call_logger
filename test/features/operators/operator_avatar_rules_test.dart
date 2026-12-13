@@ -2,9 +2,7 @@
 //
 //   flutter test test/features/operators/operator_avatar_rules_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
-import 'package:call_logger/core/database/operator_avatar_backfill.dart';
 import 'package:call_logger/core/database/operator_repository.dart';
 import 'package:call_logger/core/models/operator.dart';
 import 'package:call_logger/core/services/current_operator.dart';
@@ -24,7 +22,7 @@ void main() {
     setUp(() async {
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       await db.execute(kCreateAuditLogTable);
       repository = OperatorRepository(db);
       management = OperatorManagement(repository);
@@ -157,53 +155,6 @@ void main() {
       );
 
       expect((await repository.findById(person.id!))!.avatarKey, 'platypus');
-    });
-
-    group('μετάπτωση παλιάς βάσης', () {
-      test('τα υπάρχοντα προφίλ αποκτούν ξεχωριστά εικονίδια', () async {
-        for (var i = 0; i < 3; i++) {
-          await repository.insert(
-            Operator(displayName: 'Παλιός $i', createdAt: DateTime(2026, 1, 1)),
-          );
-        }
-
-        final assigned = await assignAvatarsToExistingOperators(db);
-        expect(assigned, 3);
-
-        final keys = [
-          for (final operator in await repository.getAll()) operator.avatarKey,
-        ];
-        expect(keys, everyElement(isNotNull));
-        expect(keys.toSet().length, 3);
-      });
-
-      test('όποιος έχει ήδη διαλέξει δεν χάνει την επιλογή του', () async {
-        final chosen = await repository.insert(
-          Operator(
-            displayName: 'Διάλεξε',
-            avatarKey: 'gorilla',
-            createdAt: DateTime(2026, 1, 1),
-          ),
-        );
-
-        await assignAvatarsToExistingOperators(db);
-
-        expect((await repository.findById(chosen.id!))!.avatarKey, 'gorilla');
-      });
-
-      test('ξανατρέχει χωρίς να αλλάξει τίποτα', () async {
-        await repository.insert(
-          Operator(displayName: 'Παλιός', createdAt: DateTime(2026, 1, 1)),
-        );
-
-        await assignAvatarsToExistingOperators(db);
-        final afterFirst = (await repository.getAll()).single.avatarKey;
-
-        final second = await assignAvatarsToExistingOperators(db);
-
-        expect(second, 0);
-        expect((await repository.getAll()).single.avatarKey, afterFirst);
-      });
     });
   });
 }

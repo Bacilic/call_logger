@@ -67,8 +67,7 @@ List<AssociationTwoStepScenario> buildAssociationTwoStepScenarios() {
       greenEquipment: false,
       orangeFill: AssociationOrangeFill.department,
       updatePrimaryDepartmentOnOrange: false,
-      knownBugHint:
-          'Μετά πράσινο χωρίς τμήμα, πορτοκαλί με dialog Όχι δεν ενημερώνει τμήμα.',
+      knownBugHint: 'Μετά πράσινο χωρίς τμήμα, πορτοκαλί με dialog Όχι δεν ενημερώνει τμήμα.',
     ),
     AssociationTwoStepScenario(
       id: 'G1-or-dept-exists',
@@ -130,8 +129,7 @@ List<AssociationTwoStepScenario> buildAssociationTwoStepScenarios() {
       greenEquipment: true,
       orangeFill: AssociationOrangeFill.department,
       updatePrimaryDepartmentOnOrange: false,
-      knownBugHint:
-          'Πορτοκαλί δεν κάνει τίποτα όταν λείπει τμήμα και dialog Όχι — αναπαραγωγή 2001.',
+      knownBugHint: 'Πορτοκαλί δεν κάνει τίποτα όταν λείπει τμήμα και dialog Όχι — αναπαραγωγή 2001.',
     ),
     AssociationTwoStepScenario(
       id: 'G3-or-dept-exists',
@@ -152,8 +150,7 @@ List<AssociationTwoStepScenario> buildAssociationTwoStepScenarios() {
       greenDepartment: true,
       greenEquipment: false,
       orangeFill: AssociationOrangeFill.phone,
-      knownBugHint:
-          'updatePhone στο πορτοκαλί καθαρίζει selectedCaller → δεύτερη δημιουργία χρήστη.',
+      knownBugHint: 'updatePhone στο πορτοκαλί καθαρίζει selectedCaller → δεύτερη δημιουργία χρήστη.',
     ),
     AssociationTwoStepScenario(
       id: 'G4e-or-phone',
@@ -163,8 +160,7 @@ List<AssociationTwoStepScenario> buildAssociationTwoStepScenarios() {
       greenEquipment: false,
       orangeFill: AssociationOrangeFill.phone,
       preseedDepartmentName: 'Δοκιμαστικό4',
-      knownBugHint:
-          'updatePhone στο πορτοκαλί καθαρίζει selectedCaller → δεύτερη δημιουργία χρήστη.',
+      knownBugHint: 'updatePhone στο πορτοκαλί καθαρίζει selectedCaller → δεύτερη δημιουργία χρήστη.',
     ),
 
     // ── G5: καλών + τμήμα + εξοπλισμός ─────────────────────────────────
@@ -175,8 +171,7 @@ List<AssociationTwoStepScenario> buildAssociationTwoStepScenarios() {
       greenDepartment: true,
       greenEquipment: true,
       orangeFill: AssociationOrangeFill.phone,
-      knownBugHint:
-          'updatePhone στο πορτοκαλί καθαρίζει selectedCaller → δεύτερη δημιουργία χρήστη.',
+      knownBugHint: 'updatePhone στο πορτοκαλί καθαρίζει selectedCaller → δεύτερη δημιουργία χρήστη.',
     ),
 
     // ── G6: καλών + εξοπλισμός ─────────────────────────────────────────
@@ -196,8 +191,7 @@ List<AssociationTwoStepScenario> buildAssociationTwoStepScenarios() {
       greenDepartment: false,
       greenEquipment: true,
       orangeFill: AssociationOrangeFill.phone,
-      knownBugHint:
-          'updatePhone στο πορτοκαλί καθαρίζει selectedCaller → δεύτερη δημιουργία χρήστη.',
+      knownBugHint: 'updatePhone στο πορτοκαλί καθαρίζει selectedCaller → δεύτερη δημιουργία χρήστη.',
     ),
 
     // ── G7: όλα συμπληρωμένα στο πράσινο ───────────────────────────────

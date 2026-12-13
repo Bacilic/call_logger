@@ -9,7 +9,6 @@
 
 import 'package:call_logger/core/config/audit_retention_config.dart';
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/settings_repository.dart';
 import 'package:call_logger/core/models/operator.dart';
 import 'package:call_logger/core/services/current_operator.dart';
@@ -305,45 +304,6 @@ void main() {
     test('δεν έχει διπλά κλειδιά', () {
       final keys = SharedSettingKeys.all.map((k) => k.key).toList();
       expect(keys.toSet(), hasLength(keys.length));
-    });
-  });
-
-  group('v49 — καθαρισμός νεκρών κλειδιών', () {
-    test('σβήνει τα νεκρά, αφήνει τα ζωντανά', () async {
-      final repo = SettingsRepository(db);
-      for (final dead in kDeadAppSettingKeysV49) {
-        await repo.saveSetting(dead, 'παλιά τιμή');
-      }
-      await repo.saveSetting('lansweeper_api_url', 'http://zwntano/api.aspx');
-
-      await migrateDatabaseToV49(db);
-
-      for (final dead in kDeadAppSettingKeysV49) {
-        expect(await repo.getSetting(dead), isNull, reason: dead);
-      }
-      expect(
-        await repo.getSetting('lansweeper_api_url'),
-        'http://zwntano/api.aspx',
-        reason: 'Τα ζωντανά κλειδιά δεν αγγίζονται.',
-      );
-    });
-
-    test('είναι ακίνδυνη όταν τα κλειδιά δεν υπάρχουν (idempotent)', () async {
-      await migrateDatabaseToV49(db);
-      await migrateDatabaseToV49(db);
-    });
-
-    test('ο κωδικός σε απλό κείμενο είναι πρώτος στη λίστα', () {
-      expect(kDeadAppSettingKeysV49.first, 'vnc_password');
-    });
-
-    test('η στήλη test_target_ip ΔΕΝ πειράζεται', () async {
-      // Το κλειδί ρυθμίσεων είναι νεκρό· η ομώνυμη στήλη του `remote_tools`
-      // είναι ζωντανή λειτουργία (πεδίο δοκιμής IP ανά εργαλείο).
-      await migrateDatabaseToV49(db);
-      final info = await db.rawQuery('PRAGMA table_info(remote_tools)');
-      final columns = info.map((r) => r['name'] as String).toSet();
-      expect(columns, contains('test_target_ip'));
     });
   });
 }

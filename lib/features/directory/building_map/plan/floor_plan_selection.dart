@@ -463,6 +463,228 @@ List<FloorPlanElement> withOwnedOpenings(
   ];
 }
 
+/// Τα [ids] μαζί με τις **δίδυμες** των πορτών τους: πόρτες σε άλλον τοίχο
+/// που μοιράζεται σώμα με τον τοίχο της πόρτας και πέφτουν στο ίδιο σημείο.
+/// Σε διπλό τοίχο μία πόρτα είναι στην πράξη δύο· αν σβηστεί μόνο η μία, η
+/// άλλη μένει κρυμμένη κάτω από τον παχύ τοίχο.
+Set<int> withOpeningTwins(Set<int> ids, List<FloorPlanElement> elements) {
+  final walls = {
+    for (final e in elements)
+      if (e.kind == FloorPlanElementKind.wall && e.points.length >= 2)
+        e.id: FloorPlanSegment.ofWall(e),
+  };
+  final wallElements = {
+    for (final e in elements)
+      if (e.kind == FloorPlanElementKind.wall) e.id: e,
+  };
+  final openings = [
+    for (final e in elements)
+      if (e.kind == FloorPlanElementKind.opening) e,
+  ];
+  final result = {...ids};
+  for (final door in openings) {
+    if (!ids.contains(door.id)) continue;
+    final wall = walls[door.parentId];
+    final ends = elementWorldPoints(door, wallElements);
+    if (wall == null || ends.length != 2) continue;
+    final a = projectOntoSegment(ends[0], wall.a, wall.b).along;
+    final b = projectOntoSegment(ends[1], wall.a, wall.b).along;
+    final (start, end) = (math.min(a, b), math.max(a, b));
+    for (final other in openings) {
+      if (other.parentId == door.parentId) continue;
+      final otherWall = walls[other.parentId];
+      if (otherWall == null || !wallsShareBody(wall, otherWall)) continue;
+      final otherEnds = elementWorldPoints(other, wallElements);
+      if (otherEnds.length != 2) continue;
+      final c = projectOntoSegment(otherEnds[0], wall.a, wall.b).along;
+      final d = projectOntoSegment(otherEnds[1], wall.a, wall.b).along;
+      if (math.max(start, math.min(c, d)) < math.min(end, math.max(c, d))) {
+        result.add(other.id);
+      }
+    }
+  }
+  return result;
+}
+
+/// Μια πόρτα όπως τη βλέπει ο χρήστης: η ίδια μαζί με τις δίδυμές της (δες
+/// [withOpeningTwins]), ως **ένα** άνοιγμα πάνω στον άξονα του τοίχου της.
+/// Αποστάσεις από το [origin] κατά τη διεύθυνση [dir]· [min]–[max] είναι ως
+/// πού φτάνουν οι τοίχοι των μελών.
+typedef FloorPlanOpeningSpan = ({
+  FloorPlanSegment wall,
+  Offset origin,
+  Offset dir,
+  double start,
+  double end,
+  double min,
+  double max,
+  List<FloorPlanElement> members,
+});
+
+/// Η πόρτα [doorId] ως ένα άνοιγμα· `null` αν δεν είναι πόρτα με τοίχο.
+/// Πόρτες μηδενικού μήκους (όσες «φεύγουν» σε μια προεπισκόπηση) αγνοούνται.
+FloorPlanOpeningSpan? openingSpan(int doorId, List<FloorPlanElement> elements) {
+  final wallElements = {
+    for (final e in elements)
+      if (e.kind == FloorPlanElementKind.wall && e.points.length >= 2) e.id: e,
+  };
+  bool visible(FloorPlanElement o) =>
+      o.kind == FloorPlanElementKind.opening &&
+      o.points.length >= 2 &&
+      (o.points[1].dx - o.points[0].dx).abs() > 1e-6 &&
+      wallElements.containsKey(o.parentId);
+  final door = elements.where((e) => e.id == doorId).firstOrNull;
+  if (door == null || !visible(door)) return null;
+  final wall = wallElements[door.parentId]!;
+  final length = (wall.points[1] - wall.points[0]).distance;
+  if (length == 0) return null;
+  final origin = wall.points[0];
+  final dir = (wall.points[1] - origin) / length;
+  double along(Offset p) =>
+      (p.dx - origin.dx) * dir.dx + (p.dy - origin.dy) * dir.dy;
+
+  final ids = withOpeningTwins({doorId}, elements);
+  final members = [
+    for (final e in elements)
+      if (ids.contains(e.id) && visible(e)) e,
+  ];
+  var start = double.infinity;
+  var end = double.negativeInfinity;
+  var min = double.infinity;
+  var max = double.negativeInfinity;
+  for (final m in members) {
+    for (final p in elementWorldPoints(m, wallElements)) {
+      start = math.min(start, along(p));
+      end = math.max(end, along(p));
+    }
+    for (final p in wallElements[m.parentId]!.points.take(2)) {
+      min = math.min(min, along(p));
+      max = math.max(max, along(p));
+    }
+  }
+  return (
+    wall: FloorPlanSegment.ofWall(wall),
+    origin: origin,
+    dir: dir,
+    start: start,
+    end: end,
+    min: min,
+    max: max,
+    members: members,
+  );
+}
+
+/// Η πόρτα [span] με την άκρη [end] (0 = αρχή, 1 = τέλος) σερμένη προς το
+/// [to]· η άλλη άκρη μένει ακίνητη. Η άκρη κινείται μόνο πάνω στον τοίχο, μέσα
+/// στον ελεύθερο δρόμο της ([openingRun]: ούτε μέσα από άλλον τοίχο ούτε πέρα
+/// από εκεί που τελειώνει ο τοίχος), και η πόρτα δεν μικραίνει κάτω από
+/// [minWidthCm] — εκτός αν ο δρόμος δεν φτάνει. Κάθε μέλος ανοίγει όσο φτάνει
+/// ο τοίχος του· όποιο μένει μικρότερο από [kFloorPlanMinOpeningCm] φεύγει
+/// ([removed]).
+({List<FloorPlanElement> kept, List<FloorPlanElement> removed})
+resizeOpeningSpan(
+  FloorPlanOpeningSpan span,
+  int end,
+  Offset to,
+  List<FloorPlanElement> elements, {
+  required double minWidthCm,
+}) {
+  final o = span.origin;
+  final d = span.dir;
+  final walls = {
+    for (final e in elements)
+      if (e.kind == FloorPlanElementKind.wall && e.points.length >= 2) e.id: e,
+  };
+  // Πόρτα παλιότερης σχεδίασης που ήδη περνά μέσα από τοίχο: κρατά μόνο τα
+  // όρια του τοίχου της, για να μη «δεθεί» στη μέση.
+  final run =
+      openingRun(span.wall, [
+        for (final w in walls.values) FloorPlanSegment.ofWall(w),
+      ], (span.start + span.end) / 2) ??
+      (lo: span.min, hi: span.max);
+  final pulled = (to.dx - o.dx) * d.dx + (to.dy - o.dy) * d.dy;
+  var start = span.start;
+  var finish = span.end;
+  if (end == 0) {
+    start = math.max(math.min(pulled, finish - minWidthCm), run.lo);
+  } else {
+    finish = math.min(math.max(pulled, start + minWidthCm), run.hi);
+  }
+  final p = o + d * start;
+  final q = o + d * finish;
+  final kept = <FloorPlanElement>[];
+  final removed = <FloorPlanElement>[];
+  for (final m in span.members) {
+    final wall = walls[m.parentId]!;
+    final a = projectOntoSegment(p, wall.points[0], wall.points[1]).along;
+    final b = projectOntoSegment(q, wall.points[0], wall.points[1]).along;
+    if ((b - a).abs() < kFloorPlanMinOpeningCm) {
+      removed.add(m);
+    } else {
+      kept.add(
+        m.copyWith(
+          points: [Offset(math.min(a, b), 0), Offset(math.max(a, b), 0)],
+        ),
+      );
+    }
+  }
+  return (kept: kept, removed: removed);
+}
+
+/// Οι ομάδες ανοιγμάτων του ίδιου τοίχου που επικαλύπτονται ή ακουμπούν άκρη
+/// με άκρη — στο σχέδιο φαίνονται ως ένα άνοιγμα, άρα πρέπει να είναι ένα.
+/// Επιστρέφονται μόνο ομάδες με δύο ή περισσότερα μέλη· τα μέλη κάθε ομάδας
+/// είναι ταξινομημένα κατά θέση πάνω στον τοίχο.
+List<List<FloorPlanElement>> stackedOpeningGroups(
+  Iterable<FloorPlanElement> elements,
+) {
+  double startOf(FloorPlanElement o) =>
+      math.min(o.points[0].dx, o.points[1].dx);
+  double endOf(FloorPlanElement o) => math.max(o.points[0].dx, o.points[1].dx);
+
+  final byWall = <int, List<FloorPlanElement>>{};
+  for (final e in elements) {
+    final wall = e.parentId;
+    if (e.kind != FloorPlanElementKind.opening || wall == null) continue;
+    if (e.points.length < 2) continue;
+    (byWall[wall] ??= []).add(e);
+  }
+  final groups = <List<FloorPlanElement>>[];
+  for (final openings in byWall.values) {
+    openings.sort((a, b) => startOf(a).compareTo(startOf(b)));
+    var group = <FloorPlanElement>[];
+    var reach = double.negativeInfinity;
+    for (final o in openings) {
+      if (group.isNotEmpty && startOf(o) > reach) {
+        if (group.length > 1) groups.add(group);
+        group = [];
+      }
+      group.add(o);
+      reach = group.length == 1 ? endOf(o) : math.max(reach, endOf(o));
+    }
+    if (group.length > 1) groups.add(group);
+  }
+  return groups;
+}
+
+/// Η μία πόρτα που μένει από μια ομάδα του [stackedOpeningGroups]: η
+/// παλαιότερη γραμμένη (μικρότερος αριθμός) με το συνολικό εύρος της ομάδας.
+/// Μέλη με αριθμό 0 είναι πόρτες που δεν γράφτηκαν ακόμη — δεν επιζούν, όσο
+/// υπάρχει γραμμένο μέλος.
+FloorPlanElement mergedOpening(List<FloorPlanElement> group) {
+  final stored = group.where((o) => o.id > 0);
+  final survivor = (stored.isEmpty ? group : stored).reduce(
+    (a, b) => a.id <= b.id ? a : b,
+  );
+  final start = group
+      .map((o) => math.min(o.points[0].dx, o.points[1].dx))
+      .reduce(math.min);
+  final end = group
+      .map((o) => math.max(o.points[0].dx, o.points[1].dx))
+      .reduce(math.max);
+  return survivor.copyWith(points: [Offset(start, 0), Offset(end, 0)]);
+}
+
 /// Πού καταλήγει μια μετακίνηση τοίχων: η μετατόπιση μετά το κούμπωμα, και
 /// σε ποιο σημείο (και πάνω σε ποιους οδηγούς) κούμπωσε — `null` όταν έμεινε
 /// ελεύθερη.

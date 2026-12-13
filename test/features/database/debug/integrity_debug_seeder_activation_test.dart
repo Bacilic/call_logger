@@ -81,74 +81,65 @@ void main() {
     },
   );
 
-  test(
-    'η ενεργοποίηση ΔΕΝ ανάβει την ένδειξη «τοπική βάση» — αυτή αφορά την πτώση από δικτυακή διαδρομή',
-    () async {
-      await DatabaseHelper.instance.initializeDatabase();
-      await IntegrityDebugSeederService().seedAndActivate();
+  test('η ενεργοποίηση ΔΕΝ ανάβει την ένδειξη «τοπική βάση» — αυτή αφορά την πτώση από δικτυακή διαδρομή', () async {
+    await DatabaseHelper.instance.initializeDatabase();
+    await IntegrityDebugSeederService().seedAndActivate();
 
-      expect(
-        DatabaseHelper.instance.isUsingLocalDb,
-        isFalse,
-        reason: greekExpectMsg(
-          'Η δοκιμαστική βάση δεν είναι «πτώση σε τοπική»: δύο διαφορετικές '
-          'καταστάσεις δεν πρέπει να μοιράζονται το ίδιο σήμα',
-        ),
-      );
-    },
-  );
+    expect(
+      DatabaseHelper.instance.isUsingLocalDb,
+      isFalse,
+      reason: greekExpectMsg(
+        'Η δοκιμαστική βάση δεν είναι «πτώση σε τοπική»: δύο διαφορετικές '
+        'καταστάσεις δεν πρέπει να μοιράζονται το ίδιο σήμα',
+      ),
+    );
+  });
 
-  test(
-    'η δοκιμαστική βάση ΔΕΝ μπαίνει στις πρόσφατες — μόνο ο χρήστης γεμίζει τη λίστα',
-    () async {
-      await DatabaseHelper.instance.initializeDatabase();
-      final seeder = IntegrityDebugSeederService();
-      final debugPath = await seeder.resolveDebugDatabasePath();
+  test('η δοκιμαστική βάση ΔΕΝ μπαίνει στις πρόσφατες — μόνο ο χρήστης γεμίζει τη λίστα', () async {
+    await DatabaseHelper.instance.initializeDatabase();
+    final seeder = IntegrityDebugSeederService();
+    final debugPath = await seeder.resolveDebugDatabasePath();
 
-      await seeder.seedAndActivate();
+    await seeder.seedAndActivate();
 
-      final recents = await SettingsService().getRecentDatabasePaths();
-      expect(
-        recents.any((path) => p.equals(path, debugPath)),
-        isFalse,
-        reason: greekExpectMsg(
-          'Η δοκιμαστική φτιάχνεται και σβήνεται προγραμματιστικά — στις '
-          'γρήγορες επιλογές θα ήταν θόρυβος',
-        ),
-      );
-      expect(
-        p.equals(await SettingsService().getDatabasePath(), debugPath),
-        isTrue,
-        reason: greekExpectMsg(
-          'Παρ όλα αυτά παραμένει η ΕΝΕΡΓΗ διαδρομή, οπότε το πεδίο τη δείχνει',
-        ),
-      );
-    },
-  );
+    final recents = await SettingsService().getRecentDatabasePaths();
+    expect(
+      recents.any((path) => p.equals(path, debugPath)),
+      isFalse,
+      reason: greekExpectMsg(
+        'Η δοκιμαστική φτιάχνεται και σβήνεται προγραμματιστικά — στις '
+        'γρήγορες επιλογές θα ήταν θόρυβος',
+      ),
+    );
+    expect(
+      p.equals(await SettingsService().getDatabasePath(), debugPath),
+      isTrue,
+      reason: greekExpectMsg(
+        'Παρ όλα αυτά παραμένει η ΕΝΕΡΓΗ διαδρομή, οπότε το πεδίο τη δείχνει',
+      ),
+    );
+  });
 
-  test(
-    'επιλεγμένη από τον χρήστη, η ίδια βάση καταγράφεται κανονικά ως συνειδητή επιλογή',
-    () async {
-      await DatabaseHelper.instance.initializeDatabase();
-      final seeder = IntegrityDebugSeederService();
-      final debugPath = await seeder.resolveDebugDatabasePath();
-      await seeder.seedAndActivate();
+  test('επιλεγμένη από τον χρήστη, η ίδια βάση καταγράφεται κανονικά ως συνειδητή επιλογή', () async {
+    await DatabaseHelper.instance.initializeDatabase();
+    final seeder = IntegrityDebugSeederService();
+    final debugPath = await seeder.resolveDebugDatabasePath();
+    await seeder.seedAndActivate();
 
-      // Ο χρήστης γυρίζει πίσω και μετά τη διαλέγει ο ίδιος από τον επιλογέα.
-      await setAndVerifyDatabasePath(hospitalPath);
-      final outcome = await setAndVerifyDatabasePath(debugPath);
+    // Ο χρήστης γυρίζει πίσω και μετά τη διαλέγει ο ίδιος από τον επιλογέα.
+    await setAndVerifyDatabasePath(hospitalPath);
+    final outcome = await setAndVerifyDatabasePath(debugPath);
 
-      expect(outcome.ok, isTrue);
-      final recents = await SettingsService().getRecentDatabasePaths();
-      expect(
-        recents.any((path) => p.equals(path, debugPath)),
-        isTrue,
-        reason: greekExpectMsg(
-          'Η ρητή επιλογή του χρήστη είναι συνειδητή απόφαση και μένει στη λίστα',
-        ),
-      );
-    },
-  );
+    expect(outcome.ok, isTrue);
+    final recents = await SettingsService().getRecentDatabasePaths();
+    expect(
+      recents.any((path) => p.equals(path, debugPath)),
+      isTrue,
+      reason: greekExpectMsg(
+        'Η ρητή επιλογή του χρήστη είναι συνειδητή απόφαση και μένει στη λίστα',
+      ),
+    );
+  });
 
   test(
     'η προηγούμενη βάση παραμένει επιλέξιμη, ώστε να υπάρχει επιστροφή',

@@ -26,9 +26,9 @@ class FloorPlanImageCache {
       (await getApplicationSupportDirectory()).path,
       'floor_plan_cache',
     ),
-    loadImage: (floorId) async => BuildingMapRepository(
-      await DatabaseHelper.instance.database,
-    ).readFloorImage(floorId),
+    loadImage: (floorId) async =>
+        BuildingMapRepository(await DatabaseHelper.instance.database)
+            .readFloorImage(floorId),
   );
 
   /// Ο τοπικός φάκελος των αντιγράφων.

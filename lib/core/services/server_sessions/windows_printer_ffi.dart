@@ -109,169 +109,165 @@ final class _ServiceStatus extends Struct {
 
 // --- Υπογραφές: εκτυπωτές (winspool.drv) -----------------------------------
 
-typedef _EnumPrintersNative =
-    Int32 Function(
-      Uint32 flags,
-      Pointer<Utf16> name,
-      Uint32 level,
-      Pointer<Uint8> buffer,
-      Uint32 bufferSize,
-      Pointer<Uint32> needed,
-      Pointer<Uint32> returned,
-    );
-typedef _EnumPrintersDart =
-    int Function(
-      int flags,
-      Pointer<Utf16> name,
-      int level,
-      Pointer<Uint8> buffer,
-      int bufferSize,
-      Pointer<Uint32> needed,
-      Pointer<Uint32> returned,
-    );
+typedef _EnumPrintersNative = Int32 Function(
+  Uint32 flags,
+  Pointer<Utf16> name,
+  Uint32 level,
+  Pointer<Uint8> buffer,
+  Uint32 bufferSize,
+  Pointer<Uint32> needed,
+  Pointer<Uint32> returned,
+);
+typedef _EnumPrintersDart = int Function(
+  int flags,
+  Pointer<Utf16> name,
+  int level,
+  Pointer<Uint8> buffer,
+  int bufferSize,
+  Pointer<Uint32> needed,
+  Pointer<Uint32> returned,
+);
 
-typedef _OpenPrinterNative =
-    Int32 Function(
-      Pointer<Utf16> printerName,
-      Pointer<IntPtr> handle,
-      Pointer<NativeType> defaults,
-    );
-typedef _OpenPrinterDart =
-    int Function(
-      Pointer<Utf16> printerName,
-      Pointer<IntPtr> handle,
-      Pointer<NativeType> defaults,
-    );
+typedef _OpenPrinterNative = Int32 Function(
+  Pointer<Utf16> printerName,
+  Pointer<IntPtr> handle,
+  Pointer<NativeType> defaults,
+);
+typedef _OpenPrinterDart = int Function(
+  Pointer<Utf16> printerName,
+  Pointer<IntPtr> handle,
+  Pointer<NativeType> defaults,
+);
 
 typedef _ClosePrinterNative = Int32 Function(IntPtr handle);
 typedef _ClosePrinterDart = int Function(int handle);
 
-typedef _EnumJobsNative =
-    Int32 Function(
-      IntPtr printer,
-      Uint32 firstJob,
-      Uint32 noJobs,
-      Uint32 level,
-      Pointer<Uint8> buffer,
-      Uint32 bufferSize,
-      Pointer<Uint32> needed,
-      Pointer<Uint32> returned,
-    );
-typedef _EnumJobsDart =
-    int Function(
-      int printer,
-      int firstJob,
-      int noJobs,
-      int level,
-      Pointer<Uint8> buffer,
-      int bufferSize,
-      Pointer<Uint32> needed,
-      Pointer<Uint32> returned,
-    );
+typedef _EnumJobsNative = Int32 Function(
+  IntPtr printer,
+  Uint32 firstJob,
+  Uint32 noJobs,
+  Uint32 level,
+  Pointer<Uint8> buffer,
+  Uint32 bufferSize,
+  Pointer<Uint32> needed,
+  Pointer<Uint32> returned,
+);
+typedef _EnumJobsDart = int Function(
+  int printer,
+  int firstJob,
+  int noJobs,
+  int level,
+  Pointer<Uint8> buffer,
+  int bufferSize,
+  Pointer<Uint32> needed,
+  Pointer<Uint32> returned,
+);
 
-typedef _SetJobNative =
-    Int32 Function(
-      IntPtr printer,
-      Uint32 jobId,
-      Uint32 level,
-      Pointer<NativeType> job,
-      Uint32 command,
-    );
-typedef _SetJobDart =
-    int Function(
-      int printer,
-      int jobId,
-      int level,
-      Pointer<NativeType> job,
-      int command,
-    );
+typedef _SetJobNative = Int32 Function(
+  IntPtr printer,
+  Uint32 jobId,
+  Uint32 level,
+  Pointer<NativeType> job,
+  Uint32 command,
+);
+typedef _SetJobDart = int Function(
+  int printer,
+  int jobId,
+  int level,
+  Pointer<NativeType> job,
+  int command,
+);
 
 typedef _DeletePrinterNative = Int32 Function(IntPtr printer);
 typedef _DeletePrinterDart = int Function(int printer);
 
-typedef _SetPrinterNative =
-    Int32 Function(
-      IntPtr printer,
-      Uint32 level,
-      Pointer<NativeType> printerInfo,
-      Uint32 command,
-    );
-typedef _SetPrinterDart =
-    int Function(
-      int printer,
-      int level,
-      Pointer<NativeType> printerInfo,
-      int command,
-    );
+typedef _SetPrinterNative = Int32 Function(
+  IntPtr printer,
+  Uint32 level,
+  Pointer<NativeType> printerInfo,
+  Uint32 command,
+);
+typedef _SetPrinterDart = int Function(
+  int printer,
+  int level,
+  Pointer<NativeType> printerInfo,
+  int command,
+);
 
 // --- Υπογραφές: υπηρεσίες & τερματισμός (advapi32) -------------------------
 
-typedef _OpenScManagerNative =
-    IntPtr Function(
-      Pointer<Utf16> machineName,
-      Pointer<Utf16> databaseName,
-      Uint32 desiredAccess,
-    );
-typedef _OpenScManagerDart =
-    int Function(
-      Pointer<Utf16> machineName,
-      Pointer<Utf16> databaseName,
-      int desiredAccess,
-    );
+typedef _OpenScManagerNative = IntPtr Function(
+  Pointer<Utf16> machineName,
+  Pointer<Utf16> databaseName,
+  Uint32 desiredAccess,
+);
+typedef _OpenScManagerDart = int Function(
+  Pointer<Utf16> machineName,
+  Pointer<Utf16> databaseName,
+  int desiredAccess,
+);
 
-typedef _OpenServiceNative =
-    IntPtr Function(
-      IntPtr scManager,
-      Pointer<Utf16> serviceName,
-      Uint32 desiredAccess,
-    );
-typedef _OpenServiceDart =
-    int Function(int scManager, Pointer<Utf16> serviceName, int desiredAccess);
+typedef _OpenServiceNative = IntPtr Function(
+  IntPtr scManager,
+  Pointer<Utf16> serviceName,
+  Uint32 desiredAccess,
+);
+typedef _OpenServiceDart = int Function(
+  int scManager,
+  Pointer<Utf16> serviceName,
+  int desiredAccess,
+);
 
-typedef _QueryServiceStatusNative =
-    Int32 Function(IntPtr service, Pointer<_ServiceStatus> status);
-typedef _QueryServiceStatusDart =
-    int Function(int service, Pointer<_ServiceStatus> status);
+typedef _QueryServiceStatusNative = Int32 Function(
+  IntPtr service,
+  Pointer<_ServiceStatus> status,
+);
+typedef _QueryServiceStatusDart = int Function(
+  int service,
+  Pointer<_ServiceStatus> status,
+);
 
-typedef _ControlServiceNative =
-    Int32 Function(
-      IntPtr service,
-      Uint32 control,
-      Pointer<_ServiceStatus> status,
-    );
-typedef _ControlServiceDart =
-    int Function(int service, int control, Pointer<_ServiceStatus> status);
+typedef _ControlServiceNative = Int32 Function(
+  IntPtr service,
+  Uint32 control,
+  Pointer<_ServiceStatus> status,
+);
+typedef _ControlServiceDart = int Function(
+  int service,
+  int control,
+  Pointer<_ServiceStatus> status,
+);
 
-typedef _StartServiceNative =
-    Int32 Function(
-      IntPtr service,
-      Uint32 numArgs,
-      Pointer<Pointer<Utf16>> args,
-    );
-typedef _StartServiceDart =
-    int Function(int service, int numArgs, Pointer<Pointer<Utf16>> args);
+typedef _StartServiceNative = Int32 Function(
+  IntPtr service,
+  Uint32 numArgs,
+  Pointer<Pointer<Utf16>> args,
+);
+typedef _StartServiceDart = int Function(
+  int service,
+  int numArgs,
+  Pointer<Pointer<Utf16>> args,
+);
 
 typedef _CloseServiceHandleNative = Int32 Function(IntPtr handle);
 typedef _CloseServiceHandleDart = int Function(int handle);
 
-typedef _InitiateShutdownNative =
-    Int32 Function(
-      Pointer<Utf16> machineName,
-      Pointer<Utf16> message,
-      Uint32 gracePeriod,
-      Int32 forceAppsClosed,
-      Int32 rebootAfterShutdown,
-      Uint32 reason,
-    );
-typedef _InitiateShutdownDart =
-    int Function(
-      Pointer<Utf16> machineName,
-      Pointer<Utf16> message,
-      int gracePeriod,
-      int forceAppsClosed,
-      int rebootAfterShutdown,
-      int reason,
-    );
+typedef _InitiateShutdownNative = Int32 Function(
+  Pointer<Utf16> machineName,
+  Pointer<Utf16> message,
+  Uint32 gracePeriod,
+  Int32 forceAppsClosed,
+  Int32 rebootAfterShutdown,
+  Uint32 reason,
+);
+typedef _InitiateShutdownDart = int Function(
+  Pointer<Utf16> machineName,
+  Pointer<Utf16> message,
+  int gracePeriod,
+  int forceAppsClosed,
+  int rebootAfterShutdown,
+  int reason,
+);
 
 typedef _AbortShutdownNative = Int32 Function(Pointer<Utf16> machineName);
 typedef _AbortShutdownDart = int Function(Pointer<Utf16> machineName);

@@ -226,10 +226,8 @@ class DatabaseInitResult {
     if (_isDatabaseLocked(lower, osErrCode)) {
       return build(
         status: DatabaseStatus.accessDenied,
-        message:
-            'Το αρχείο της βάσης δεδομένων είναι κλειδωμένο από άλλη διεργασία ή δεν ολοκληρώθηκε προηγούμενη λειτουργία εγγραφής (SQLite: database is locked / busy).',
-        details:
-            'Κλείστε άλλα αντίγραφα της εφαρμογής ή προγράμματα που ανοίγουν το ίδιο αρχείο .db και δοκιμάστε ξανά.',
+        message: 'Το αρχείο της βάσης δεδομένων είναι κλειδωμένο από άλλη διεργασία ή δεν ολοκληρώθηκε προηγούμενη λειτουργία εγγραφής (SQLite: database is locked / busy).',
+        details: 'Κλείστε άλλα αντίγραφα της εφαρμογής ή προγράμματα που ανοίγουν το ίδιο αρχείο .db και δοκιμάστε ξανά.',
         recoveryKind: DatabaseInitRecoveryKind.locked,
       );
     }
@@ -237,10 +235,8 @@ class DatabaseInitResult {
     if (_isDiskFull(lower, osErrCode)) {
       return build(
         status: DatabaseStatus.accessDenied,
-        message:
-            'Ο δίσκος είναι γεμάτος· δεν υπάρχει επαρκής ελεύθερος χώρος για εγγραφή (συμπεριλαμβανομένης της βάσης SQLite).',
-        details:
-            'Αδειάστε χώρο στον δίσκο όπου βρίσκεται το αρχείο βάσης και επαναλάβετε.',
+        message: 'Ο δίσκος είναι γεμάτος· δεν υπάρχει επαρκής ελεύθερος χώρος για εγγραφή (συμπεριλαμβανομένης της βάσης SQLite).',
+        details: 'Αδειάστε χώρο στον δίσκο όπου βρίσκεται το αρχείο βάσης και επαναλάβετε.',
       );
     }
 
@@ -262,10 +258,8 @@ class DatabaseInitResult {
           lower.contains('sharing violation')) {
         return build(
           status: DatabaseStatus.accessDenied,
-          message:
-              'Το αρχείο χρησιμοποιείται ή είναι κλειδωμένο από άλλο πρόγραμμα (κοινή χρήση αρχείου Windows).',
-          details:
-              'Κλείστε άλλες εφαρμογές που μπορεί να κρατούν ανοιχτό το αρχείο βάσης.',
+          message: 'Το αρχείο χρησιμοποιείται ή είναι κλειδωμένο από άλλο πρόγραμμα (κοινή χρήση αρχείου Windows).',
+          details: 'Κλείστε άλλες εφαρμογές που μπορεί να κρατούν ανοιχτό το αρχείο βάσης.',
           recoveryKind: DatabaseInitRecoveryKind.locked,
         );
       }
@@ -276,10 +270,8 @@ class DatabaseInitResult {
         lower.contains('read only database')) {
       return build(
         status: DatabaseStatus.accessDenied,
-        message:
-            'Η βάση είναι ανοιχτή μόνο για ανάγνωση· δεν επιτρέπεται εγγραφή (SQLite read-only).',
-        details:
-            'Ελέγξτε αν το αρχείο .db έχει χαρακτηριστικό «μόνο ανάγνωση», αν βρίσκεται σε μέσο μόνο ανάγνωσης ή αν η διαδρομή δικτύου δεν επιτρέπει εγγραφή.',
+        message: 'Η βάση είναι ανοιχτή μόνο για ανάγνωση· δεν επιτρέπεται εγγραφή (SQLite read-only).',
+        details: 'Ελέγξτε αν το αρχείο .db έχει χαρακτηριστικό «μόνο ανάγνωση», αν βρίσκεται σε μέσο μόνο ανάγνωσης ή αν η διαδρομή δικτύου δεν επιτρέπει εγγραφή.',
       );
     }
 
@@ -288,10 +280,8 @@ class DatabaseInitResult {
         lower.contains('no route to host')) {
       return build(
         status: DatabaseStatus.applicationError,
-        message:
-            'Αποτυχία δικτυακής σύνδεσης: ο προορισμός δεν είναι προσβάσιμος (host / δίκτυο μη διαθέσιμο).',
-        details:
-            'Αν χρησιμοποιείτε VNC ή απομακρυσμένη σύνδεση, ελέγξτε IP, τείχος προστασίας και ότι η υπηρεσία τρέχει.',
+        message: 'Αποτυχία δικτυακής σύνδεσης: ο προορισμός δεν είναι προσβάσιμος (host / δίκτυο μη διαθέσιμο).',
+        details: 'Αν χρησιμοποιείτε VNC ή απομακρυσμένη σύνδεση, ελέγξτε IP, τείχος προστασίας και ότι η υπηρεσία τρέχει.',
       );
     }
 
@@ -299,10 +289,8 @@ class DatabaseInitResult {
         (lower.contains('connection reset') && lower.contains('socket'))) {
       return build(
         status: DatabaseStatus.applicationError,
-        message:
-            'Η σύνδεση απορρίφθηκε ή επανεκινήθηκε από τον απομακρυσμένο υπολογιστή (connection refused / reset).',
-        details:
-            'Ελέγξτε ότι ο διακομιστής / το εργαλείο απομακρυσμένης πρόσβασης ακούει στη σωστή θύρα και διεύθυνση.',
+        message: 'Η σύνδεση απορρίφθηκε ή επανεκινήθηκε από τον απομακρυσμένο υπολογιστή (connection refused / reset).',
+        details: 'Ελέγξτε ότι ο διακομιστής / το εργαλείο απομακρυσμένης πρόσβασης ακούει στη σωστή θύρα και διεύθυνση.',
       );
     }
 
@@ -312,8 +300,7 @@ class DatabaseInitResult {
             lower.contains('unable'))) {
       return build(
         status: DatabaseStatus.applicationError,
-        message:
-            'Σφάλμα σύνδεσης VNC ή απομακρυσμένης επιφάνειας: αποτυχία κατά τη σύνδεση ή την εκτέλεση.',
+        message: 'Σφάλμα σύνδεσης VNC ή απομακρυσμένης επιφάνειας: αποτυχία κατά τη σύνδεση ή την εκτέλεση.',
         details:
             'Δείτε το αρχικό μήνυμα παρακάτω για λεπτομέρειες από το εργαλείο.',
       );
@@ -323,10 +310,8 @@ class DatabaseInitResult {
         lower.contains('hwnd') && lower.contains('window')) {
       return build(
         status: DatabaseStatus.applicationError,
-        message:
-            'Σφάλμα διαχείρισης παραθύρου (window_manager / επιφάνεια εργασίας Windows).',
-        details:
-            'Πιθανό πρόβλημα με το παράθυρο της εφαρμογής. Δοκιμάστε επανεκκίνηση της εφαρμογής ή ενημέρωση προγραμμάτων οδήγησης γραφικών.',
+        message: 'Σφάλμα διαχείρισης παραθύρου (window_manager / επιφάνεια εργασίας Windows).',
+        details: 'Πιθανό πρόβλημα με το παράθυρο της εφαρμογής. Δοκιμάστε επανεκκίνηση της εφαρμογής ή ενημέρωση προγραμμάτων οδήγησης γραφικών.',
       );
     }
 
@@ -359,8 +344,7 @@ class DatabaseInitResult {
         status: DatabaseStatus.corruptedOrInvalid,
         message:
             'Το αρχείο δεν είναι έγκυρη βάση SQLite ή φαίνεται κατεστραμμένο.',
-        details:
-            'Επαληθεύστε ότι επιλέξατε σωστό αρχείο .db και ότι δεν είναι κρυπτογραφημένο/αλλοιωμένο.',
+        details: 'Επαληθεύστε ότι επιλέξατε σωστό αρχείο .db και ότι δεν είναι κρυπτογραφημένο/αλλοιωμένο.',
         recoveryKind: DatabaseInitRecoveryKind.corruptedOrMigration,
       );
     }
@@ -374,8 +358,7 @@ class DatabaseInitResult {
       } else if (DatabaseInitResult._isSqliteLogicErrorCode1(lower)) {
         msg = 'Προέκυψε πρόβλημα κατά την αναβάθμιση της βάσης δεδομένων.';
       } else {
-        msg =
-            'Προέκυψε πρόβλημα κατά την αναβάθμιση του σχήματος της βάσης δεδομένων.';
+        msg = 'Προέκυψε πρόβλημα κατά την αναβάθμιση του σχήματος της βάσης δεδομένων.';
       }
       // Η εντολή SQL που έσκασε ΔΕΝ μπαίνει εδώ: υπάρχει ήδη αυτούσια μέσα
       // στο «Αρχικό μήνυμα σφάλματος», που δείχνουν και οι δύο οθόνες. Ως
@@ -399,8 +382,7 @@ class DatabaseInitResult {
       return build(
         status: DatabaseStatus.fileNotFound,
         message: 'Δεν βρέθηκε το αρχείο βάσης ή η διαδρομή δεν υπάρχει.',
-        details:
-            'Ελέγξτε τις ρυθμίσεις διαδρομής βάσης και ότι το αρχείο δεν μετονομάστηκε ή δεν διαγράφηκε.',
+        details: 'Ελέγξτε τις ρυθμίσεις διαδρομής βάσης και ότι το αρχείο δεν μετονομάστηκε ή δεν διαγράφηκε.',
       );
     }
 
@@ -408,10 +390,8 @@ class DatabaseInitResult {
         (lower.contains('unable to open') && lower.contains('database'))) {
       return build(
         status: DatabaseStatus.accessDenied,
-        message:
-            'Δεν ήταν δυνατό το άνοιγμα του αρχείου βάσης δεδομένων (SQLite unable to open database file).',
-        details:
-            'Συχνά: λάθος διαδρομή, δικαιώματα, κλειδωμένο αρχείο ή δίκτυο μη διαθέσιμο για αρχείο σε share.',
+        message: 'Δεν ήταν δυνατό το άνοιγμα του αρχείου βάσης δεδομένων (SQLite unable to open database file).',
+        details: 'Συχνά: λάθος διαδρομή, δικαιώματα, κλειδωμένο αρχείο ή δίκτυο μη διαθέσιμο για αρχείο σε share.',
       );
     }
 
@@ -420,10 +400,8 @@ class DatabaseInitResult {
         lower.contains('io error')) {
       return build(
         status: DatabaseStatus.accessDenied,
-        message:
-            'Σφάλμα εισόδου/εξόδου δίσκου κατά την πρόσβαση στη βάση (disk I/O).',
-        details:
-            'Ελέγξτε υγεία δίσκου, σύνδεση δικτύου αν η βάση είναι σε UNC και αν το μέσο είναι προσβάσιμο.',
+        message: 'Σφάλμα εισόδου/εξόδου δίσκου κατά την πρόσβαση στη βάση (disk I/O).',
+        details: 'Ελέγξτε υγεία δίσκου, σύνδεση δικτύου αν η βάση είναι σε UNC και αν το μέσο είναι προσβάσιμο.',
       );
     }
 
@@ -433,20 +411,16 @@ class DatabaseInitResult {
         osErrCode == 5) {
       return build(
         status: DatabaseStatus.accessDenied,
-        message:
-            'Άρνηση πρόσβασης· δεν επιτρέπεται η ζητούμενη λειτουργία στο αρχείο ή τη διαδρομή.',
-        details:
-            'Σε Windows ο κωδικός 5 σημαίνει συνήθως «Access is denied». Ελέγξτε δικαιώματα φακέλου και αν άλλη διεργασία κρατά το αρχείο.',
+        message: 'Άρνηση πρόσβασης· δεν επιτρέπεται η ζητούμενη λειτουργία στο αρχείο ή τη διαδρομή.',
+        details: 'Σε Windows ο κωδικός 5 σημαίνει συνήθως «Access is denied». Ελέγξτε δικαιώματα φακέλου και αν άλλη διεργασία κρατά το αρχείο.',
       );
     }
 
     if (error is TimeoutException || lower.contains('timed out')) {
       return build(
         status: DatabaseStatus.applicationError,
-        message:
-            'Η βάση δεδομένων δεν απάντησε έγκαιρα. Πιθανό προσωρινό πρόβλημα πρόσβασης ή κλειδώματος αρχείου στα Windows.',
-        details:
-            'Κλείστε εντελώς την εφαρμογή και ανοίξτε την ξανά. Αν το πρόβλημα συνεχιστεί, ελέγξτε αν άλλη διεργασία ή υπηρεσία κρατά ανοιχτό το αρχείο .db.',
+        message: 'Η βάση δεδομένων δεν απάντησε έγκαιρα. Πιθανό προσωρινό πρόβλημα πρόσβασης ή κλειδώματος αρχείου στα Windows.',
+        details: 'Κλείστε εντελώς την εφαρμογή και ανοίξτε την ξανά. Αν το πρόβλημα συνεχιστεί, ελέγξτε αν άλλη διεργασία ή υπηρεσία κρατά ανοιχτό το αρχείο .db.',
         recoveryKind: DatabaseInitRecoveryKind.timeout,
       );
     }
@@ -458,8 +432,7 @@ class DatabaseInitResult {
         status: DatabaseStatus.applicationError,
         message:
             'Σφάλμα δικτύου (υποδοχή / TCP-IP): ${error.message.isNotEmpty ? error.message : 'αποτυχία σύνδεσης'}$codePart',
-        details:
-            'Ελέγξτε διεύθυνση, θύρα, τείχος προστασίας και διαθεσιμότητα του απομακρυσμένου host.',
+        details: 'Ελέγξτε διεύθυνση, θύρα, τείχος προστασίας και διαθεσιμότητα του απομακρυσμένου host.',
       );
     }
 
@@ -469,16 +442,14 @@ class DatabaseInitResult {
         status: DatabaseStatus.applicationError,
         message:
             'Σφάλμα πρόσβασης στο σύστημα αρχείων${op.isNotEmpty ? ': $op' : ''}.',
-        details:
-            'Η λειτουργία αφορά αρχείο ή φάκελο στο δίσκο ή στο δίκτυο (UNC). Ελέγξτε διαδρομή και δικαιώματα.',
+        details: 'Η λειτουργία αφορά αρχείο ή φάκελο στο δίσκο ή στο δίκτυο (UNC). Ελέγξτε διαδρομή και δικαιώματα.',
       );
     }
 
     if (DatabaseInitResult._isDatabaseLayerException(error)) {
       return build(
         status: DatabaseStatus.applicationError,
-        message:
-            'Προέκυψε πρόβλημα κατά την πρόσβαση ή την ενημέρωση της βάσης δεδομένων (SQLite).',
+        message: 'Προέκυψε πρόβλημα κατά την πρόσβαση ή την ενημέρωση της βάσης δεδομένων (SQLite).',
         details:
             'Ελέγξτε τη διαδρομή στις ρυθμίσεις και τα δικαιώματα. '
             'Αν το αρχείο φαίνεται κατεστραμμένο ή ασύμβατο, δοκιμάστε νέα βάση από τις ρυθμίσεις.',
@@ -496,8 +467,7 @@ class DatabaseInitResult {
         message:
             'Λείπει ή έχει αλλοιωθεί κρίσιμο αρχείο της εφαρμογής$filePart. '
             'Η επανεγκατάσταση της εφαρμογής θα διορθώσει το πρόβλημα.',
-        details:
-            'Μην διαγράφετε αρχεία μέσα στον φάκελο της εφαρμογής· επανεγκαταστήστε την.',
+        details: 'Μην διαγράφετε αρχεία μέσα στον φάκελο της εφαρμογής· επανεγκαταστήστε την.',
         recoveryKind: DatabaseInitRecoveryKind.missingApplicationFile,
       );
     }
@@ -687,9 +657,7 @@ class DatabaseInitResult {
   ]) {
     return DatabaseInitResult(
       status: DatabaseStatus.accessDenied,
-      message:
-          extraMessage ??
-          'Δεν έχετε δικαίωμα ανάγνωσης/εγγραφής του αρχείου της Βάσης Δεδομένων.',
+      message: extraMessage ?? 'Δεν έχετε δικαίωμα ανάγνωσης/εγγραφής του αρχείου της Βάσης Δεδομένων.',
       details: dbPath != null && dbPath.isNotEmpty ? 'Διαδρομή: $dbPath' : null,
       path: dbPath,
     );

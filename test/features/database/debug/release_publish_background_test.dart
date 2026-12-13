@@ -422,7 +422,7 @@ class _GatedPublisherService extends ReleasePublisherService {
   final Future<ReleasePublishResult> Function() writeInstallerResult;
 
   @override
-  Future<ReleasePublishPreview> preparePreview() async =>
+  Future<ReleasePublishPreview> preparePreview({bool major = false}) async =>
       const ReleasePublishPreview(
         currentVersion: '0.23.1',
         currentBuild: 31,

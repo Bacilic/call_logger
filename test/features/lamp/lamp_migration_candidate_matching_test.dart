@@ -105,8 +105,7 @@ void main() {
         expect(
           draft.candidates.any((c) => c.id == userId && c.isExact),
           isTrue,
-          reason:
-              'Ο ακριβής υποψήφιος πρέπει να εμφανίζεται παρά το χαμηλό fuzzy σκορ',
+          reason: 'Ο ακριβής υποψήφιος πρέπει να εμφανίζεται παρά το χαμηλό fuzzy σκορ',
         );
         expect(
           draft.candidates.every(

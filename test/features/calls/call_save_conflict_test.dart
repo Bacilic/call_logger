@@ -44,7 +44,7 @@ void main() {
       expect(conflict.overwriteWarning, contains('8001'));
       expect(
         conflict.overwriteWarning,
-        contains('ΔΕΥΤΕΡΟ'),
+        contains('δεύτερο αίτημα'),
         reason: 'η μη αναστρέψιμη συνέπεια πρέπει να λέγεται ρητά',
       );
     },
@@ -75,8 +75,8 @@ void main() {
     );
 
     expect(conflict.otherRegisteredInLansweeper, isFalse);
-    expect(conflict.headline(now: now), contains('άλλαξε αυτή την κλήση'));
-    expect(conflict.overwriteWarning, isNot(contains('ΔΕΥΤΕΡΟ')));
+    expect(conflict.headline(now: now), contains('τροποποίησε αυτή την κλήση'));
+    expect(conflict.overwriteWarning, isNot(contains('δεύτερο αίτημα')));
   });
 
   test('σβησμένη τιμή μετράει ως αλλαγή', () {

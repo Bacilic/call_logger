@@ -48,7 +48,7 @@ class _TasksRefreshButtonState extends ConsumerState<TasksRefreshButton> {
           'Ανανέωση από τη βάση\n'
           '$freshness\n\n'
           'Σε κοινόχρηστη βάση οι αλλαγές των συναδέλφων έρχονται μόνες τους· '
-          'πατήστε εδώ αν θέλετε να ρωτήσετε τώρα.',
+          'πάτησε εδώ αν θέλεις να ρωτήσεις τώρα.',
       child: IconButton(
         onPressed: _busy ? null : () => runBackgroundTask(_refresh()),
         icon: _busy

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../models/operator_presence.dart';
 import '../utils/future_stamp_reference.dart';
+import 'legacy_app_schema_versions.dart';
 
 /// Το ίχνος «τρέχω τώρα» μιας εκτέλεσης της εφαρμογής.
 ///
@@ -33,6 +34,8 @@ class SessionLivenessMark {
     this.operatorName,
     this.lastDatabaseContact,
     this.databaseConnectionDead = false,
+    this.readsSchemaUpTo,
+    this.stoppedAtStartupError = false,
   });
 
   final String station;
@@ -100,6 +103,43 @@ class SessionLivenessMark {
   /// νεκρή σύνδεση, ενώ των υπολοίπων βλέπει πιασμένη βάση.
   final bool databaseConnectionDead;
 
+  /// Μέχρι ποια έκδοση βάσης διαβάζει αυτή η εκτέλεση.
+  ///
+  /// Χωρίς αυτό, μια εφαρμογή που έμεινε στην οθόνη σφάλματος επειδή η βάση
+  /// είναι ήδη νεότερη από όσο διαβάζει φαινόταν ως «κρατά τη βάση», και
+  /// απαγόρευε την αναβάθμιση στη νεότερη που θα την ξεμπλόκαρε (περιστατικό
+  /// 09/12/2026). `null` σε ίχνος παλαιότερης έκδοσης· τότε απαντά ο αριθμός
+  /// της έκδοσης ([readableSchemaVersion]).
+  final int? readsSchemaUpTo;
+
+  /// Έμεινε η εκτέλεση στην οθόνη σφάλματος εκκίνησης;
+  ///
+  /// Εκεί η εφαρμογή δεν φτάνει ποτέ στο σημείο όπου ακούει αιτήματα
+  /// κλεισίματος. Χωρίς τη δήλωση, ο συνάδελφος διάβαζε «ξεκινά ακόμη — σε
+  /// λίγα δευτερόλεπτα θα μπορεί να λάβει αίτημα» για μια εφαρμογή που δεν θα
+  /// το λάβει ποτέ (περιστατικό 09/12/2026).
+  final bool stoppedAtStartupError;
+
+  /// Ξέρει η έκδοση αυτής της εκτέλεσης να λαμβάνει αιτήματα κλεισίματος;
+  /// `null` όταν ο αριθμός έκδοσης δεν διαβάζεται.
+  bool? get versionSupportsShutdownRequests =>
+      versionHasShutdownRequests(version);
+
+  /// Μέχρι ποια έκδοση βάσης διαβάζει η εκτέλεση, όσο μπορεί να ειπωθεί.
+  /// Εφαρμογή πριν από την 1.0: καμία της νέας αρίθμησης, ό,τι κι αν
+  /// δήλωσε (το δικό της «84» μετρά με την παλιά). Αλλιώς ό,τι δήλωσε.
+  /// `null` όταν δεν ξέρουμε.
+  int? get readableSchemaVersion =>
+      legacyReadableSchemaVersion(version) ?? readsSchemaUpTo;
+
+  /// Είναι η εκτέλεση **ήδη** αποκλεισμένη από αρχείο έκδοσης
+  /// [fileSchemaVersion]; Μόνο όταν το ξέρουμε — η άγνοια απαντά «όχι», όπως
+  /// σε κάθε φρουρό που προστατεύει τον συνάδελφο.
+  bool isAlreadyLockedOutOf(int fileSchemaVersion) {
+    final readable = readableSchemaVersion;
+    return readable != null && readable < fileSchemaVersion;
+  }
+
   /// Το ίδιο ίχνος, ανανεωμένο τη στιγμή [now] με ό,τι ισχύει τώρα.
   SessionLivenessMark seenAt(
     DateTime now, {
@@ -119,6 +159,7 @@ class SessionLivenessMark {
     String? operatorName,
     DateTime? lastDatabaseContact,
     bool? databaseConnectionDead,
+    bool? stoppedAtStartupError,
   }) => SessionLivenessMark(
     station: station,
     version: version,
@@ -132,6 +173,8 @@ class SessionLivenessMark {
     lastDatabaseContact: lastDatabaseContact ?? this.lastDatabaseContact,
     databaseConnectionDead:
         databaseConnectionDead ?? this.databaseConnectionDead,
+    readsSchemaUpTo: readsSchemaUpTo,
+    stoppedAtStartupError: stoppedAtStartupError ?? this.stoppedAtStartupError,
   );
 
   String encode() => jsonEncode({
@@ -146,6 +189,8 @@ class SessionLivenessMark {
     if (lastDatabaseContact != null)
       'lastDatabaseContact': lastDatabaseContact!.toIso8601String(),
     if (databaseConnectionDead) 'databaseConnectionDead': true,
+    if (readsSchemaUpTo != null) 'readsSchemaUpTo': readsSchemaUpTo,
+    if (stoppedAtStartupError) 'stoppedAtStartupError': true,
   });
 
   /// Διαβάζει ίχνος. `null` όταν λείπει, είναι αλλοιωμένο, ή γράφτηκε από
@@ -177,6 +222,11 @@ class SessionLivenessMark {
           decoded['lastDatabaseContact']?.toString() ?? '',
         ),
         databaseConnectionDead: decoded['databaseConnectionDead'] == true,
+        readsSchemaUpTo: switch (decoded['readsSchemaUpTo']) {
+          final int value when value > 0 => value,
+          _ => null,
+        },
+        stoppedAtStartupError: decoded['stoppedAtStartupError'] == true,
       );
     } on FormatException {
       return null;

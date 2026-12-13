@@ -44,9 +44,8 @@ Future<DatabasePickSelection?> pickDatabasePathWithSystemPicker() async {
 Future<DatabasePickSelection?> _pickDatabasePathWithSystemPickerImpl() async {
   // Στοχευμένο αρχικό άνοιγμα: ο φάκελος της τρέχουσας βάσης, όχι η καθολική
   // «τελευταία θέση» των Windows που μολύνεται από άσχετους επιλογείς.
-  final initialDirectory = await const PickerLocationMemory(
-    'database_file',
-  ).initialDirectory(pathHint: await SettingsService().getDatabasePath());
+  final initialDirectory = await const PickerLocationMemory('database_file')
+      .initialDirectory(pathHint: await SettingsService().getDatabasePath());
 
   final fileResult = await FilePicker.pickFile(
     type: FileType.custom,
@@ -85,11 +84,10 @@ Future<DatabasePickSelection?> _pickDatabasePathWithSystemPickerImpl() async {
 }
 
 /// Εκτελεστής ελέγχων αρχικοποίησης (προεπιλογή: [runDatabaseInitChecks]).
-typedef DatabaseInitChecksRunner =
-    Future<DatabaseInitRunnerResult> Function({
-      bool closeConnectionFirst,
-      DatabaseInitProgressNotifier? progressNotifier,
-    });
+typedef DatabaseInitChecksRunner = Future<DatabaseInitRunnerResult> Function({
+  bool closeConnectionFirst,
+  DatabaseInitProgressNotifier? progressNotifier,
+});
 
 /// Κλείσιμο της τρέχουσας σύνδεσης (προεπιλογή: [DatabaseHelper.closeConnection]).
 typedef DatabaseConnectionCloser = Future<void> Function();

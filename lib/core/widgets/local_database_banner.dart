@@ -125,10 +125,8 @@ class _LocalDatabaseBannerState extends ConsumerState<LocalDatabaseBanner> {
   @override
   Widget build(BuildContext context) {
     final returned = ref.watch(localDatabaseNetworkReturnedProvider);
-    final textStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
-      color: Colors.black87,
-      fontWeight: FontWeight.w600,
-    );
+    final textStyle = Theme.of(context).textTheme.labelLarge
+        ?.copyWith(color: Colors.black87, fontWeight: FontWeight.w600);
 
     return Container(
       key: const ValueKey('local_database_banner'),

@@ -325,9 +325,9 @@ class _BulkNotesDialogState extends State<_BulkNotesDialog> {
           ),
           FilledButton(
             onPressed: _canApply
-                ? () => Navigator.of(
-                    context,
-                  ).pop((_append, _controller.text.trim()))
+                ? () =>
+                      Navigator.of(context)
+                          .pop((_append, _controller.text.trim()))
                 : null,
             child: const Text('Συνέχεια'),
           ),

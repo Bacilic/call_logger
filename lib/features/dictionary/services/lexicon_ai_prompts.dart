@@ -43,8 +43,7 @@ const AiPromptProfile kLexiconReviewProfile = AiPromptProfile(
     'verdict': 'ετυμηγορία',
     'suggestion': 'σωστή μορφή',
   },
-  responseBlueprint:
-      '{"results": [{"n": 1, "verdict": "correct", "suggestion": "", "sure": true}]}',
+  responseBlueprint: '{"results": [{"n": 1, "verdict": "correct", "suggestion": "", "sure": true}]}',
   defaultTemplate: kDefaultLexiconReviewPrompt,
 );
 

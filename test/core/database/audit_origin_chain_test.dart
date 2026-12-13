@@ -62,119 +62,108 @@ void main() {
     bool hasTaskOriginSuffix(String? details, int taskId) => (details ?? '')
         .contains(DirectorySupport.auditOriginSuffixFromTask(taskId));
 
-    test(
-      'κλήση με νέο καλούντα + νέο τηλέφωνο: όλες οι παράγωγες έχουν «από κλήση #N»',
-      () async {
-        const phone = '2107778899';
-        const deptName = 'Τμήμα Αλυσίδας';
+    test('κλήση με νέο καλούντα + νέο τηλέφωνο: όλες οι παράγωγες έχουν «από κλήση #N»', () async {
+      const phone = '2107778899';
+      const deptName = 'Τμήμα Αλυσίδας';
 
-        late int callId;
-        await db.transaction((txn) async {
-          callId = await calls.insertCallOnExecutor(
-            txn,
-            CallModel(
-              phoneText: phone,
-              departmentText: deptName,
-              callerText: 'Προσωρινός',
-              issue: 'Δοκιμή αλυσίδας',
-            ),
-            afterCallInserted: (innerTxn, originSuffix) async {
-              final userId = await users.insertUser(
-                firstName: 'Νέος',
-                lastName: 'Καλών',
-                phones: [phone],
-                department: deptName,
-                executor: innerTxn,
-                skipPhonePolicyValidation: true,
-                auditOriginSuffix: originSuffix,
-              );
-              await users.updateAssociationsIfNeeded(
-                userId,
-                phone,
-                'EQ-CHAIN',
-                executor: innerTxn,
-                auditOriginSuffix: originSuffix,
-              );
-            },
-          );
-        });
-
-        final rows = await allAuditRows();
-        expect(rows.length, greaterThan(1));
-
-        final mainCall = rows.firstWhere(
-          (r) => r['action'] == 'ΔΗΜΙΟΥΡΓΙΑ ΚΛΗΣΗΣ',
+      late int callId;
+      await db.transaction((txn) async {
+        callId = await calls.insertCallOnExecutor(
+          txn,
+          CallModel(
+            phoneText: phone,
+            departmentText: deptName,
+            callerText: 'Προσωρινός',
+            issue: 'Δοκιμή αλυσίδας',
+          ),
+          afterCallInserted: (innerTxn, originSuffix) async {
+            final userId = await users.insertUser(
+              firstName: 'Νέος',
+              lastName: 'Καλών',
+              phones: [phone],
+              department: deptName,
+              executor: innerTxn,
+              skipPhonePolicyValidation: true,
+              auditOriginSuffix: originSuffix,
+            );
+            await users.updateAssociationsIfNeeded(
+              userId,
+              phone,
+              'EQ-CHAIN',
+              executor: innerTxn,
+              auditOriginSuffix: originSuffix,
+            );
+          },
         );
-        expect(mainCall['entity_type'], AuditEntityTypes.call);
+      });
+
+      final rows = await allAuditRows();
+      expect(rows.length, greaterThan(1));
+
+      final mainCall = rows.firstWhere(
+        (r) => r['action'] == 'ΔΗΜΙΟΥΡΓΙΑ ΚΛΗΣΗΣ',
+      );
+      expect(mainCall['entity_type'], AuditEntityTypes.call);
+      expect(
+        hasCallOriginSuffix(mainCall['details'] as String?, callId),
+        isFalse,
+      );
+
+      final derivatives = rows.where((r) => r['action'] != 'ΔΗΜΙΟΥΡΓΙΑ ΚΛΗΣΗΣ');
+      expect(derivatives, isNotEmpty);
+      for (final row in derivatives) {
         expect(
-          hasCallOriginSuffix(mainCall['details'] as String?, callId),
-          isFalse,
+          hasCallOriginSuffix(row['details'] as String?, callId),
+          isTrue,
+          reason: 'action=${row['action']} details=${row['details']}',
         );
+      }
+    });
 
-        final derivatives = rows.where(
-          (r) => r['action'] != 'ΔΗΜΙΟΥΡΓΙΑ ΚΛΗΣΗΣ',
+    test('εκκρεμότητα με γρήγορη προσθήκη καλούντα: παράγωγες έχουν «από εκκρεμότητα #N»', () async {
+      final row = await tasks.buildCreateFromCallRow(
+        callId: null,
+        callerName: 'Quick',
+        description: '#quickadd Δοκιμή προέλευσης',
+        callDate: DateTime(2026, 7, 11, 12),
+        origin: 'quick_add',
+      );
+      late int taskId;
+      await db.transaction((txn) async {
+        taskId = await tasks.createFromCallOnExecutor(
+          txn,
+          row: row,
+          afterTaskInserted: (innerTxn, originSuffix) async {
+            await users.insertUser(
+              firstName: 'Γρήγορος',
+              lastName: 'Καλών',
+              phones: ['2108889900'],
+              department: 'Quick Dept',
+              executor: innerTxn,
+              skipPhonePolicyValidation: true,
+              auditOriginSuffix: originSuffix,
+            );
+          },
         );
-        expect(derivatives, isNotEmpty);
-        for (final row in derivatives) {
-          expect(
-            hasCallOriginSuffix(row['details'] as String?, callId),
-            isTrue,
-            reason: 'action=${row['action']} details=${row['details']}',
-          );
-        }
-      },
-    );
+      });
 
-    test(
-      'εκκρεμότητα με γρήγορη προσθήκη καλούντα: παράγωγες έχουν «από εκκρεμότητα #N»',
-      () async {
-        final row = await tasks.buildCreateFromCallRow(
-          callId: null,
-          callerName: 'Quick',
-          description: '#quickadd Δοκιμή προέλευσης',
-          callDate: DateTime(2026, 7, 11, 12),
-          origin: 'quick_add',
-        );
-        late int taskId;
-        await db.transaction((txn) async {
-          taskId = await tasks.createFromCallOnExecutor(
-            txn,
-            row: row,
-            afterTaskInserted: (innerTxn, originSuffix) async {
-              await users.insertUser(
-                firstName: 'Γρήγορος',
-                lastName: 'Καλών',
-                phones: ['2108889900'],
-                department: 'Quick Dept',
-                executor: innerTxn,
-                skipPhonePolicyValidation: true,
-                auditOriginSuffix: originSuffix,
-              );
-            },
-          );
-        });
+      final rows = await allAuditRows();
+      final mainTask = rows.firstWhere(
+        (r) => r['action'] == 'ΔΗΜΙΟΥΡΓΙΑ ΕΚΚΡΕΜΟΤΗΤΑΣ',
+      );
+      expect(
+        hasTaskOriginSuffix(mainTask['details'] as String?, taskId),
+        isFalse,
+      );
 
-        final rows = await allAuditRows();
-        final mainTask = rows.firstWhere(
-          (r) => r['action'] == 'ΔΗΜΙΟΥΡΓΙΑ ΕΚΚΡΕΜΟΤΗΤΑΣ',
-        );
-        expect(
-          hasTaskOriginSuffix(mainTask['details'] as String?, taskId),
-          isFalse,
-        );
-
-        final derivatives = rows.where(
-          (r) => r['action'] != 'ΔΗΜΙΟΥΡΓΙΑ ΕΚΚΡΕΜΟΤΗΤΑΣ',
-        );
-        expect(derivatives, isNotEmpty);
-        for (final row in derivatives) {
-          expect(
-            hasTaskOriginSuffix(row['details'] as String?, taskId),
-            isTrue,
-          );
-        }
-      },
-    );
+      final derivatives = rows.where(
+        (r) => r['action'] != 'ΔΗΜΙΟΥΡΓΙΑ ΕΚΚΡΕΜΟΤΗΤΑΣ',
+      );
+      expect(derivatives, isNotEmpty);
+      for (final row in derivatives) {
+        expect(hasTaskOriginSuffix(row['details'] as String?, taskId), isTrue);
+      }
+    });
 
     test(
       'αυτόνομη επεξεργασία χρήστη από Κατάλογο: χωρίς ένδειξη προέλευσης',
@@ -240,81 +229,66 @@ void main() {
       expect(ids.length, allRows.length);
     });
 
-    test(
-      'deferred stamping: παράγωγες πριν το id κλήσης ενημερώνονται στο τέλος συναλλαγής',
-      () async {
-        const phone = '2103332211';
-        final pending = PendingAuditOriginRows();
-        late int callId;
+    test('deferred stamping: παράγωγες πριν το id κλήσης ενημερώνονται στο τέλος συναλλαγής', () async {
+      const phone = '2103332211';
+      final pending = PendingAuditOriginRows();
+      late int callId;
 
-        await db.transaction((txn) async {
-          final userId = await users.insertUser(
-            firstName: 'Deferred',
-            lastName: 'Origin',
-            phones: [phone],
-            department: 'Deferred Dept',
-            executor: txn,
-            skipPhonePolicyValidation: true,
-          );
-          final rowsBeforeCall = await txn.query(
-            'audit_log',
-            orderBy: 'id ASC',
-          );
-          for (final r in rowsBeforeCall) {
-            pending.track(r['id'] as int?);
-          }
-          await users.updateAssociationsIfNeeded(
-            userId,
-            phone,
-            'EQ-DEF',
-            executor: txn,
-          );
-          final rowsAfterAssoc = await txn.query(
-            'audit_log',
-            orderBy: 'id ASC',
-          );
-          for (final r in rowsAfterAssoc) {
-            pending.track(r['id'] as int?);
-          }
-
-          callId = await calls.insertCallOnExecutor(
-            txn,
-            CallModel(phoneText: phone, issue: 'Deferred stamp'),
-          );
-          await pending.applyOriginSuffix(
-            txn,
-            DirectorySupport.auditOriginSuffixFromCall(callId),
-          );
-        });
-
-        final derivatives = await db.query(
-          'audit_log',
-          where: 'action != ?',
-          whereArgs: ['ΔΗΜΙΟΥΡΓΙΑ ΚΛΗΣΗΣ'],
+      await db.transaction((txn) async {
+        final userId = await users.insertUser(
+          firstName: 'Deferred',
+          lastName: 'Origin',
+          phones: [phone],
+          department: 'Deferred Dept',
+          executor: txn,
+          skipPhonePolicyValidation: true,
         );
-        expect(derivatives, isNotEmpty);
-        for (final row in derivatives) {
-          expect(
-            hasCallOriginSuffix(row['details'] as String?, callId),
-            isTrue,
-          );
+        final rowsBeforeCall = await txn.query('audit_log', orderBy: 'id ASC');
+        for (final r in rowsBeforeCall) {
+          pending.track(r['id'] as int?);
         }
-      },
-    );
-
-    test(
-      'formatter: προέλευση ως διακριτή γραμμή, όχι κολλημένη στο κείμενο λεπτομερειών',
-      () async {
-        const suffix = ' — από κλήση #2818';
-        final row = AuditLogModel(
-          id: 1,
-          action: 'ΔΗΜΙΟΥΡΓΙΑ ΧΡΗΣΤΗ',
-          details: 'users id=3$suffix',
+        await users.updateAssociationsIfNeeded(
+          userId,
+          phone,
+          'EQ-DEF',
+          executor: txn,
         );
-        expect(formatter.originDisplayLine(row), 'Προέλευση: Κλήση #2818');
-        expect(formatter.detailsWithoutOrigin(row), 'users id=3');
-        expect(formatter.summaryLine(row), isNot(contains('από κλήση')));
-      },
-    );
+        final rowsAfterAssoc = await txn.query('audit_log', orderBy: 'id ASC');
+        for (final r in rowsAfterAssoc) {
+          pending.track(r['id'] as int?);
+        }
+
+        callId = await calls.insertCallOnExecutor(
+          txn,
+          CallModel(phoneText: phone, issue: 'Deferred stamp'),
+        );
+        await pending.applyOriginSuffix(
+          txn,
+          DirectorySupport.auditOriginSuffixFromCall(callId),
+        );
+      });
+
+      final derivatives = await db.query(
+        'audit_log',
+        where: 'action != ?',
+        whereArgs: ['ΔΗΜΙΟΥΡΓΙΑ ΚΛΗΣΗΣ'],
+      );
+      expect(derivatives, isNotEmpty);
+      for (final row in derivatives) {
+        expect(hasCallOriginSuffix(row['details'] as String?, callId), isTrue);
+      }
+    });
+
+    test('formatter: προέλευση ως διακριτή γραμμή, όχι κολλημένη στο κείμενο λεπτομερειών', () async {
+      const suffix = ' — από κλήση #2818';
+      final row = AuditLogModel(
+        id: 1,
+        action: 'ΔΗΜΙΟΥΡΓΙΑ ΧΡΗΣΤΗ',
+        details: 'users id=3$suffix',
+      );
+      expect(formatter.originDisplayLine(row), 'Προέλευση: Κλήση #2818');
+      expect(formatter.detailsWithoutOrigin(row), 'users id=3');
+      expect(formatter.summaryLine(row), isNot(contains('από κλήση')));
+    });
   });
 }

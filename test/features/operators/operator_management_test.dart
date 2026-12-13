@@ -2,7 +2,6 @@
 //
 //   flutter test test/features/operators/operator_management_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_repository.dart';
 import 'package:call_logger/core/models/app_permission.dart';
@@ -23,7 +22,7 @@ void main() {
     setUp(() async {
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       // Το Ιστορικό υπάρχει από πολύ πριν την v47: κάθε αλλαγή προφίλ γράφει
       // εκεί, οπότε βάση χωρίς αυτόν τον πίνακα δεν αντιστοιχεί σε τίποτα
       // πραγματικό.
@@ -233,33 +232,30 @@ void main() {
       });
     });
 
-    test(
-      'αποθήκευση χωρίς αναφορά σε δικαιώματα ΔΕΝ σβήνει τα υπάρχοντα',
-      () async {
-        // Σιωπηλή απώλεια: ο διαχειριστής μετονομάζει κάποιον από άλλη οθόνη και
-        // τα δικαιώματά του εξαφανίζονται χωρίς κανένα μήνυμα, χωρίς κανείς να
-        // το προσέξει μέχρι να μπορέσει αυτός κάτι που δεν έπρεπε.
-        final created = await management.create(
-          displayName: 'Βλάσσης',
-          permissionOverrides: {AppPermission.browseDatabase.key: false},
-        );
-        final existing = created.operator!;
+    test('αποθήκευση χωρίς αναφορά σε δικαιώματα ΔΕΝ σβήνει τα υπάρχοντα', () async {
+      // Σιωπηλή απώλεια: ο διαχειριστής μετονομάζει κάποιον από άλλη οθόνη και
+      // τα δικαιώματά του εξαφανίζονται χωρίς κανένα μήνυμα, χωρίς κανείς να
+      // το προσέξει μέχρι να μπορέσει αυτός κάτι που δεν έπρεπε.
+      final created = await management.create(
+        displayName: 'Βλάσσης',
+        permissionOverrides: {AppPermission.browseDatabase.key: false},
+      );
+      final existing = created.operator!;
 
-        final result = await management.save(
-          existing,
-          displayName: 'Βλάσσης Παπαδόπουλος',
-          windowsAccount: null,
-          isAdmin: false,
-          isActive: true,
-        );
+      final result = await management.save(
+        existing,
+        displayName: 'Βλάσσης Παπαδόπουλος',
+        windowsAccount: null,
+        isAdmin: false,
+        isActive: true,
+      );
 
-        expect(result.allowed, isTrue);
-        final stored = await repository.findById(existing.id!);
-        expect(stored!.permissionOverrides, {
-          AppPermission.browseDatabase.key: false,
-        });
-      },
-    );
+      expect(result.allowed, isTrue);
+      final stored = await repository.findById(existing.id!);
+      expect(stored!.permissionOverrides, {
+        AppPermission.browseDatabase.key: false,
+      });
+    });
 
     test('κενός χάρτης δικαιωμάτων σβήνει κανονικά τις παρακάμψεις', () async {
       // Διαφορετικό από το «δεν ασχολήθηκα»: εδώ ο διαχειριστής ξανατίκαρε τα
@@ -283,24 +279,21 @@ void main() {
       expect(stored!.permissionOverrides, isEmpty);
     });
 
-    test(
-      'μετονομασία του δικού μου προφίλ αλλάζει αμέσως τη σφραγίδα',
-      () async {
-        // Αλλιώς το Ιστορικό θα κρατούσε το παλιό όνομα ως την επόμενη εκκίνηση.
-        final me = await seedAdmin(name: 'v.drosos');
-        CurrentOperator.activate(me);
+    test('μετονομασία του δικού μου προφίλ αλλάζει αμέσως τη σφραγίδα', () async {
+      // Αλλιώς το Ιστορικό θα κρατούσε το παλιό όνομα ως την επόμενη εκκίνηση.
+      final me = await seedAdmin(name: 'v.drosos');
+      CurrentOperator.activate(me);
 
-        await management.save(
-          me,
-          displayName: 'Βασίλης Δρόσος',
-          windowsAccount: me.windowsAccount,
-          isAdmin: true,
-          isActive: true,
-        );
+      await management.save(
+        me,
+        displayName: 'Βασίλης Δρόσος',
+        windowsAccount: me.windowsAccount,
+        isAdmin: true,
+        isActive: true,
+      );
 
-        expect(CurrentOperator.auditName, 'Βασίλης Δρόσος');
-      },
-    );
+      expect(CurrentOperator.auditName, 'Βασίλης Δρόσος');
+    });
 
     test(
       'μετονομασία ΑΛΛΟΥ προφίλ δεν αγγίζει τη δική μου ταυτότητα',

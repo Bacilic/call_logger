@@ -14,9 +14,8 @@ final recentCallsProvider = FutureProvider.family<List<CallModel>, int>((
   callerId,
 ) async {
   final db = await DatabaseHelper.instance.database;
-  final maps = await CallsRepository(
-    db,
-  ).getRecentCallsByCallerId(callerId, limit: 3);
+  final maps = await CallsRepository(db)
+      .getRecentCallsByCallerId(callerId, limit: 3);
   return maps.map((m) => CallModel.fromMap(m)).toList();
 });
 
@@ -26,9 +25,8 @@ final recentCallsByEquipmentProvider =
       final code = equipmentCode.trim();
       if (code.isEmpty) return const <CallModel>[];
       final db = await DatabaseHelper.instance.database;
-      final maps = await CallsRepository(
-        db,
-      ).getRecentCallsByEquipmentCode(code, limit: 3);
+      final maps = await CallsRepository(db)
+          .getRecentCallsByEquipmentCode(code, limit: 3);
       return maps.map((m) => CallModel.fromMap(m)).toList();
     });
 

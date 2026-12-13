@@ -72,4 +72,13 @@ class OwnerFilterOption {
 
   final OwnerFilter value;
   final String label;
+
+  /// Το όνομα του [current] όπως το δείχνει το φίλτρο· «Όλοι» όσο οι
+  /// [options] δεν έχουν φορτώσει.
+  static String labelFor(List<OwnerFilterOption> options, OwnerFilter current) {
+    for (final option in options) {
+      if (option.value == current) return option.label;
+    }
+    return 'Όλοι';
+  }
 }

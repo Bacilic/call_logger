@@ -16,8 +16,10 @@ import 'operator_picker_body.dart';
 typedef SelectableProfilesLoader = Future<SelectableProfiles> Function();
 
 /// Δημιουργία και ενεργοποίηση νέου προφίλ — αντικαθίσταται στα τεστ.
-typedef OperatorProfileCreator =
-    Future<Operator> Function(String displayName, bool bindCurrentAccount);
+typedef OperatorProfileCreator = Future<Operator> Function(
+  String displayName,
+  bool bindCurrentAccount,
+);
 
 /// Κάθε πότε ξαναδιαβάζονται τα ίχνη όσο ο διάλογος είναι ανοιχτός.
 ///

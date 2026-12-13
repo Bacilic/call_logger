@@ -11,7 +11,6 @@ import 'package:call_logger/core/database/settings_repository.dart';
 import 'package:call_logger/core/models/operator.dart';
 import 'package:call_logger/core/services/current_operator.dart';
 import 'package:call_logger/features/database/models/database_backup_settings.dart';
-import 'package:call_logger/features/database/services/active_backup_settings.dart';
 import 'package:call_logger/features/database/services/database_exit_backup.dart';
 import 'package:call_logger/features/database/utils/backup_schedule_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,13 +103,6 @@ void main() {
     await db.delete(OperatorSettingsRepository.tableName);
     await db.delete('operator_presence');
     await db.delete('operators');
-    // Η σημαία μετάπτωσης καθαρίζεται ώστε κάθε τεστ να ορίζει μόνο του αν η
-    // επιστροφή στα κοινά έχει ήδη γίνει.
-    await db.delete(
-      'app_settings',
-      where: 'key = ?',
-      whereArgs: [ActiveBackupSettings.migrationMarkerKey],
-    );
 
     for (final entity in Directory(backupDestDir).listSync()) {
       if (entity is File) {
@@ -147,39 +139,36 @@ void main() {
       );
     });
 
-    test(
-      'διπλή παράλληλη κλήση → ένα αρχείο backup και ένα audit επιτυχίας',
-      () async {
-        await _saveBackupSettings(
-          _exitBackupSettings(destinationDirectory: backupDestDir),
-        );
-        await _seedPendingChange();
+    test('διπλή παράλληλη κλήση → ένα αρχείο backup και ένα audit επιτυχίας', () async {
+      await _saveBackupSettings(
+        _exitBackupSettings(destinationDirectory: backupDestDir),
+      );
+      await _seedPendingChange();
 
-        await Future.wait([
-          DatabaseExitBackup.runIfEnabled(),
-          DatabaseExitBackup.runIfEnabled(),
-        ]);
+      await Future.wait([
+        DatabaseExitBackup.runIfEnabled(),
+        DatabaseExitBackup.runIfEnabled(),
+      ]);
 
-        final backupFiles = await _listBackupDbFiles(backupDestDir);
-        expect(
-          backupFiles,
-          hasLength(1),
-          reason:
-              'Δύο ταυτόχρονες κλήσεις exit backup πρέπει να παράγουν ένα αρχείο',
-        );
-        expect(p.basename(backupFiles.single.path), contains(dbBaseName));
+      final backupFiles = await _listBackupDbFiles(backupDestDir);
+      expect(
+        backupFiles,
+        hasLength(1),
+        reason:
+            'Δύο ταυτόχρονες κλήσεις exit backup πρέπει να παράγουν ένα αρχείο',
+      );
+      expect(p.basename(backupFiles.single.path), contains(dbBaseName));
 
-        final audits = await _exitBackupAuditRows();
-        final successAudits = audits
-            .where((r) => r['action'] == 'ΑΝΤΙΓΡΑΦΟ ΑΣΦΑΛΕΙΑΣ ΕΠΙΤΥΧΙΑ')
-            .toList();
-        expect(
-          successAudits,
-          hasLength(1),
-          reason: 'Μία επιτυχής καταγραφή audit για exit backup',
-        );
-      },
-    );
+      final audits = await _exitBackupAuditRows();
+      final successAudits = audits
+          .where((r) => r['action'] == 'ΑΝΤΙΓΡΑΦΟ ΑΣΦΑΛΕΙΑΣ ΕΠΙΤΥΧΙΑ')
+          .toList();
+      expect(
+        successAudits,
+        hasLength(1),
+        reason: 'Μία επιτυχής καταγραφή audit για exit backup',
+      );
+    });
 
     test(
       'αποτυχία backup (ανύπαρκτος φάκελος) δεν αφήνει τη βάση κλειδωμένη',
@@ -263,17 +252,6 @@ void main() {
       createdAt: DateTime(2026, 8, 20),
     );
 
-    Future<void> insertOperatorRow(int id, {bool isAdmin = false}) async {
-      final db = await DatabaseHelper.instance.database;
-      await db.insert('operators', {
-        'id': id,
-        'display_name': 'Χρήστης $id',
-        'is_admin': isAdmin ? 1 : 0,
-        'is_active': 1,
-        'created_at': '2026-08-20T00:00:00.000',
-      });
-    }
-
     Future<String> makeDest(String name) async {
       final dir = p.join(tempRoot.path, name);
       await Directory(dir).create(recursive: true);
@@ -296,52 +274,13 @@ void main() {
 
       expect(await _listBackupDbFiles(dest), hasLength(1));
       final db = await DatabaseHelper.instance.database;
-      final raw = await SettingsRepository(
-        db,
-      ).getSetting(DatabaseBackupSettings.appSettingsKey);
+      final raw = await SettingsRepository(db)
+          .getSetting(DatabaseBackupSettings.appSettingsKey);
       final saved = DatabaseBackupSettings.fromJsonString(raw);
       expect(
         BackupScheduleStatus.normalize(saved.lastBackupStatus),
         BackupScheduleStatus.success,
         reason: 'Μία κοινή κατάσταση — τη βλέπουν όλοι, όχι μόνο όποιος έτρεξε',
-      );
-    });
-
-    test('μεταβατικά: το φρέσκο προσωπικό δέμα του διαχειριστή προωθείται '
-        'στα κοινά πριν από το αντίγραφο', () async {
-      final staleDest = await makeDest('stale_shared_dest');
-      final promotedDest = await makeDest('promoted_dest');
-
-      // Η κοινή θέση κρατά την παγωμένη προ-προφίλ τιμή· το φρέσκο δέμα ζει
-      // ακόμη στο προσωπικό αντίτυπο του διαχειριστή (κατάσταση 0.43).
-      await _saveBackupSettings(
-        _exitBackupSettings(destinationDirectory: staleDest),
-      );
-      await _seedPendingChange();
-      await insertOperatorRow(71, isAdmin: true);
-      final db = await DatabaseHelper.instance.database;
-      await OperatorSettingsRepository(db).setValue(
-        71,
-        DatabaseBackupSettings.appSettingsKey,
-        _exitBackupSettings(destinationDirectory: promotedDest).toJsonString(),
-      );
-      CurrentOperator.activate(operatorWith(id: 71, isAdmin: true));
-
-      await DatabaseExitBackup.runIfEnabled();
-
-      expect(
-        await _listBackupDbFiles(promotedDest),
-        hasLength(1),
-        reason: 'Η μετάπτωση προηγείται: το αντίγραφο πάει στον φρέσκο φάκελο',
-      );
-      expect(await _listBackupDbFiles(staleDest), isEmpty);
-      final raw = await SettingsRepository(
-        db,
-      ).getSetting(DatabaseBackupSettings.appSettingsKey);
-      expect(
-        raw,
-        contains('promoted_dest'),
-        reason: 'Το προωθημένο δέμα έγινε η κοινή αλήθεια',
       );
     });
 

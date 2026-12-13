@@ -1,4 +1,4 @@
-// Unit tests: ανθρώπινη μορφοποίηση διάρκειας εκκρεμότητας.
+// Unit tests: ανθρώπινη μορφοποίηση διάρκειας εκκρεμότητας
 //
 //   flutter test test/features/tasks/task_duration_format_test.dart
 
@@ -22,7 +22,7 @@ void main() {
     test('ημέρες, ώρες και λεπτά', () {
       final from = DateTime(2026, 7, 10, 9, 0);
       final to = from.add(const Duration(days: 2, hours: 5, minutes: 10));
-      expect(durationSince(from, to), '2 μ. 5 ώρες και 10 λεπτά');
+      expect(durationSince(from, to), '2 ημ. 5 ώρες και 10 λεπτά');
     });
 
     test('ελάχιστο 1 λεπτό όταν η διαφορά είναι μηδενική ή αρνητική', () {
@@ -42,7 +42,7 @@ void main() {
       );
       expect(
         durationSince(from, from.add(const Duration(days: 1, hours: 1))),
-        '1 μ. και 1 ώρα',
+        '1 ημ. και 1 ώρα',
       );
     });
   });
@@ -68,14 +68,14 @@ void main() {
       );
     });
 
-    test('«χθες» είναι η προηγούμενη ημερολογιακή μέρα', () {
+    test('«χθες» είναι η προηγούμενη ημερολογιακή ημέρα', () {
       expect(relativeCreatedAtLabel(now, DateTime(2026, 11, 4, 8, 0)), 'χθες');
     });
 
     test('προχθεσινό απόγευμα δεν είναι «χθες» ας έχουν περάσει < 48 ώρες', () {
       expect(
         relativeCreatedAtLabel(now, DateTime(2026, 11, 3, 20, 0)),
-        '2 μέρες πριν',
+        '2 ημέρες πριν',
       );
     });
 
@@ -95,29 +95,29 @@ void main() {
     test('ημέρες και ώρες', () {
       expect(
         twoUnitDuration(const Duration(days: 2, hours: 12)),
-        '2 μέρες και 12 ώρες',
+        '2 ημέρες και 12 ώρες',
       );
     });
 
     test('τα λεπτά στρογγυλοποιούνται στην πλησιέστερη ώρα', () {
       expect(
         twoUnitDuration(const Duration(days: 2, hours: 11, minutes: 45)),
-        '2 μέρες και 12 ώρες',
+        '2 ημέρες και 12 ώρες',
       );
       expect(
         twoUnitDuration(const Duration(days: 2, hours: 12, minutes: 20)),
-        '2 μέρες και 12 ώρες',
+        '2 ημέρες και 12 ώρες',
       );
     });
 
     test('το κρατούμενο ανεβαίνει σε ημέρα αντί για «24 ώρες»', () {
       expect(
         twoUnitDuration(const Duration(days: 2, hours: 23, minutes: 45)),
-        '3 μέρες',
+        '3 ημέρες',
       );
       expect(
         twoUnitDuration(const Duration(hours: 23, minutes: 59, seconds: 40)),
-        '1 μέρα',
+        '1 ημέρα',
       );
     });
 
@@ -156,7 +156,7 @@ void main() {
     test('ενικός όπου χρειάζεται', () {
       expect(
         twoUnitDuration(const Duration(days: 1, hours: 1)),
-        '1 μέρα και 1 ώρα',
+        '1 ημέρα και 1 ώρα',
       );
       expect(
         twoUnitDuration(const Duration(minutes: 1, seconds: 1)),
@@ -165,14 +165,14 @@ void main() {
     });
 
     test('η μηδενική δεύτερη μονάδα παραλείπεται', () {
-      expect(twoUnitDuration(const Duration(days: 3)), '3 μέρες');
+      expect(twoUnitDuration(const Duration(days: 3)), '3 ημέρες');
       expect(twoUnitDuration(const Duration(hours: 4)), '4 ώρες');
     });
 
     test('η αρνητική διάρκεια μετρά το ίδιο απόλυτο διάστημα', () {
       expect(
         twoUnitDuration(const Duration(days: -2, hours: -12)),
-        '2 μέρες και 12 ώρες',
+        '2 ημέρες και 12 ώρες',
       );
     });
   });
@@ -190,7 +190,7 @@ void main() {
     test('λήξη στο παρελθόν', () {
       expect(
         dueRelativeLabel(now, now.subtract(const Duration(days: 2, hours: 12))),
-        'Εκκρεμεί 2 μέρες και 12 ώρες',
+        'Εκκρεμεί 2 ημέρες και 12 ώρες',
       );
     });
 

@@ -43,15 +43,14 @@ Future<UserNoDepartmentWarningChoice?> showUserNoDepartmentWarningDialog(
             child: const Text('Ακύρωση'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(
-              ctx,
-            ).pop(UserNoDepartmentWarningChoice.continueWithoutDepartment),
+            onPressed: () => Navigator.of(ctx)
+                .pop(UserNoDepartmentWarningChoice.continueWithoutDepartment),
             child: const Text('Συνέχεια χωρίς τμήμα'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(
-              ctx,
-            ).pop(UserNoDepartmentWarningChoice.assignToDepartment),
+            onPressed: () =>
+                Navigator.of(ctx)
+                    .pop(UserNoDepartmentWarningChoice.assignToDepartment),
             child: const Text('Εκχώρηση σε τμήμα'),
           ),
         ],

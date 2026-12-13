@@ -106,64 +106,61 @@ void main() {
       );
     }
 
-    test(
-      '(α) τωρινό έλλειμμα: μετά μεταφορές το σκέτο restoreDepartments αφήνει Υ/P/E στο Δ2',
-      () async {
-        final seed = await seedDepartmentWithSharedAssets();
-        final plan = transferAllPlan(
-          deptId: seed.deptId,
-          dept2Id: seed.dept2Id,
-          userId: seed.userId,
-        );
+    test('(α) τωρινό έλλειμμα: μετά μεταφορές το σκέτο restoreDepartments αφήνει Υ/P/E στο Δ2', () async {
+      final seed = await seedDepartmentWithSharedAssets();
+      final plan = transferAllPlan(
+        deptId: seed.deptId,
+        dept2Id: seed.dept2Id,
+        userId: seed.userId,
+      );
 
-        await applyDepartmentDeletionPlansAtomic(db, [plan]);
-        await DepartmentRepository(db).restoreDepartments([seed.deptId]);
+      await applyDepartmentDeletionPlansAtomic(db, [plan]);
+      await DepartmentRepository(db).restoreDepartments([seed.deptId]);
 
-        final deptRow = (await db.query(
-          'departments',
-          where: 'id = ?',
-          whereArgs: [seed.deptId],
-        )).single;
-        expect(deptRow['is_deleted'], 0);
+      final deptRow = (await db.query(
+        'departments',
+        where: 'id = ?',
+        whereArgs: [seed.deptId],
+      )).single;
+      expect(deptRow['is_deleted'], 0);
 
-        final userRow = (await db.query(
-          'users',
-          where: 'id = ?',
-          whereArgs: [seed.userId],
-        )).single;
-        expect(
-          userRow['department_id'],
-          seed.dept2Id,
-          reason: 'το ελλιπές undo δεν επιστρέφει τον υπάλληλο στο Δ',
-        );
+      final userRow = (await db.query(
+        'users',
+        where: 'id = ?',
+        whereArgs: [seed.userId],
+      )).single;
+      expect(
+        userRow['department_id'],
+        seed.dept2Id,
+        reason: 'το ελλιπές undo δεν επιστρέφει τον υπάλληλο στο Δ',
+      );
 
-        final dept2Phone = await db.rawQuery(
-          '''
+      final dept2Phone = await db.rawQuery(
+        '''
           SELECT 1 AS ok FROM department_phones
           WHERE department_id = ? AND phone_id = ?
           LIMIT 1
           ''',
-          [seed.dept2Id, seed.phoneId],
-        );
-        expect(dept2Phone, isNotEmpty);
+        [seed.dept2Id, seed.phoneId],
+      );
+      expect(dept2Phone, isNotEmpty);
 
-        final eqRow = (await db.query(
-          'equipment',
-          where: 'id = ?',
-          whereArgs: [seed.equipmentId],
-        )).single;
-        expect(eqRow['department_id'], seed.dept2Id);
+      final eqRow = (await db.query(
+        'equipment',
+        where: 'id = ?',
+        whereArgs: [seed.equipmentId],
+      )).single;
+      expect(eqRow['department_id'], seed.dept2Id);
 
-        final policy = resolveDepartmentDeletionUndo(
-          deletedDepartmentCount: 1,
-          movedEmployeeCount: 1,
-          movedOrDeletedAssetCount: 2,
-        );
-        // Μετά τη διόρθωση πολιτικής: canOfferUndo true.
-        // Το (α) τεκμηριώνει ότι το σκέτο restoreDepartments δεν αρκεί.
-        expect(policy.canOfferUndo, isTrue);
-      },
-    );
+      final policy = resolveDepartmentDeletionUndo(
+        deletedDepartmentCount: 1,
+        movedEmployeeCount: 1,
+        movedOrDeletedAssetCount: 2,
+      );
+      // Μετά τη διόρθωση πολιτικής: canOfferUndo true.
+      // Το (α) τεκμηριώνει ότι το σκέτο restoreDepartments δεν αρκεί.
+      expect(policy.canOfferUndo, isTrue);
+    });
 
     test('(β) πλήρες undo: Δ ενεργό, Υ/P/E πίσω στο Δ', () async {
       final seed = await seedDepartmentWithSharedAssets();
@@ -332,143 +329,137 @@ void main() {
       },
     );
 
-    test(
-      '(δ) resolveDepartmentDeletionUndo: canOfferUndo true και με μετακινήσεις',
-      () {
-        final result = resolveDepartmentDeletionUndo(
-          deletedDepartmentCount: 1,
-          movedEmployeeCount: 3,
-          movedOrDeletedAssetCount: 5,
-        );
-        expect(result.canOfferUndo, isTrue);
-        expect(
-          result.snackbarMessage,
-          contains('Επαναφέρθηκαν και τα μετακινημένα στοιχεία'),
-        );
-      },
-    );
+    test('(δ) resolveDepartmentDeletionUndo: canOfferUndo true και με μετακινήσεις', () {
+      final result = resolveDepartmentDeletionUndo(
+        deletedDepartmentCount: 1,
+        movedEmployeeCount: 3,
+        movedOrDeletedAssetCount: 5,
+      );
+      expect(result.canOfferUndo, isTrue);
+      expect(
+        result.snackbarMessage,
+        contains('Επαναφέρθηκαν και τα μετακινημένα στοιχεία'),
+      );
+    });
 
-    test(
-      '(ε) μεταφορά σε ΝΕΟ τμήμα: μετά το undo το Δ επανέρχεται και το νέο soft-διαγράφεται',
-      () async {
-        const newDeptName = 'Νέο Τμήμα Προορισμός Undo';
-        final deptId = await insertDepartment('Τμήμα Δ');
-        final userId = await db.insert('users', {
-          'first_name': 'Υπάλληλος',
-          'last_name': 'Υ',
-          'department_id': deptId,
-          'is_deleted': 0,
-        });
-        final phoneId = await db.insert('phones', {
-          'number': '2310333333',
-          'department_id': deptId,
-          'is_deleted': 0,
-        });
-        await db.insert('department_phones', {
-          'department_id': deptId,
-          'phone_id': phoneId,
-        });
-        final equipmentId = await db.insert('equipment', {
-          'code_equipment': 'EQ-DEPT-UNDO',
-          'department_id': deptId,
-          'is_deleted': 0,
-        });
+    test('(ε) μεταφορά σε ΝΕΟ τμήμα: μετά το undo το Δ επανέρχεται και το νέο soft-διαγράφεται', () async {
+      const newDeptName = 'Νέο Τμήμα Προορισμός Undo';
+      final deptId = await insertDepartment('Τμήμα Δ');
+      final userId = await db.insert('users', {
+        'first_name': 'Υπάλληλος',
+        'last_name': 'Υ',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      final phoneId = await db.insert('phones', {
+        'number': '2310333333',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
+      await db.insert('department_phones', {
+        'department_id': deptId,
+        'phone_id': phoneId,
+      });
+      final equipmentId = await db.insert('equipment', {
+        'code_equipment': 'EQ-DEPT-UNDO',
+        'department_id': deptId,
+        'is_deleted': 0,
+      });
 
-        final target = SharedAssetTransferTarget.createNew(newDeptName);
-        final plan = DepartmentDeletionPlan(
-          departmentId: deptId,
-          employeeBatch: DepartmentEmployeeReassignBatch(
-            transfers: {userId: target},
+      final target = SharedAssetTransferTarget.createNew(newDeptName);
+      final plan = DepartmentDeletionPlan(
+        departmentId: deptId,
+        employeeBatch: DepartmentEmployeeReassignBatch(
+          transfers: {userId: target},
+        ),
+        sharedBatch: SharedAssetDisconnectBatchResult(
+          phoneTransfers: {'2310333333': target},
+          equipmentTransfers: {'EQ-DEPT-UNDO': target},
+        ),
+      );
+
+      await applyDepartmentDeletionPlansAtomic(db, [plan]);
+
+      final createdRows = await db.query(
+        'departments',
+        columns: ['id'],
+        where: 'name_key = ? AND COALESCE(is_deleted, 0) = 0',
+        whereArgs: [SearchTextNormalizer.normalizeForSearch(newDeptName)],
+        limit: 1,
+      );
+      expect(createdRows, hasLength(1));
+      final createdDeptId = createdRows.first['id'] as int;
+
+      final record = DepartmentDeletionUndoRecord(
+        deletedDepartmentIds: [deptId],
+        reassignedEmployees: [
+          DepartmentDeletionReassignedEmployee(
+            userId: userId,
+            originalDeletedDeptId: deptId,
           ),
-          sharedBatch: SharedAssetDisconnectBatchResult(
-            phoneTransfers: {'2310333333': target},
-            equipmentTransfers: {'EQ-DEPT-UNDO': target},
+        ],
+        phoneTransfers: [
+          DepartmentDeletionPhoneTransfer(
+            phoneNumber: '2310333333',
+            fromDeletedDeptId: deptId,
+            toTargetDeptId: createdDeptId,
           ),
-        );
+        ],
+        softDeletedPhones: const [],
+        equipmentTransfers: [
+          DepartmentDeletionEquipmentTransfer(
+            code: 'EQ-DEPT-UNDO',
+            deletedDeptId: deptId,
+            toTargetDeptId: createdDeptId,
+          ),
+        ],
+        softDeletedEquipment: const [],
+        createdDepartmentIds: [createdDeptId],
+      );
 
-        await applyDepartmentDeletionPlansAtomic(db, [plan]);
+      await applyDepartmentDeletionUndo(db, record);
 
-        final createdRows = await db.query(
+      expect(
+        (await db.query(
           'departments',
-          columns: ['id'],
-          where: 'name_key = ? AND COALESCE(is_deleted, 0) = 0',
-          whereArgs: [SearchTextNormalizer.normalizeForSearch(newDeptName)],
-          limit: 1,
-        );
-        expect(createdRows, hasLength(1));
-        final createdDeptId = createdRows.first['id'] as int;
-
-        final record = DepartmentDeletionUndoRecord(
-          deletedDepartmentIds: [deptId],
-          reassignedEmployees: [
-            DepartmentDeletionReassignedEmployee(
-              userId: userId,
-              originalDeletedDeptId: deptId,
-            ),
-          ],
-          phoneTransfers: [
-            DepartmentDeletionPhoneTransfer(
-              phoneNumber: '2310333333',
-              fromDeletedDeptId: deptId,
-              toTargetDeptId: createdDeptId,
-            ),
-          ],
-          softDeletedPhones: const [],
-          equipmentTransfers: [
-            DepartmentDeletionEquipmentTransfer(
-              code: 'EQ-DEPT-UNDO',
-              deletedDeptId: deptId,
-              toTargetDeptId: createdDeptId,
-            ),
-          ],
-          softDeletedEquipment: const [],
-          createdDepartmentIds: [createdDeptId],
-        );
-
-        await applyDepartmentDeletionUndo(db, record);
-
-        expect(
-          (await db.query(
-            'departments',
-            where: 'id = ?',
-            whereArgs: [deptId],
-          )).single['is_deleted'],
-          0,
-        );
-        expect(
-          (await db.query(
-            'departments',
-            where: 'id = ?',
-            whereArgs: [createdDeptId],
-          )).single['is_deleted'],
-          1,
-        );
-        expect(
-          (await db.query(
-            'users',
-            where: 'id = ?',
-            whereArgs: [userId],
-          )).single['department_id'],
-          deptId,
-        );
-        expect(
-          (await db.query(
-            'equipment',
-            where: 'id = ?',
-            whereArgs: [equipmentId],
-          )).single['department_id'],
-          deptId,
-        );
-        final phoneOnD = await db.rawQuery(
-          '''
+          where: 'id = ?',
+          whereArgs: [deptId],
+        )).single['is_deleted'],
+        0,
+      );
+      expect(
+        (await db.query(
+          'departments',
+          where: 'id = ?',
+          whereArgs: [createdDeptId],
+        )).single['is_deleted'],
+        1,
+      );
+      expect(
+        (await db.query(
+          'users',
+          where: 'id = ?',
+          whereArgs: [userId],
+        )).single['department_id'],
+        deptId,
+      );
+      expect(
+        (await db.query(
+          'equipment',
+          where: 'id = ?',
+          whereArgs: [equipmentId],
+        )).single['department_id'],
+        deptId,
+      );
+      final phoneOnD = await db.rawQuery(
+        '''
           SELECT 1 AS ok FROM department_phones
           WHERE department_id = ? AND phone_id = ?
           LIMIT 1
           ''',
-          [deptId, phoneId],
-        );
-        expect(phoneOnD, isNotEmpty);
-      },
-    );
+        [deptId, phoneId],
+      );
+      expect(phoneOnD, isNotEmpty);
+    });
   });
 }

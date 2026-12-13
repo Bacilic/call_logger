@@ -122,9 +122,8 @@ void main() {
             sourceDepartmentId: sourceId,
             executor: txn,
           );
-          await DepartmentRepository(
-            db,
-          ).softDeleteDepartments([sourceId], executor: txn);
+          await DepartmentRepository(db)
+              .softDeleteDepartments([sourceId], executor: txn);
         });
 
         final userRows = await db.query(

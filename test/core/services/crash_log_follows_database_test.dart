@@ -97,9 +97,8 @@ void main() {
         startedAt: DateTime.now().subtract(const Duration(minutes: 30)),
         lastSeen: DateTime.now(),
       );
-      await File(
-        p.join(logsOf(secondDatabase), 'session_POPINIO.lock'),
-      ).writeAsString(colleague.encode());
+      await File(p.join(logsOf(secondDatabase), 'session_POPINIO.lock'))
+          .writeAsString(colleague.encode());
 
       // ΠΡΙΝ τη μετακόμιση ο φρουρός ρωτά τον παλιό φάκελο: τυφλός.
       final blind = await otherStationsHoldingDatabase(
@@ -141,9 +140,8 @@ void main() {
         retentionCount: 5,
       );
 
-      final begins = startupRecordsOf(
-        secondDatabase,
-      ).where((r) => r.data['phase'] == 'begin');
+      final begins = startupRecordsOf(secondDatabase)
+          .where((r) => r.data['phase'] == 'begin');
       expect(
         begins,
         hasLength(1),
@@ -161,9 +159,8 @@ void main() {
       );
 
       expect(
-        startupRecordsOf(
-          firstDatabase,
-        ).where((r) => r.data['phase'] == 'moved'),
+        startupRecordsOf(firstDatabase)
+            .where((r) => r.data['phase'] == 'moved'),
         hasLength(1),
         reason:
             'Αλλιώς η συνεδρία φαίνεται εκεί «κλεισμένη ομαλά», ενώ '

@@ -22,14 +22,14 @@ void main() {
     test('τίποτα', () {
       expect(
         quickAddUndoSummary(QuickAddUndoRecord.empty),
-        'Δεν υπήρχε τίποτα να αναιρεθεί.',
+        'Δεν υπάρχει τίποτα προς αναίρεση',
       );
     });
 
     test('μόνο τηλέφωνο', () {
       expect(
         quickAddUndoSummary(const QuickAddUndoRecord(createdPhone: '9999')),
-        'Αναιρέθηκε: διαγράφηκε το τηλέφωνο 9999.',
+        'Αναίρεση: διαγράφηκε το τηλέφωνο 9999',
       );
     });
 
@@ -43,8 +43,8 @@ void main() {
             createdDepartmentName: 'Νέο Τμήμα',
           ),
         ),
-        'Αναιρέθηκε: διαγράφηκαν ο υπάλληλος «Μάντω Δημητρακοπούλου» '
-        'και το τμήμα «Νέο Τμήμα».',
+        'Αναίρεση: διαγράφηκαν ο υπάλληλος «Μάντω Δημητρακοπούλου» '
+        'και το τμήμα «Νέο Τμήμα»',
       );
     });
 
@@ -277,11 +277,12 @@ void main() {
         // Η αναίρεση είναι όλα ή τίποτα: μισή αναίρεση δεν υπάρχει.
         expect(await deletedFlagOfPhone('5555'), 0);
         expect(await deletedFlagOfDepartment('Ακτινολογικό'), 0);
-        expect(summary, startsWith('Η αναίρεση δεν έγινε: '));
+        expect(summary, startsWith('Αποτυχία αναίρεσης: '));
         expect(
           notifier.hasQuickAddUndoOffer,
           isTrue,
-          reason: 'απόφαση Διευθυντή 22/11: δεν σβήστηκε τίποτα, άρα '
+          reason:
+              'απόφαση Διευθυντή 22/11: δεν σβήστηκε τίποτα, άρα '
               'η αναίρεση μένει διαθέσιμη για δεύτερη προσπάθεια',
         );
 

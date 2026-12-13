@@ -8,10 +8,10 @@ abstract final class RemoteParamValidator {
   RemoteParamValidator._();
 
   static const _invalidAnyDeskMessage =
-      'Μη έγκυρος κωδικός AnyDesk — 9–10 ψηφία ή name@namespace.';
-  static const _invalidRdpFileMessage = 'Δώστε διαδρομή αρχείου .rdp.';
+      'Μη έγκυρος κωδικός AnyDesk — απαιτούνται 9–10 ψηφία ή μορφή name@namespace';
+  static const _invalidRdpFileMessage = 'Δώσε τη διαδρομή του αρχείου .rdp';
   static const _invalidHostMessage =
-      'Μη έγκυρη διεύθυνση — δώστε IP ή όνομα υπολογιστή.';
+      'Μη έγκυρη διεύθυνση — δώσε διεύθυνση IP ή όνομα υπολογιστή';
 
   static final RegExp _plainEquipmentCode = RegExp(r'^\d{3,6}$');
 
@@ -80,18 +80,18 @@ abstract final class RemoteParamValidator {
     if (_plainEquipmentCode.hasMatch(normalized)) return null;
 
     if (RegExp(r'\s').hasMatch(trimmed)) {
-      return 'Η διεύθυνση περιέχει κενό — αφαιρέστε το.';
+      return 'Η διεύθυνση περιέχει κενό διάστημα — αφαίρεσέ το';
     }
 
     if (normalized.startsWith('.') ||
         normalized.endsWith('.') ||
         normalized.contains('..')) {
-      return 'Διπλή ή τελική τελεία στη διεύθυνση.';
+      return 'Υπάρχει διπλή τελεία ή τελεία στο τέλος της διεύθυνσης';
     }
 
     final groups = normalized.split('.');
     if (groups.any((g) => g.isEmpty)) {
-      return 'Διπλή ή τελική τελεία στη διεύθυνση.';
+      return 'Υπάρχει διπλή τελεία ή τελεία στο τέλος της διεύθυνσης';
     }
 
     for (final group in groups) {
@@ -99,20 +99,22 @@ abstract final class RemoteParamValidator {
         final ch = String.fromCharCode(rune);
         if (RegExp(r'^\d$').hasMatch(ch)) continue;
         if (ch == 'O' || ch == 'o' || ch == 'Ο' || ch == 'ο') {
-          return 'Περιέχει το γράμμα "Ο" αντί για τον αριθμό 0.';
+          return 'Περιέχει το γράμμα «Ο» αντί για το ψηφίο 0';
         }
-        return 'Μη αποδεκτός χαρακτήρας "$ch" στη διεύθυνση.';
+        return 'Μη αποδεκτός χαρακτήρας «$ch» στη διεύθυνση';
       }
     }
 
     if (groups.length != 4) {
-      return 'Η IP θέλει 4 αριθμούς χωρισμένους με τελείες — βρέθηκαν ${groups.length}.';
+      return 'Η διεύθυνση IP πρέπει να αποτελείται από 4 αριθμούς χωρισμένους '
+          'με τελείες — βρέθηκαν ${groups.length}';
     }
 
     for (final group in groups) {
       final n = int.tryParse(group);
       if (n != null && n > 255) {
-        return 'Το $n ξεπερνά το όριο 255 κάθε τμήματος της IP.';
+        return 'Η τιμή $n υπερβαίνει το όριο των 255 για κάθε τμήμα της '
+            'διεύθυνσης IP';
       }
     }
 

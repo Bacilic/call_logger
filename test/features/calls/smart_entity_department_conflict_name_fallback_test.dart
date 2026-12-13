@@ -114,34 +114,31 @@ void main() {
       },
     );
 
-    test(
-      'β) διαφορετικό κείμενο τμήματος με selectedDepartmentId null → ασυμφωνία',
-      () async {
-        final container = await _containerWithCatalog();
-        addTearDown(container.dispose);
+    test('β) διαφορετικό κείμενο τμήματος με selectedDepartmentId null → ασυμφωνία', () async {
+      final container = await _containerWithCatalog();
+      addTearDown(container.dispose);
 
-        await _loadEditCallWithDepartmentText(
-          container,
-          departmentText: 'Άγνωστο Τμήμα',
-        );
+      await _loadEditCallWithDepartmentText(
+        container,
+        departmentText: 'Άγνωστο Τμήμα',
+      );
 
-        expect(
-          container
-              .read(callSmartEntityProvider)
-              .conflictSeverityFor(SelectorField.department),
-          ConflictSeverity.mismatch,
-          reason: 'Πραγματικά διαφορετικό τμήμα — ασυμφωνία',
-        );
-        // Το μήνυμα ονομάζει το άλλο μέλος του ζεύγους και τη σχέση
-        // που λείπει — όχι πού ανήκει πραγματικά η κάθε οντότητα.
-        expect(
-          container
-              .read(callSmartEntityProvider)
-              .conflictTooltipFor(SelectorField.department),
-          contains('Άγνωστο Τμήμα'),
-        );
-      },
-    );
+      expect(
+        container
+            .read(callSmartEntityProvider)
+            .conflictSeverityFor(SelectorField.department),
+        ConflictSeverity.mismatch,
+        reason: 'Πραγματικά διαφορετικό τμήμα — ασυμφωνία',
+      );
+      // Το μήνυμα ονομάζει το άλλο μέλος του ζεύγους και τη σχέση
+      // που λείπει — όχι πού ανήκει πραγματικά η κάθε οντότητα.
+      expect(
+        container
+            .read(callSmartEntityProvider)
+            .conflictTooltipFor(SelectorField.department),
+        contains('Άγνωστο Τμήμα'),
+      );
+    });
 
     test('γ) selectedDepartmentId δεμένο σε άλλο τμήμα → ασυμφωνία', () async {
       final container = await _containerWithCatalog();
@@ -161,8 +158,7 @@ void main() {
       expect(
         s.conflictSeverityFor(SelectorField.department),
         ConflictSeverity.mismatch,
-        reason:
-            'Δεμένο id διαφορετικού τμήματος — ασυμφωνία ακόμα κι αν υπάρχει κείμενο',
+        reason: 'Δεμένο id διαφορετικού τμήματος — ασυμφωνία ακόμα κι αν υπάρχει κείμενο',
       );
     });
   });

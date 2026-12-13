@@ -18,6 +18,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 void main() {
   group('TasksRepository — διαδρομές εγγραφής', () {
     late TasksRepository repo;
@@ -154,6 +156,33 @@ void main() {
       );
     });
 
+    // Ζωντανός έλεγχος 09/12: η αλλαγή κατηγορίας αποθηκευόταν, αλλά το
+    // Ιστορικό δεν την κατέγραφε — η κατηγορία έλειπε από τα πεδία του.
+    test('updateTask: αλλαγή κατηγορίας αφήνει ίχνος στο Ιστορικό', () async {
+      final id = await repo.createTask(newTask());
+      final stored = Task.fromMap(
+        (await db.query('tasks', where: 'id = ?', whereArgs: [id])).single,
+      );
+      await db.delete('audit_log');
+
+      await repo.updateTask(
+        stored.copyWith(categoryId: 2, categoryText: 'Medico'),
+      );
+
+      final audit = await db.query(
+        'audit_log',
+        where: 'action = ? AND entity_id = ?',
+        whereArgs: ['ΤΡΟΠΟΠΟΙΗΣΗ ΕΚΚΡΕΜΟΤΗΤΑΣ', id],
+      );
+      expect(audit, hasLength(1));
+      expect(
+        decodeJson(
+          audit.single['new_values_json'] as String?,
+        )?['category_text'],
+        'Medico',
+      );
+    });
+
     test('updateTask χωρίς ουσιαστική αλλαγή: κανένα audit-θόρυβος', () async {
       final id = await repo.createTask(newTask());
       final stored = Task.fromMap(
@@ -214,6 +243,8 @@ void main() {
             phoneText: stored.phoneText,
             departmentText: stored.departmentText,
             equipmentText: stored.equipmentText,
+            categoryId: stored.categoryId,
+            categoryText: stored.categoryText,
           ),
         );
 
@@ -250,6 +281,8 @@ void main() {
             phoneText: null,
             departmentText: null,
             equipmentText: null,
+            categoryId: null,
+            categoryText: null,
           ),
         );
 
@@ -275,6 +308,8 @@ void main() {
           phoneText: null,
           departmentText: null,
           equipmentText: null,
+          categoryId: null,
+          categoryText: null,
         );
 
         // Ό,τι δεν ανήκει στη φόρμα μένει ακριβώς όπως ήταν — και ο έλεγχος
@@ -486,11 +521,7 @@ void main() {
         final deletions = await db.query(
           'audit_log',
           where: 'entity_type = ? AND entity_id = ? AND action = ?',
-          whereArgs: [
-            AuditEntityTypes.task,
-            id,
-            DatabaseHelper.auditActionDelete,
-          ],
+          whereArgs: [AuditEntityTypes.task, id, kAuditActionDelete],
         );
         expect(deletions, hasLength(1));
       },

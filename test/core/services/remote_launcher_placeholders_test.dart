@@ -142,24 +142,18 @@ void main() {
         arguments: arguments,
       );
 
-      test(
-        'σήμερα: {TARGET}+{FILE} παράγει ΔΥΟ στοιχεία στη δοκιμή — regression πριν τη διόρθωση',
-        () {
-          final tool = rdpTool(const [
-            RemoteToolArgument(value: '{TARGET}', isActive: true),
-            RemoteToolArgument(value: '{FILE}', isActive: true),
-          ]);
-          final args = RemoteLauncherService.testArgumentList(
-            tool,
-            '10.0.0.55',
-          );
-          expect(
-            args,
-            hasLength(1),
-            reason: 'Με ενεργό {FILE} το {TARGET} πρέπει να παραλείπεται',
-          );
-        },
-      );
+      test('σήμερα: {TARGET}+{FILE} παράγει ΔΥΟ στοιχεία στη δοκιμή — regression πριν τη διόρθωση', () {
+        final tool = rdpTool(const [
+          RemoteToolArgument(value: '{TARGET}', isActive: true),
+          RemoteToolArgument(value: '{FILE}', isActive: true),
+        ]);
+        final args = RemoteLauncherService.testArgumentList(tool, '10.0.0.55');
+        expect(
+          args,
+          hasLength(1),
+          reason: 'Με ενεργό {FILE} το {TARGET} πρέπει να παραλείπεται',
+        );
+      });
 
       test('με {TARGET}+{FILE} η λίστα δοκιμής περιέχει μόνο το αρχείο', () {
         final tool = rdpTool(const [

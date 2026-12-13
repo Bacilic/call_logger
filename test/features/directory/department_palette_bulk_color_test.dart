@@ -32,9 +32,8 @@ void main() {
 
     Future<int> seedDepartment(String name) async {
       final db = await DatabaseHelper.instance.database;
-      final id = await DepartmentRepository(
-        db,
-      ).getOrCreateDepartmentIdByName(name);
+      final id = await DepartmentRepository(db)
+          .getOrCreateDepartmentIdByName(name);
       return id!;
     }
 
@@ -93,25 +92,22 @@ void main() {
       expect((await departmentRow(second))['color'], '#00FF00');
     });
 
-    test(
-      'το όνομα δεν κρίνεται καν — διπλότυπο δεν μπλοκάρει τη βαφή',
-      () async {
-        final id = await seedDepartment('ΤΕΠ');
-        final container = await openScreen();
-        final notifier = container.read(departmentDirectoryProvider.notifier);
+    test('το όνομα δεν κρίνεται καν — διπλότυπο δεν μπλοκάρει τη βαφή', () async {
+      final id = await seedDepartment('ΤΕΠ');
+      final container = await openScreen();
+      final notifier = container.read(departmentDirectoryProvider.notifier);
 
-        // Άλλο τμήμα με το ίδιο όνομα δεν μπορεί να υπάρξει· η μπαγιάτικη εικόνα
-        // όμως μπορεί να κουβαλά όνομα που στο μεταξύ πήρε άλλος. Η βαφή δεν
-        // αγγίζει όνομα, άρα δεν έχει λόγο να σταματήσει.
-        final stale = DepartmentModel(id: id, name: 'Γραμματεία');
-        await seedDepartment('Γραμματεία');
+      // Άλλο τμήμα με το ίδιο όνομα δεν μπορεί να υπάρξει· η μπαγιάτικη εικόνα
+      // όμως μπορεί να κουβαλά όνομα που στο μεταξύ πήρε άλλος. Η βαφή δεν
+      // αγγίζει όνομα, άρα δεν έχει λόγο να σταματήσει.
+      final stale = DepartmentModel(id: id, name: 'Γραμματεία');
+      await seedDepartment('Γραμματεία');
 
-        await notifier.setDepartmentsColor(<DepartmentModel>[stale], '#0000FF');
+      await notifier.setDepartmentsColor(<DepartmentModel>[stale], '#0000FF');
 
-        final row = await departmentRow(id);
-        expect(row['color'], '#0000FF');
-        expect(row['name'], 'ΤΕΠ', reason: 'το όνομα έμεινε ανέπαφο');
-      },
-    );
+      final row = await departmentRow(id);
+      expect(row['color'], '#0000FF');
+      expect(row['name'], 'ΤΕΠ', reason: 'το όνομα έμεινε ανέπαφο');
+    });
   });
 }

@@ -14,9 +14,8 @@ import '../../test_reporter.dart';
 /// καρφωτή λίστα θα έμενε πίσω ακριβώς τη μέρα που θα προστεθεί νέο πεδίο — που
 /// είναι η μέρα που χρειάζεται ο φρουρός.
 Map<String, String> _persistedColumnToProperty() {
-  final source = File(
-    'lib/core/database/calls_repository.dart',
-  ).readAsStringSync();
+  final source = File('lib/core/database/calls_repository.dart')
+      .readAsStringSync();
   final start = source.indexOf('Map<String, dynamic> _callWriteMap(');
   expect(start, greaterThan(-1), reason: 'Ο χάρτης εγγραφής μετακόμισε.');
   final end = source.indexOf('\n  }', start);
@@ -35,9 +34,8 @@ Set<String> _persistedProperties() =>
 
 /// Το μπλοκ που χτίζει την ενημερωμένη κλήση μέσα στην καρτέλα.
 String _editDialogUpdateBlock() {
-  final source = File(
-    'lib/features/history/widgets/call_edit_dialog.dart',
-  ).readAsStringSync();
+  final source = File('lib/features/history/widgets/call_edit_dialog.dart')
+      .readAsStringSync();
   final start = source.indexOf('final updated = CallModel(');
   expect(start, greaterThan(-1), reason: 'Η κατασκευή της κλήσης μετακόμισε.');
   final end = source.indexOf('\n    );', start);
@@ -46,9 +44,8 @@ String _editDialogUpdateBlock() {
 
 /// Οι στήλες που ζητά ρητά το ερώτημα της αναφοράς/ταμπλό.
 Set<String> _dashboardSelectedColumns() {
-  final source = File(
-    'lib/core/database/calls_dashboard_repository.dart',
-  ).readAsStringSync();
+  final source = File('lib/core/database/calls_dashboard_repository.dart')
+      .readAsStringSync();
   final start = source.indexOf('SELECT\n        calls.id,');
   expect(start, greaterThan(-1), reason: 'Το ερώτημα του ταμπλό μετακόμισε.');
   final end = source.indexOf('FROM calls', start);
@@ -111,9 +108,8 @@ void main() {
     // Ο δημιουργός της κλήσης δεν γράφεται ποτέ σε ενημέρωση, άρα ο φρουρός
     // της βάσης δεν τον βλέπει — όμως όσο έλειπε από την καρτέλα, κάθε
     // αποθήκευση ανέφερε ψευδώς «created_by_operator_id: 1 → —».
-    final source = File(
-      'lib/features/calls/models/call_model.dart',
-    ).readAsStringSync();
+    final source = File('lib/features/calls/models/call_model.dart')
+        .readAsStringSync();
     final start = source.indexOf('Map<String, dynamic> toMap()');
     expect(start, greaterThan(-1), reason: 'Το toMap μετακόμισε.');
     final body = source.substring(start, source.indexOf('\n  }', start));

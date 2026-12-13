@@ -101,7 +101,9 @@ void main() {
     ) async {
       await pumpCard(tester, task(callerDeleted: true));
 
-      final hint = tester.widget<Tooltip>(hintFor('Επεξεργασία Χρήστη').first);
+      final hint = tester.widget<Tooltip>(
+        hintFor('Επεξεργασία Υπαλλήλου').first,
+      );
       expect(hint.message, kTaskActionCallerMissingHint);
     });
 
@@ -118,7 +120,7 @@ void main() {
       await pumpCard(tester, task(equipmentDeleted: true));
 
       expect(
-        hintFor('Επεξεργασία Χρήστη'),
+        hintFor('Επεξεργασία Υπαλλήλου'),
         findsNothing,
         reason:
             'Ο υπάλληλος ζει· μια σήμανση εκεί θα έλεγε ψέματα για τρίτη '

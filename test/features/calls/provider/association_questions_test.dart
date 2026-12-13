@@ -17,6 +17,7 @@ import 'package:call_logger/features/directory/models/catalog_validation_rules.d
 import 'package:call_logger/features/directory/models/department_kind.dart';
 import 'package:call_logger/features/directory/models/department_model.dart';
 import 'package:call_logger/features/directory/providers/catalog_validation_provider.dart';
+import 'package:call_logger/features/directory/services/phone_transfer_split.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -140,6 +141,96 @@ void main() {
       );
 
       expect(answer!.phones, isEmpty);
+    });
+  });
+
+  // Σενάριο 04/12: ο Δαμωράκης της DataMed καλεί από το 2534 μιας κλινικής.
+  // Το «+» δεν δίνει το εσωτερικό στην εταιρεία — ούτε με ερώτηση (απόφαση
+  // 12/12/2026) — και το λέει ονομαστικά.
+  group('Το «+» δεν συνδέει εσωτερικό με καλούντα εταιρείας', () {
+    final damorakis = UserModel(
+      id: 1,
+      firstName: 'Αντώνης',
+      lastName: 'Δαμωράκης',
+      departmentId: _kDataMedId,
+    );
+
+    test('νέο 2534 σε καλούντα της DataMed: δεν συνδέεται', () async {
+      final questions = await setUpQuestions(damorakis);
+
+      final answer = await questions.askPhoneAssociation(
+        context: null,
+        phone: '2534',
+        targetDepartmentId: _kDataMedId,
+        editingUserId: 1,
+        userDisplayName: 'Αντώνης Δαμωράκης',
+        targetDepartmentName: 'DataMed',
+      );
+
+      expect(answer.cancelled, isFalse, reason: 'τα υπόλοιπα του «+» γίνονται');
+      expect(answer.phone, isNull);
+      expect(answer.keptOffInternalPhone, '2534');
+    });
+
+    test('ίδιος αριθμός σε τμήμα του νοσοκομείου: συνδέεται', () async {
+      final questions = await setUpQuestions(damorakis);
+
+      final answer = await questions.askPhoneAssociation(
+        context: null,
+        phone: '2534',
+        targetDepartmentId: _kCardiologyId,
+        editingUserId: 1,
+        userDisplayName: 'Αντώνης Δαμωράκης',
+        targetDepartmentName: 'Καρδιολογική',
+      );
+
+      expect(answer.phone, '2534');
+      expect(answer.keptOffInternalPhone, isNull);
+    });
+
+    test('εξωτερικός αριθμός της εταιρείας: συνδέεται κανονικά', () async {
+      final questions = await setUpQuestions(damorakis);
+
+      final answer = await questions.askPhoneAssociation(
+        context: null,
+        phone: '2108056700',
+        targetDepartmentId: _kDataMedId,
+        editingUserId: 1,
+        userDisplayName: 'Αντώνης Δαμωράκης',
+        targetDepartmentName: 'DataMed',
+      );
+
+      expect(answer.phone, '2108056700');
+      expect(answer.keptOffInternalPhone, isNull);
+    });
+
+    test('μετακίνηση σε νέο τμήμα του νοσοκομείου: συνδέεται', () async {
+      final questions = await setUpQuestions(damorakis);
+
+      final answer = await questions.askPhoneAssociation(
+        context: null,
+        phone: '2534',
+        // Το νέο τμήμα δεν έχει ακόμη id: η ερώτηση σύγκρουσης λογαριάζει το
+        // σημερινό, αλλά ο καλών καταλήγει σε τμήμα του νοσοκομείου.
+        targetDepartmentId: _kDataMedId,
+        destinationIsNewDepartment: true,
+        editingUserId: 1,
+        userDisplayName: 'Αντώνης Δαμωράκης',
+        targetDepartmentName: 'Κλινική Χ',
+      );
+
+      expect(answer.phone, '2534');
+    });
+
+    test('το μήνυμα λέει αριθμό, καλούντα και τμήμα', () {
+      expect(
+        internalPhoneNotLinkedMessage(
+          phone: '2534',
+          callerName: 'Αντώνης Δαμωράκης',
+          departmentName: 'DataMed',
+        ),
+        allOf(contains('2534'), contains('Δαμωράκης'), contains('DataMed')),
+      );
     });
   });
 

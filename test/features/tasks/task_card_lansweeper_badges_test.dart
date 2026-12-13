@@ -115,7 +115,10 @@ void main() {
           matching: find.byType(Tooltip),
         ),
       );
-      expect(tooltip.message, contains('δεν έχει καταχωρηθεί ακόμα ως αίτημα'));
+      expect(
+        tooltip.message,
+        contains('δεν έχει καταχωριστεί ακόμη ως αίτημα'),
+      );
       expect(
         tooltip.message,
         isNot(contains('Αν εκείνη')),

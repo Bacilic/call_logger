@@ -41,71 +41,61 @@ void main() {
       'is_deleted': 0,
     };
 
-    test(
-      'atomicity: failure μέσα σε εξωτερική transaction κάνει rollback insertDepartment',
-      () async {
-        const deptName = 'Τμήμα Rollback Δοκιμής';
+    test('atomicity: failure μέσα σε εξωτερική transaction κάνει rollback insertDepartment', () async {
+      const deptName = 'Τμήμα Rollback Δοκιμής';
 
-        await expectLater(
-          db.transaction((txn) async {
-            await departments.insertDepartment(
-              departmentRow(deptName),
-              executor: txn,
-            );
-            throw StateError('προσομοίωση σφάλματος μετά την εγγραφή τμήματος');
-          }),
-          throwsA(isA<StateError>()),
-        );
+      await expectLater(
+        db.transaction((txn) async {
+          await departments.insertDepartment(
+            departmentRow(deptName),
+            executor: txn,
+          );
+          throw StateError('προσομοίωση σφάλματος μετά την εγγραφή τμήματος');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        final rows = await db.query(
-          'departments',
-          where: 'name = ?',
-          whereArgs: [deptName],
-        );
-        expect(rows, isEmpty);
-      },
-    );
+      final rows = await db.query(
+        'departments',
+        where: 'name = ?',
+        whereArgs: [deptName],
+      );
+      expect(rows, isEmpty);
+    });
 
-    test(
-      'atomicity: failure μετά από addDepartmentDirectPhone κάνει rollback τμήματος',
-      () async {
-        const deptName = 'Τμήμα Τηλεφώνου Rollback';
+    test('atomicity: failure μετά από addDepartmentDirectPhone κάνει rollback τμήματος', () async {
+      const deptName = 'Τμήμα Τηλεφώνου Rollback';
 
-        await expectLater(
-          db.transaction((txn) async {
-            final id = await departments.insertDepartment(
-              departmentRow(deptName),
-              executor: txn,
-            );
-            await phones.addDepartmentDirectPhone(
-              id,
-              '2310999888',
-              executor: txn,
-            );
-            throw StateError('προσομοίωση σφάλματος μετά το τηλέφωνο τμήματος');
-          }),
-          throwsA(isA<StateError>()),
-        );
+      await expectLater(
+        db.transaction((txn) async {
+          final id = await departments.insertDepartment(
+            departmentRow(deptName),
+            executor: txn,
+          );
+          await phones.addDepartmentDirectPhone(
+            id,
+            '2310999888',
+            executor: txn,
+          );
+          throw StateError('προσομοίωση σφάλματος μετά το τηλέφωνο τμήματος');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        expect(
-          await db.query(
-            'departments',
-            where: 'name = ?',
-            whereArgs: [deptName],
-          ),
-          isEmpty,
-        );
-        expect(
-          await db.query(
-            'phones',
-            where: 'number = ?',
-            whereArgs: ['2310999888'],
-          ),
-          isEmpty,
-        );
-        expect(await db.query('department_phones'), isEmpty);
-      },
-    );
+      expect(
+        await db.query('departments', where: 'name = ?', whereArgs: [deptName]),
+        isEmpty,
+      );
+      expect(
+        await db.query(
+          'phones',
+          where: 'number = ?',
+          whereArgs: ['2310999888'],
+        ),
+        isEmpty,
+      );
+      expect(await db.query('department_phones'), isEmpty);
+    });
 
     test('ατομικότητα: αποτυχία του Ιστορικού δεν αφήνει εγγραφή χωρίς ίχνος '
         '(updateDepartment χωρίς executor)', () async {
@@ -143,84 +133,71 @@ void main() {
       );
     });
 
-    test(
-      'executor participation: συμμετοχή σε εξωτερική transaction χωρίς nested transaction',
-      () async {
-        const deptName = 'Τμήμα Εξωτερικής Συναλλαγής';
+    test('executor participation: συμμετοχή σε εξωτερική transaction χωρίς nested transaction', () async {
+      const deptName = 'Τμήμα Εξωτερικής Συναλλαγής';
 
-        await db.transaction((txn) async {
-          final id = await departments.insertDepartment(
-            departmentRow(deptName),
-            executor: txn,
-          );
-          await phones.addDepartmentDirectPhone(
-            id,
-            '2310111222',
-            executor: txn,
-          );
-          await departments.updateDepartment(
-            id,
-            {'notes': 'ενημέρωση εντός txn'},
-            executor: txn,
-            expected: null,
-          );
-        });
-
-        final deptRows = await db.query(
-          'departments',
-          where: 'name = ?',
-          whereArgs: [deptName],
-        );
-        expect(deptRows, hasLength(1));
-        expect(deptRows.single['notes'], 'ενημέρωση εντός txn');
-
-        final phoneRows = await db.query(
-          'department_phones',
-          where: 'department_id = ?',
-          whereArgs: [deptRows.single['id']],
-        );
-        expect(phoneRows, hasLength(1));
-      },
-    );
-
-    test(
-      'regression: χωρίς executor insertDepartment / updateDepartment ίδια συμπεριφορά',
-      () async {
+      await db.transaction((txn) async {
         final id = await departments.insertDepartment(
-          departmentRow('Τμήμα Regression'),
+          departmentRow(deptName),
+          executor: txn,
         );
-        expect(id, greaterThan(0));
+        await phones.addDepartmentDirectPhone(id, '2310111222', executor: txn);
+        await departments.updateDepartment(
+          id,
+          {'notes': 'ενημέρωση εντός txn'},
+          executor: txn,
+          expected: null,
+        );
+      });
 
-        final updated = await departments.updateDepartment(id, {
-          'notes': 'σημείωση',
-        }, expected: null);
-        expect(updated, 1);
+      final deptRows = await db.query(
+        'departments',
+        where: 'name = ?',
+        whereArgs: [deptName],
+      );
+      expect(deptRows, hasLength(1));
+      expect(deptRows.single['notes'], 'ενημέρωση εντός txn');
 
-        final row = await db.query(
-          'departments',
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-        expect(row.single['notes'], 'σημείωση');
-      },
-    );
+      final phoneRows = await db.query(
+        'department_phones',
+        where: 'department_id = ?',
+        whereArgs: [deptRows.single['id']],
+      );
+      expect(phoneRows, hasLength(1));
+    });
 
-    test(
-      'regression: getOrCreateDepartmentIdByName χωρίς executor δημιουργεί μία φορά',
-      () async {
-        final first = await departments.getOrCreateDepartmentIdByName(
-          'Τμήμα GetOrCreate',
-          recordAudit: false,
-        );
-        final second = await departments.getOrCreateDepartmentIdByName(
-          'Τμήμα GetOrCreate',
-          recordAudit: false,
-        );
-        expect(first, isNotNull);
-        expect(second, equals(first));
-        expect(await db.query('departments'), hasLength(1));
-      },
-    );
+    test('regression: χωρίς executor insertDepartment / updateDepartment ίδια συμπεριφορά', () async {
+      final id = await departments.insertDepartment(
+        departmentRow('Τμήμα Regression'),
+      );
+      expect(id, greaterThan(0));
+
+      final updated = await departments.updateDepartment(id, {
+        'notes': 'σημείωση',
+      }, expected: null);
+      expect(updated, 1);
+
+      final row = await db.query(
+        'departments',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      expect(row.single['notes'], 'σημείωση');
+    });
+
+    test('regression: getOrCreateDepartmentIdByName χωρίς executor δημιουργεί μία φορά', () async {
+      final first = await departments.getOrCreateDepartmentIdByName(
+        'Τμήμα GetOrCreate',
+        recordAudit: false,
+      );
+      final second = await departments.getOrCreateDepartmentIdByName(
+        'Τμήμα GetOrCreate',
+        recordAudit: false,
+      );
+      expect(first, isNotNull);
+      expect(second, equals(first));
+      expect(await db.query('departments'), hasLength(1));
+    });
 
     test(
       'regression: add/removeDepartmentDirectPhone χωρίς executor',

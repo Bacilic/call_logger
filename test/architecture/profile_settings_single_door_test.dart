@@ -55,9 +55,8 @@ String _relative(File file, Directory projectRoot) =>
     p.relative(file.path, from: projectRoot.path).replaceAll(r'\', '/');
 
 Set<String> _declaredKeys(Directory projectRoot) {
-  final source = File(
-    p.join(projectRoot.path, _catalogPath),
-  ).readAsStringSync();
+  final source = File(p.join(projectRoot.path, _catalogPath))
+      .readAsStringSync();
   final start = source.indexOf('abstract final class ProfileSettingKeys');
   expect(
     start,

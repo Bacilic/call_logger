@@ -65,9 +65,8 @@ void main() {
       ),
     );
 
-    final calls = await CallsDashboardRepository(
-      db,
-    ).getDashboardCalls(const DashboardFilterModel());
+    final calls = await CallsDashboardRepository(db)
+        .getDashboardCalls(const DashboardFilterModel());
 
     expect(calls, hasLength(1));
     final call = calls.single;

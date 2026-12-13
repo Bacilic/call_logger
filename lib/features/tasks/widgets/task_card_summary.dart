@@ -25,6 +25,7 @@ class TaskCardSummary extends StatelessWidget {
       value != null && value.trim().isNotEmpty;
 
   bool get _hasEntityMetadata =>
+      task.categoryLabel != null ||
       _nonEmpty(task.userText) ||
       _nonEmpty(task.phoneText) ||
       _nonEmpty(task.departmentText) ||
@@ -57,13 +58,14 @@ class TaskCardSummary extends StatelessWidget {
     final phone = task.phoneText?.trim();
     final dept = task.departmentText?.trim();
     final equip = task.equipmentText?.trim();
+    final category = task.categoryLabel;
 
     final hasUser = user != null && user.isNotEmpty;
     final hasPhone = phone != null && phone.isNotEmpty;
     final hasDept = dept != null && dept.isNotEmpty;
     final hasEquip = equip != null && equip.isNotEmpty;
 
-    if (!hasUser && !hasPhone && !hasDept && !hasEquip) {
+    if (category == null && !hasUser && !hasPhone && !hasDept && !hasEquip) {
       return const SizedBox.shrink();
     }
 
@@ -93,6 +95,7 @@ class TaskCardSummary extends StatelessWidget {
       spacing: 12.0,
       runSpacing: 4.0,
       children: [
+        if (category != null) row(Icons.label_outline, category),
         if (hasUser)
           row(
             Icons.person_outline,

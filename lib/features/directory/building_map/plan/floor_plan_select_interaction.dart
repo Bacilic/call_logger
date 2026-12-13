@@ -17,6 +17,7 @@ enum _SelectMode {
   label,
   resize,
   wallEnd,
+  openingEnd,
 }
 
 /// Η συμπεριφορά του εργαλείου «Επιλογή» με το ποντίκι:
@@ -33,7 +34,9 @@ enum _SelectMode {
 ///   την απέναντι γωνία ακίνητη·
 /// - σύρσιμο μιας άκρης του μόνου επιλεγμένου τοίχου → αλλαγή μήκους, με την
 ///   άλλη άκρη ακίνητη και την ίδια κλίση (Shift: χωρίς μαγνήτη)· με Ctrl η
-///   άκρη πηγαίνει ελεύθερα και ο τοίχος αλλάζει και κλίση.
+///   άκρη πηγαίνει ελεύθερα και ο τοίχος αλλάζει και κλίση·
+/// - σύρσιμο μιας άκρης της μόνης επιλεγμένης πόρτας → αλλαγή μεγέθους, με
+///   την άλλη άκρη ακίνητη· σε διπλό τοίχο αλλάζουν μαζί και οι δίδυμες.
 ///
 /// Τα αντικείμενα πιάνονται πρώτα, πριν από τα στοιχεία του σχεδίου, και
 /// πιάνονται **και με κλειδωμένο σχέδιο**.
@@ -70,6 +73,7 @@ class FloorPlanSelectInteraction {
   FloorPlanObjectView? _hitObject;
   int _resizeCorner = 0;
   int _wallEnd = 0;
+  int _openingEnd = 0;
   WallEndResize? _wallEndResult;
   FloorPlanSnap? _moveSnap;
   Rect? _rectScreen;
@@ -176,6 +180,32 @@ class FloorPlanSelectInteraction {
   WallEndResize? get wallEndDrag =>
       _mode == _SelectMode.wallEnd ? _wallEndResult : null;
 
+  /// Η πόρτα που αλλάζει μέγεθος από τις άκρες της: μόνο όταν είναι το μόνο
+  /// επιλεγμένο.
+  FloorPlanElement? _resizableOpening() {
+    if (controller.selectedIds.length != 1 ||
+        controller.selectedObjectIds.isNotEmpty ||
+        controller.selectedPlacementIds.isNotEmpty) {
+      return null;
+    }
+    final e = controller.elementById(controller.selectedIds.single);
+    return e?.kind == FloorPlanElementKind.opening ? e : null;
+  }
+
+  /// Οι λαβές μεγέθους στις δύο ορατές άκρες της πόρτας — σε διπλό τοίχο,
+  /// της πόρτας όπως φαίνεται, μαζί με τη δίδυμή της — σε pixel οθόνης· κενό
+  /// όταν η επιλογή δεν είναι μία πόρτα.
+  List<Offset> openingEndHandles(FloorPlanViewTransform view) {
+    final door = _resizableOpening();
+    if (door == null) return const [];
+    final span = openingSpan(door.id, controller.elements);
+    if (span == null) return const [];
+    return [
+      view.toScreen(span.origin + span.dir * span.start),
+      view.toScreen(span.origin + span.dir * span.end),
+    ];
+  }
+
   /// Το έπιπλο που αλλάζει μέγεθος από τις γωνίες του: μόνο όταν είναι το
   /// μόνο επιλεγμένο.
   FloorPlanObjectView? _resizable() {
@@ -241,6 +271,16 @@ class FloorPlanSelectInteraction {
         _wallEnd = i;
         _wallEndResult = null;
         _hit = _resizableWall();
+        return;
+      }
+    }
+
+    final doorEnds = openingEndHandles(view);
+    for (var i = 0; i < doorEnds.length; i++) {
+      if ((doorEnds[i] - screen).distance <= handleRadiusPixels) {
+        _mode = _SelectMode.openingEnd;
+        _openingEnd = i;
+        _hit = _resizableOpening();
         return;
       }
     }
@@ -327,6 +367,15 @@ class FloorPlanSelectInteraction {
             magnetOff: freeAngle,
             free: freeEnd,
             guideEndVisible: onScreen,
+          );
+        }
+      case _SelectMode.openingEnd:
+        final door = _hit;
+        if (door != null) {
+          controller.previewOpeningEnd(
+            door.id,
+            _openingEnd,
+            view.toWorld(screen),
           );
         }
       case _SelectMode.label:
@@ -430,6 +479,12 @@ class FloorPlanSelectInteraction {
         controller.select(_hit!.id);
       case _SelectMode.rotate:
         if (dragged) await controller.commitPreview();
+      case _SelectMode.openingEnd:
+        if (dragged) {
+          await controller.commitOpeningResize();
+        } else {
+          controller.cancelPreview();
+        }
       case _SelectMode.resize:
       case _SelectMode.wallEnd:
         _wallEndResult = null;

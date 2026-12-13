@@ -178,12 +178,7 @@ class EquipmentColumn implements CatalogColumn {
   );
 
   /// Προεπιλεγμένες ορατές στήλες (επιλογή, id, κωδικός, κάτοχος).
-  static final List<EquipmentColumn> defaults = [
-    selection,
-    id,
-    code,
-    owner,
-  ];
+  static final List<EquipmentColumn> defaults = [selection, id, code, owner];
 
   /// Όλες οι διαθέσιμες στήλες για το μενού επιλογής.
   ///

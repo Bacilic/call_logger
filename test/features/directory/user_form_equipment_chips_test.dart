@@ -80,13 +80,7 @@ void main() {
   group('Υπόδειξη chip', () {
     test('δεν επαναλαμβάνει τον κωδικό — τον γράφει ήδη το chip', () {
       final text = userEquipmentChipTooltip(
-        _entry(
-          EquipmentModel(
-            id: 1,
-            code: '3917',
-            location: '1ος - Γραφεία',
-          ),
-        ),
+        _entry(EquipmentModel(id: 1, code: '3917', location: '1ος - Γραφεία')),
       );
 
       expect(text, '1ος - Γραφεία');

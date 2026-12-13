@@ -44,7 +44,7 @@ class CallerQuickAddDialogPrompts implements CallerQuickAddPrompts {
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Σύγκρουση δεδομένων'),
+        title: const Text('Σύγκρουση Δεδομένων'),
         content: Text(message),
         actions: [
           TextButton(
@@ -75,10 +75,10 @@ class CallerQuickAddDialogPrompts implements CallerQuickAddPrompts {
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Αλλαγή κύριου τμήματος'),
+        title: const Text('Αλλαγή Κύριου Τμήματος'),
         content: Text(
           '$who ανήκει στο τμήμα «$currentDepartmentName». '
-          'Να μεταφερθεί στο τμήμα «$newDepartmentName»;',
+          'Θέλεις να μεταφερθεί στο τμήμα «$newDepartmentName»;',
         ),
         actions: [
           TextButton(

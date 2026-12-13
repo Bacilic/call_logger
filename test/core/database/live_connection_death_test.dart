@@ -9,11 +9,23 @@
 //   flutter test test/core/database/live_connection_death_test.dart
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:call_logger/core/database/database_reachability.dart';
+import 'package:call_logger/core/database/database_reconnect.dart';
 import 'package:call_logger/core/database/database_switch_success_notice.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common/sqlite_api.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../test_setup.dart';
+
+/// Η νεκρή σύνδεση του πεδίου, που δεν κλείνει ποτέ.
+class _NeverCloses extends Fake implements Database {
+  @override
+  Future<void> close() => Completer<void>().future;
+}
 
 /// Σύνδεση που απαντά ό,τι της πει το τεστ.
 class _FakeConnection implements DatabaseExecutor {
@@ -238,5 +250,176 @@ void main() {
         DatabaseReachability.busy,
       );
     });
+  });
+
+  // Σενάριο 04/12 (σπίτι): άλλη διεργασία κρατά τη βάση 90''. Η σιωπή επιμένει,
+  // ανάβει η πορτοκαλί «επανεκκινήστε» — και όταν φύγει το κλείδωμα η εφαρμογή
+  // γράφει κανονικά, αλλά η λωρίδα έμενε για πάντα (απόφαση 12/12/2026: ο
+  // φύλακας ξαναρωτά τη σύνδεση κάθε λίγο).
+  group('Η πορτοκαλί λωρίδα λέει την αλήθεια', () {
+    late Directory dir;
+    late String path;
+    late ProviderContainer container;
+    late DatabaseReachabilityNotifier guard;
+    late DateTime clock;
+    var answers = false;
+    late _FakeConnection connection;
+
+    setUpAll(initSqfliteFfiForTests);
+
+    setUp(() async {
+      DatabaseReachabilitySignal.resetForTest();
+      dir = await Directory.systemTemp.createTemp('stale_recheck_test');
+      path = p.join(dir.path, 'vasi.db');
+      final db = await openDatabase(path, singleInstance: false);
+      await db.execute('CREATE TABLE t (id INTEGER PRIMARY KEY)');
+      await db.close();
+
+      answers = false;
+      connection = _FakeConnection(
+        () async => answers
+            ? [
+                {'data_version': 1},
+              ]
+            : throw Exception('disk I/O error (code 1802)'),
+      );
+      clock = DateTime(2026, 12, 4, 10);
+      container = ProviderContainer();
+      guard = container.read(databaseReachabilityProvider.notifier)
+        ..now = (() => clock)
+        ..liveConnection = (() => connection)
+        ..watch(path);
+    });
+
+    tearDown(() async {
+      container.dispose();
+      DatabaseReachabilitySignal.resetForTest();
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+
+    Future<void> silentUntilStale() async {
+      for (
+        var i = 0;
+        i < DatabaseReachabilityNotifier.silentBeatsBeforeStale;
+        i++
+      ) {
+        clock = clock.add(DatabaseReachabilityNotifier.alertInterval);
+        await guard.runCheckForTest();
+      }
+      expect(
+        container.read(databaseReachabilityProvider),
+        DatabaseReachability.staleConnection,
+      );
+    }
+
+    test('η σύνδεση ξαναπαντά: η λωρίδα σβήνει μόνη της', () async {
+      await silentUntilStale();
+
+      answers = true;
+      clock = clock.add(DatabaseReachabilityNotifier.staleRecheckInterval);
+      await guard.runCheckForTest();
+
+      expect(
+        container.read(databaseReachabilityProvider),
+        DatabaseReachability.ok,
+        reason: 'η εφαρμογή γράφει κανονικά — «επανεκκινήστε» θα ήταν ψέμα',
+      );
+    });
+
+    test('πραγματικά νεκρή σύνδεση: η λωρίδα μένει', () async {
+      await silentUntilStale();
+
+      clock = clock.add(DatabaseReachabilityNotifier.staleRecheckInterval);
+      await guard.runCheckForTest();
+
+      expect(
+        container.read(databaseReachabilityProvider),
+        DatabaseReachability.staleConnection,
+      );
+    });
+
+    test('ανάμεσα στους επανελέγχους δεν ρωτά τη σύνδεση', () async {
+      // Κάθε ερώτημα σε νεκρή σύνδεση στοιβάζεται πίσω από την πράξη που
+      // κρέμεται — το πυκνό ρώτημα θα τα μάζευε ανά πέντε δευτερόλεπτα.
+      await silentUntilStale();
+      final before = connection.queries;
+
+      clock = clock.add(DatabaseReachabilityNotifier.alertInterval);
+      await guard.runCheckForTest();
+
+      expect(connection.queries, before);
+    });
+
+    /// Η επανασύνδεση όπως την κάνει η εφαρμογή, πάνω στο αρχείο του τεστ.
+    Future<bool> reconnect({
+      Database? Function()? detach,
+      Duration writeProbeTimeout = const Duration(seconds: 5),
+    }) async {
+      final opened = <Database>[];
+      addTearDown(() async {
+        for (final db in opened) {
+          await db.close();
+        }
+      });
+      return reconnectDatabase(
+        guard,
+        reconnect: DatabaseReconnect(
+          detach: detach ?? () => null,
+          open: () async {
+            final db = await openDatabase(path, singleInstance: false);
+            opened.add(db);
+            return db;
+          },
+          closeTimeout: const Duration(milliseconds: 50),
+          writeProbeTimeout: writeProbeTimeout,
+        ),
+      );
+    }
+
+    test('η επανασύνδεση σβήνει τη λωρίδα χωρίς να περιμένει τον επόμενο '
+        'έλεγχο', () async {
+      await silentUntilStale();
+
+      expect(await reconnect(), isTrue);
+      expect(
+        container.read(databaseReachabilityProvider),
+        DatabaseReachability.ok,
+      );
+    });
+
+    test(
+      'νεκρή σύνδεση που δεν κλείνει δεν εμποδίζει την επανασύνδεση',
+      () async {
+        // Το κλείσιμο στοιβάζεται πίσω από την πράξη που κρέμεται· η αναμονή
+        // του θα κρατούσε τον χειριστή μπροστά σε «Επανασύνδεση…» για πάντα.
+        await silentUntilStale();
+
+        expect(await reconnect(detach: _NeverCloses.new), isTrue);
+      },
+    );
+
+    test(
+      'βάση που δεν δέχεται εγγραφή: αποτυχία, και η λωρίδα μένει',
+      () async {
+        // Η νεκρή σύνδεση μπορεί να κρατά ακόμα το αρχείο (δοκιμή πεδίου
+        // 24/09): η νέα θα διάβαζε, αλλά κάθε αποθήκευση θα αποτύγχανε.
+        await silentUntilStale();
+        final holder = await openDatabase(path, singleInstance: false);
+        await holder.execute('BEGIN EXCLUSIVE');
+        addTearDown(() async {
+          await holder.execute('ROLLBACK');
+          await holder.close();
+        });
+
+        expect(
+          await reconnect(writeProbeTimeout: const Duration(seconds: 2)),
+          isFalse,
+        );
+        expect(
+          container.read(databaseReachabilityProvider),
+          DatabaseReachability.staleConnection,
+        );
+      },
+    );
   });
 }

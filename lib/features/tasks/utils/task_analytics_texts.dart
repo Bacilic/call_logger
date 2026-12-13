@@ -43,7 +43,7 @@ String buildTaskAnalyticsInsight({
       : 'κυρίαρχη προέλευση: '
             '${taskAnalyticsOriginLabel(dominantOrigin.origin)} '
             '(${formatDecimalEl(dominantOrigin.percent, 1)}%)';
-  return 'Το υπόλοιπο εκκρεμοτήτων $trend στην τελευταία ημέρα του εύρους. '
+  return 'Το υπόλοιπο εκκρεμοτήτων $trend την τελευταία ημέρα του εύρους. '
       'Ο δείκτης καθυστερήσεων στις ενεργές εκκρεμότητες είναι '
       '${formatDecimalEl(overdueRateActive, 1)}%, ενώ $originText.';
 }

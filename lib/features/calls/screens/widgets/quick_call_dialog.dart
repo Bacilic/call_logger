@@ -1,4 +1,5 @@
 import '../../../../core/widgets/dialog_snackbar_scope.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -23,7 +24,7 @@ import 'smart_entity_selector_widget.dart';
 
 /// Ο τίτλος της γρήγορης καταγραφής — και στην ερώτηση κλεισίματος της
 /// εφαρμογής, όταν είναι ελαχιστοποιημένη.
-const String kQuickCallDialogTitle = 'Γρήγορη καταγραφή κλήσης';
+const String kQuickCallDialogTitle = 'Γρήγορη Καταγραφή Κλήσης';
 
 /// Πώς έκλεισε ένα άνοιγμα του διαλόγου.
 enum _QuickCallExit {
@@ -133,8 +134,8 @@ class _QuickCallDialogState extends ConsumerState<QuickCallDialog>
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Κλείσιμο γρήγορης καταγραφής'),
-        content: const Text('Ό,τι γράψατε θα χαθεί.'),
+        title: const Text('Κλείσιμο Γρήγορης Καταγραφής'),
+        content: const Text('Ό,τι γράψεις θα χαθεί'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -169,7 +170,7 @@ class _QuickCallDialogState extends ConsumerState<QuickCallDialog>
       if (ok) {
         closeDialogWithSnackBar(
           const SnackBar(
-            content: Text('Κλήση αποθηκεύτηκε (γρήγορη καταγραφή)'),
+            content: Text('Η κλήση αποθηκεύτηκε (γρήγορη καταγραφή)'),
           ),
           result: _QuickCallExit.finished,
         );
@@ -392,8 +393,7 @@ class _SubmitButton extends StatelessWidget {
     return canSubmit
         ? button
         : CompactTooltip(
-            message:
-                'Συμπληρώστε τουλάχιστον ένα τηλέφωνο ή έναν καλούντα και περιγραφή θέματος',
+            message: 'Συμπλήρωσε τουλάχιστον ένα τηλέφωνο ή έναν καλούντα και περιγραφή του θέματος',
             child: button,
           );
   }

@@ -133,8 +133,7 @@ void main() {
       expect(
         textField.style?.color,
         isNot(Colors.transparent),
-        reason:
-            'Το κείμενο δεν πρέπει να είναι διαφανές — ο controller κάνει highlight',
+        reason: 'Το κείμενο δεν πρέπει να είναι διαφανές — ο controller κάνει highlight',
       );
     });
 

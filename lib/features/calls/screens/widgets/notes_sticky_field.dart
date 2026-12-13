@@ -108,9 +108,11 @@ class NotesStickyFieldState extends ConsumerState<NotesStickyField> {
   /// Εκτελεί **αυτό που έδειχνε το κουμπί**, όχι ό,τι ισχύει τη στιγμή που
   /// φτάνει το πάτημα.
   ///
-  /// Η διαφορά δεν είναι θεωρητική: στα Windows το κλικ αφαιρεί πρώτα την
-  /// εστίαση από το πεδίο Λύσης, ο ακροατής εστίασης κλείνει την άδεια ζώνη,
-  /// και μόνο μετά τρέχει αυτός ο χειριστής. Αν ξαναρωτούσε την κατάσταση, θα
+  /// Η διαφορά δεν είναι θεωρητική: στα Windows το κλικ αφαιρούσε πρώτα την
+  /// εστίαση από το πεδίο Λύσης, ο ακροατής εστίασης έκλεινε την άδεια ζώνη,
+  /// και μόνο μετά έτρεχε αυτός ο χειριστής. (Σήμερα το κουμπί ανήκει στα
+  /// πεδία κειμένου και το κλικ δεν κλέβει εστίαση· η φύλαξη μένει, γιατί
+  /// οποιαδήποτε άλλη απώλεια εστίασης φέρνει το ίδιο σενάριο.) Αν ξαναρωτούσε την κατάσταση, θα
   /// έβρισκε «κλειστή» και θα την ξανάνοιγε — ο χρήστης θα πατούσε «✕» και δεν
   /// θα έκλεινε ποτέ. Η ενέργεια έρχεται από το ίδιο το κουμπί, όπως τη
   /// ζωγράφισε το τελευταίο frame.
@@ -522,7 +524,7 @@ class NotesStickyFieldState extends ConsumerState<NotesStickyField> {
                       focusNode: _focusNode,
                       controller: _controller,
                       decoration: const InputDecoration(
-                        hintText: 'Περιγραφή κλήσης...',
+                        hintText: 'Περιγραφή κλήσης…',
                         hintStyle: TextStyle(
                           color: Colors.grey,
                           fontStyle: FontStyle.italic,
@@ -567,7 +569,7 @@ class NotesStickyFieldState extends ConsumerState<NotesStickyField> {
                       focusNode: _solutionFocusNode,
                       controller: _solutionController,
                       decoration: const InputDecoration(
-                        hintText: 'Λύση...',
+                        hintText: 'Λύση…',
                         hintStyle: TextStyle(
                           color: Colors.grey,
                           fontStyle: FontStyle.italic,
@@ -612,14 +614,22 @@ class NotesStickyFieldState extends ConsumerState<NotesStickyField> {
                     children: [
                       const Expanded(child: _StickyPendingToggle()),
                       const SizedBox(width: 4),
-                      _SolutionChip(
-                        action: _solutionChipAction,
-                        active:
-                            _solutionZoneVisible || solution.trim().isNotEmpty,
-                        enabled: _solutionChipEnabled,
-                        onPressed: _onSolutionChipPressed,
-                        onBlocked: _onSolutionChipBlocked,
-                        onHoverChanged: _onSolutionChipHoverChanged,
+                      // Το κουμπί ενεργεί στη θέση του κέρσορα, άρα ανήκει
+                      // στα πεδία κειμένου: στα Windows, χωρίς αυτό, το κλικ
+                      // πάνω του βγάζει πρώτα τον κέρσορα από την Περιγραφή
+                      // και η γραμμή δεν κατεβαίνει (το Ctrl+Enter δεν έχει
+                      // αυτό το πρόβλημα).
+                      TextFieldTapRegion(
+                        child: _SolutionChip(
+                          action: _solutionChipAction,
+                          active:
+                              _solutionZoneVisible ||
+                              solution.trim().isNotEmpty,
+                          enabled: _solutionChipEnabled,
+                          onPressed: _onSolutionChipPressed,
+                          onBlocked: _onSolutionChipBlocked,
+                          onHoverChanged: _onSolutionChipHoverChanged,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       // ΕΝΑΣ μετρητής για όλο το χαρτί: περιγραφή και λύση
@@ -753,10 +763,10 @@ class _SolutionChip extends StatelessWidget {
 
   String get _tooltip => switch (action) {
     SolutionChipAction.open =>
-      'Καταχώρηση λύσης — κατεβαίνει ολόκληρη η γραμμή που γράφεις '
-          '(Ctrl+Enter)',
+      'Καταχώριση λύσης — με Ctrl+Enter μεταφέρεται στη Λύση ολόκληρη η '
+          'γραμμή στην οποία βρίσκεται ο δρομέας',
     SolutionChipAction.close =>
-      'Εξαφάνιση πεδίου καταχώρησης λύσης (Ctrl+Enter)',
+      'Απόκρυψη πεδίου καταχώρισης λύσης (Ctrl+Enter)',
     SolutionChipAction.moveBack => 'Μεταφορά λύσης στις σημειώσεις',
   };
 

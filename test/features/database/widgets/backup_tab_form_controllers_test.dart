@@ -98,21 +98,24 @@ void main() {
       controller.dispose();
     });
 
-    test('κενό πεδίο δεν αποθηκεύεται, αλλά επανέρχεται στην ισχύουσα τιμή', () async {
-      final controller = TextEditingController(text: '   ');
-      var saveCalls = 0;
+    test(
+      'κενό πεδίο δεν αποθηκεύεται, αλλά επανέρχεται στην ισχύουσα τιμή',
+      () async {
+        final controller = TextEditingController(text: '   ');
+        var saveCalls = 0;
 
-      await persistIntField(
-        controller: controller,
-        save: (_) async => saveCalls++,
-        readApplied: () => '7',
-        stillMounted: () => true,
-      );
+        await persistIntField(
+          controller: controller,
+          save: (_) async => saveCalls++,
+          readApplied: () => '7',
+          stillMounted: () => true,
+        );
 
-      expect(saveCalls, 0, reason: 'Το κενό δεν είναι τιμή');
-      expect(controller.text, '7', reason: 'Το πεδίο δεν μένει άδειο');
-      controller.dispose();
-    });
+        expect(saveCalls, 0, reason: 'Το κενό δεν είναι τιμή');
+        expect(controller.text, '7', reason: 'Το πεδίο δεν μένει άδειο');
+        controller.dispose();
+      },
+    );
 
     test('μη αριθμητικό κείμενο δεν αποθηκεύεται', () async {
       final controller = TextEditingController(text: 'επτά');

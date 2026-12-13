@@ -6,9 +6,9 @@ import '../utils/asset_history_labels.dart';
 import '../../features/directory/services/directory_save_conflict.dart';
 import 'audit_service.dart';
 import 'calls_search_index.dart';
-import 'database_helper.dart';
 import 'directory_support.dart';
 import '../utils/display_text_sort.dart';
+import 'audit_action_labels.dart';
 
 /// Persistence εξοπλισμού (`equipment`, `user_equipment`).
 ///
@@ -1102,7 +1102,7 @@ class EquipmentRepository {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionDelete,
+        action: kAuditActionDelete,
         userPerforming: user,
         details: DirectorySupport.mergeAuditDetailLines(
           'equipment id=$id',
@@ -1151,7 +1151,7 @@ class EquipmentRepository {
       );
       await AuditService.log(
         txn,
-        action: DatabaseHelper.auditActionRestore,
+        action: kAuditActionRestore,
         userPerforming: user,
         details: 'equipment id=$id',
         entityType: AuditEntityTypes.equipment,

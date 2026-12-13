@@ -43,7 +43,7 @@ List<String> buildTaskCloseTimingLines({
     final sinceSnooze = durationSince(lastSnooze, effectiveNow);
     lines.add(
       'Τελευταία αναβολή: $snoozeLabel — πριν από $sinceSnooze '
-      '(${snoozeEntries.length} αναβολές συνολικά)',
+      '(${snoozeEntries.length == 1 ? '1 αναβολή' : '${snoozeEntries.length} αναβολές'} συνολικά)',
     );
   }
   return lines;
@@ -92,7 +92,7 @@ class _TaskCloseDialogState extends ConsumerState<_TaskCloseDialog> {
     );
 
     return DraggableDialogShell(
-      title: const Text('Ολοκλήρωση εκκρεμότητας'),
+      title: const Text('Ολοκλήρωση Εκκρεμότητας'),
       builder: (titleHandle) => AlertDialog(
         title: titleHandle,
         // Το οριζόντιο περιθώριο περνά μέσα στο scrollable, ώστε η μπάρα
@@ -122,14 +122,14 @@ class _TaskCloseDialogState extends ConsumerState<_TaskCloseDialog> {
                     controller: _controller,
                     decoration: const InputDecoration(
                       labelText: 'Λύση / Σημειώσεις Κλεισίματος',
-                      hintText: 'Περιγράψτε τη λύση ή σημειώσεις...',
+                      hintText: 'Περίγραψε τη λύση ή γράψε σημειώσεις…',
                       border: OutlineInputBorder(),
                       alignLabelWithHint: true,
                     ),
                     minLines: 4,
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) {
-                        return 'Το πεδίο είναι υποχρεωτικό για το κλείσιμο.';
+                        return 'Το πεδίο είναι υποχρεωτικό για το κλείσιμο';
                       }
                       return null;
                     },
@@ -147,7 +147,7 @@ class _TaskCloseDialogState extends ConsumerState<_TaskCloseDialog> {
           ),
           FilledButton(
             onPressed: _confirm,
-            child: const Text('Κλείσιμο εκκρεμότητας'),
+            child: const Text('Κλείσιμο Εκκρεμότητας'),
           ),
         ],
       ),

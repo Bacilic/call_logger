@@ -4,6 +4,7 @@
 //
 //   flutter test test/features/directory/building_map/plan/widgets/floor_plan_drawing_settings_button_test.dart
 
+import 'package:call_logger/features/directory/building_map/plan/floor_plan_geometry.dart';
 import 'package:call_logger/features/directory/building_map/plan/services/floor_plan_drawing_preferences.dart';
 import 'package:call_logger/features/directory/building_map/plan/widgets/floor_plan_drawing_settings_button.dart';
 import 'package:flutter/material.dart';
@@ -29,9 +30,11 @@ void main() {
 
   final changes = <FloorPlanDrawingAids>[];
   final maxLengths = <double>[];
+  final doorWidths = <double>[];
   setUp(() {
     changes.clear();
     maxLengths.clear();
+    doorWidths.clear();
   });
 
   Future<void> pumpGear(WidgetTester tester) => tester.pumpWidget(
@@ -43,6 +46,8 @@ void main() {
             onChanged: changes.add,
             maxLengthMeters: kFloorPlanDefaultMaxLengthMeters,
             onMaxLengthChanged: maxLengths.add,
+            minDoorWidthCm: kFloorPlanDefaultMinDoorWidthCm,
+            onMinDoorWidthChanged: doorWidths.add,
             layersPerFloor: false,
             onLayersPerFloorChanged: (_) {},
           ),
@@ -86,5 +91,27 @@ void main() {
     await tester.tap(find.text('Αποθήκευση'));
     await tester.pumpAndSettle();
     expect(maxLengths, [200]);
+  });
+
+  testWidgets('ελάχιστο πλάτος πόρτας: αρνητικό, μικρό, τεράστιο ή λέξη δεν '
+      'αποθηκεύονται, τα «80» ναι', (tester) async {
+    await pumpGear(tester);
+    await tester.tap(find.byTooltip('Ρυθμίσεις χάρτη'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ελάχιστο πλάτος πόρτας: 90 εκ.'));
+    await tester.pumpAndSettle();
+
+    for (final wrong in ['-90', '30', '500', 'φαρδιά']) {
+      await tester.enterText(find.byType(TextField), wrong);
+      await tester.tap(find.text('Αποθήκευση'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ελάχιστο πλάτος πόρτας'), findsOneWidget);
+    }
+    expect(doorWidths, isEmpty);
+
+    await tester.enterText(find.byType(TextField), '80');
+    await tester.tap(find.text('Αποθήκευση'));
+    await tester.pumpAndSettle();
+    expect(doorWidths, [80]);
   });
 }

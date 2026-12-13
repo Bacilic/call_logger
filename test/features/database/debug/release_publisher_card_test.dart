@@ -24,6 +24,7 @@ void main() {
   late Directory tempDir;
   late Directory projectRoot;
   String? clipboardText;
+  var clipboardFails = false;
 
   NetworkFolderClassifier fixedKind(NetworkFolderKind kind) {
     return _FixedKindClassifier(kind);
@@ -34,6 +35,12 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
           switch (call.method) {
             case 'Clipboard.setData':
+              if (clipboardFails) {
+                throw PlatformException(
+                  code: 'Clipboard error',
+                  message: 'Unable to open clipboard',
+                );
+              }
               final args = call.arguments as Map<Object?, Object?>;
               clipboardText = args['text'] as String?;
               return null;
@@ -53,6 +60,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     clipboardText = null;
+    clipboardFails = false;
     tempDir = await Directory.systemTemp.createTemp('release_card_');
     projectRoot = Directory(p.join(tempDir.path, 'project'));
     await Directory(p.join(projectRoot.path, 'assets')).create(recursive: true);
@@ -322,6 +330,60 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(publishCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'επιλογή «Νέα μεγάλη έκδοση»: δείχνει 1.0.0 και δημοσιεύει ως μεγάλη',
+    (tester) async {
+      _TrackingPublisherService? service;
+
+      await pumpCard(
+        tester,
+        initialFolder: tempDir.path,
+        serviceFactory: ({required updateFolderPath, onProgress}) {
+          return service = _TrackingPublisherService(
+            projectRoot: projectRoot.path,
+            updateFolderPath: updateFolderPath,
+            onPublish: () {},
+            preview: const ReleasePublishPreview(
+              currentVersion: '0.75.0',
+              currentBuild: 103,
+              nextVersion: '0.76.0',
+              nextBuild: 104,
+              unreleasedEntryCount: 3,
+              hasUnreleasedEntries: true,
+              bumpKind: VersionBumpKind.minor,
+            ),
+          );
+        },
+      );
+      await tester.enterText(
+        find.byKey(const Key('release_update_folder_field')),
+        tempDir.path,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('release_publish_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.textContaining('0.75.0+103 → 0.76.0+104'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('release_confirm_major')));
+      await tester.pump();
+
+      expect(find.textContaining('0.75.0+103 → 1.0.0+104'), findsOneWidget);
+      expect(
+        find.textContaining('Θα δημοσιευτεί ως major → 1.0.0'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('release_confirm_publish')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(service!.lastPublishMajor, isTrue);
     },
   );
 
@@ -876,9 +938,132 @@ void main() {
       tempDir.path,
     );
     expect(clipboardText, expected);
+    expect(find.byKey(const Key('release_copy_major_warning')), findsNothing);
+    expect(find.byKey(const Key('release_copy_cli_copied')), findsOneWidget);
     expect(find.textContaining(expected), findsOneWidget);
     // Το --bump καταργήθηκε: η εντολή δεν το κουβαλά πια.
     expect(clipboardText, isNot(contains('--bump')));
+  });
+
+  group('πρότυπο με --major: προειδοποίηση πριν από την αντιγραφή', () {
+    const majorTemplate =
+        'dart run tool/publish.dart --folder="{folder}" --major';
+
+    Future<void> openWarning(WidgetTester tester) async {
+      await pumpCard(
+        tester,
+        initialFolder: tempDir.path,
+        serviceFactory: ({required updateFolderPath, onProgress}) {
+          return _TrackingPublisherService(
+            projectRoot: projectRoot.path,
+            updateFolderPath: updateFolderPath,
+            onPublish: () {},
+            preview: const ReleasePublishPreview(
+              currentVersion: '3.4.1',
+              currentBuild: 200,
+              nextVersion: '4.0.0',
+              nextBuild: 201,
+              unreleasedEntryCount: 1,
+              hasUnreleasedEntries: true,
+              bumpKind: VersionBumpKind.major,
+            ),
+          );
+        },
+      );
+      await tester.enterText(
+        find.byKey(const Key('release_update_folder_field')),
+        tempDir.path,
+      );
+      await tester.pumpAndSettle();
+      // Μετά το pumpCard: εκείνο ξαναστήνει τις αποθηκευμένες ρυθμίσεις.
+      await SettingsService().catalogs.setPublishCliCommandTemplate(
+        majorTemplate,
+      );
+      await tester.tap(find.byKey(const Key('release_copy_cli_button')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('release_copy_major_warning')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('από 3.χ.χ σε 4.χ.χ'), findsOneWidget);
+    }
+
+    testWidgets('Ακύρωση: τίποτα δεν αντιγράφεται', (tester) async {
+      await openWarning(tester);
+      await tester.tap(find.byKey(const Key('release_copy_major_cancel')));
+      await tester.pumpAndSettle();
+      expect(clipboardText, isNull);
+      expect(find.byKey(const Key('release_copy_cli_copied')), findsNothing);
+    });
+
+    testWidgets('Αντιγραφή: η εντολή με --major μπαίνει στο πρόχειρο', (
+      tester,
+    ) async {
+      await openWarning(tester);
+      await tester.tap(find.byKey(const Key('release_copy_major_copy')));
+      await tester.pumpAndSettle();
+      expect(
+        clipboardText,
+        buildPublishCliCommand(majorTemplate, tempDir.path),
+      );
+      expect(find.byKey(const Key('release_copy_cli_copied')), findsOneWidget);
+    });
+
+    testWidgets('Επεξεργασία: ανοίγει το πρότυπο εντολής, χωρίς αντιγραφή', (
+      tester,
+    ) async {
+      await openWarning(tester);
+      await tester.tap(find.byKey(const Key('release_copy_major_edit')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('release_cli_settings_dialog')),
+        findsOneWidget,
+      );
+      expect(clipboardText, isNull);
+    });
+  });
+
+  testWidgets('αποτυχία αντιγραφής: μήνυμα αποτυχίας και η εντολή στην κάρτα', (
+    tester,
+  ) async {
+    clipboardFails = true;
+    await pumpCard(
+      tester,
+      initialFolder: tempDir.path,
+      serviceFactory: ({required updateFolderPath, onProgress}) {
+        return _TrackingPublisherService(
+          projectRoot: projectRoot.path,
+          updateFolderPath: updateFolderPath,
+          onPublish: () {},
+          preview: const ReleasePublishPreview(
+            currentVersion: '0.23.1',
+            currentBuild: 31,
+            nextVersion: '0.23.2',
+            nextBuild: 32,
+            unreleasedEntryCount: 1,
+            hasUnreleasedEntries: true,
+            bumpKind: VersionBumpKind.patch,
+          ),
+        );
+      },
+    );
+    await tester.enterText(
+      find.byKey(const Key('release_update_folder_field')),
+      tempDir.path,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('release_copy_cli_button')));
+    await tester.pumpAndSettle();
+
+    final expected = buildPublishCliCommand(
+      kDefaultPublishCliCommandTemplate,
+      tempDir.path,
+    );
+    expect(find.byKey(const Key('release_copy_cli_failed')), findsOneWidget);
+    expect(find.byKey(const Key('release_copy_cli_copied')), findsNothing);
+    expect(find.textContaining('Η αντιγραφή απέτυχε'), findsOneWidget);
+    expect(find.textContaining(expected), findsOneWidget);
   });
 
   testWidgets('CLI settings dialog saves and restores default template', (
@@ -1001,11 +1186,16 @@ class _TrackingPublisherService extends ReleasePublisherService {
   final ReleasePublishPreview preview;
   final Future<ReleasePublishResult> Function()? writeInstallerResult;
 
-  @override
-  Future<ReleasePublishPreview> preparePreview() async => preview;
+  /// Τι ζήτησε η τελευταία δημοσίευση: μεγάλη έκδοση ή αυτόματη αύξηση.
+  bool? lastPublishMajor;
 
   @override
-  Future<ReleasePublishResult> publish() async {
+  Future<ReleasePublishPreview> preparePreview({bool major = false}) async =>
+      preview;
+
+  @override
+  Future<ReleasePublishResult> publish({bool major = false}) async {
+    lastPublishMajor = major;
     onPublish();
     return const ReleasePublishResult(status: ReleasePublishStatus.success);
   }

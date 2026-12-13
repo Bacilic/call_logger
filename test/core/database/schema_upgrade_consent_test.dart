@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../helpers/schema_version_test_stamps.dart';
 import '../../test_setup.dart';
 
 Future<Uint8List> _bytes(String path) => File(path).readAsBytes();
@@ -25,7 +26,7 @@ Future<String> _createOldSchemaDb(Directory dir, String name) async {
   final dbPath = p.join(dir.path, name);
   await DatabaseHelper.instance.createNewDatabaseFile(dbPath);
   final db = await openDatabase(dbPath, singleInstance: false);
-  await db.rawQuery('PRAGMA user_version = 30');
+  await db.rawQuery('PRAGMA user_version = $kPreviousSchemaVersion');
   await db.close();
   return dbPath;
 }
@@ -54,35 +55,32 @@ void main() {
     }
   });
 
-  test(
-    'νέα διαδρομή με παλιότερο user_version → schemaUpgradeConsent χωρίς εγγραφή',
-    () async {
-      final dbPath = await _createOldSchemaDb(tempDir, 'old_new_path.db');
-      // Διαφορετική τελευταία διαδρομή → απαιτείται συγκατάθεση.
-      await SettingsService().setLastOpenedDatabasePath(
-        p.join(tempDir.path, 'other.db'),
-      );
+  test('νέα διαδρομή με παλιότερο user_version → schemaUpgradeConsent χωρίς εγγραφή', () async {
+    final dbPath = await _createOldSchemaDb(tempDir, 'old_new_path.db');
+    // Διαφορετική τελευταία διαδρομή → απαιτείται συγκατάθεση.
+    await SettingsService().setLastOpenedDatabasePath(
+      p.join(tempDir.path, 'other.db'),
+    );
 
-      final before = await _bytes(dbPath);
-      final settings = SettingsService();
-      await settings.setDatabasePath(dbPath);
-      await settings.catalogs.setDatabaseOpenTimeoutSeconds(2);
-      await settings.catalogs.setDatabaseOpenMaxAttempts(1);
+    final before = await _bytes(dbPath);
+    final settings = SettingsService();
+    await settings.setDatabasePath(dbPath);
+    await settings.catalogs.setDatabaseOpenTimeoutSeconds(2);
+    await settings.catalogs.setDatabaseOpenMaxAttempts(1);
 
-      final runner = await runDatabaseInitChecks(closeConnectionFirst: true);
-      final after = await _bytes(dbPath);
+    final runner = await runDatabaseInitChecks(closeConnectionFirst: true);
+    final after = await _bytes(dbPath);
 
-      expect(runner.result.isSuccess, isFalse);
-      expect(
-        runner.result.recoveryKind,
-        DatabaseInitRecoveryKind.schemaUpgradeConsent,
-      );
-      expect(after, orderedEquals(before));
-      expect(runner.result.message, contains('ΜΟΝΙΜΑ'));
-      expect(runner.result.message, contains('30'));
-      expect(runner.result.message, contains('$kDatabaseSchemaVersion'));
-    },
-  );
+    expect(runner.result.isSuccess, isFalse);
+    expect(
+      runner.result.recoveryKind,
+      DatabaseInitRecoveryKind.schemaUpgradeConsent,
+    );
+    expect(after, orderedEquals(before));
+    expect(runner.result.message, contains('ΜΟΝΙΜΑ'));
+    expect(runner.result.message, contains('$kPreviousSchemaVersion'));
+    expect(runner.result.message, contains('$kDatabaseSchemaVersion'));
+  }, skip: kSkipUntilPreviousSchemaVersionExists);
 
   test(
     'μετά την καταγραφή συγκατάθεσης το άνοιγμα προχωρά και αναβαθμίζει',
@@ -121,6 +119,7 @@ void main() {
           });
       expect(versionRows.first['user_version'], kDatabaseSchemaVersion);
     },
+    skip: kSkipUntilPreviousSchemaVersionExists,
   );
 
   test(
@@ -150,5 +149,6 @@ void main() {
           });
       expect(versionRows.first['user_version'], kDatabaseSchemaVersion);
     },
+    skip: kSkipUntilPreviousSchemaVersionExists,
   );
 }

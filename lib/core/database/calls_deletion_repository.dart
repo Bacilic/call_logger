@@ -4,7 +4,7 @@ import 'audit_service.dart';
 import 'call_deletion_impact.dart';
 import 'calls_audit_line.dart';
 import 'calls_search_index.dart';
-import 'database_helper.dart';
+import 'audit_action_labels.dart';
 
 /// Διαγραφή κλήσεων (soft/hard/μαζική) με τα συνδεδεμένα tasks και audit.
 class CallsDeletionRepository {
@@ -138,7 +138,7 @@ class CallsDeletionRepository {
     );
     await AuditService.log(
       txn,
-      action: DatabaseHelper.auditActionDelete,
+      action: kAuditActionDelete,
       userPerforming: userPerforming,
       details: 'tasks id=$taskId',
       entityType: AuditEntityTypes.task,
@@ -176,7 +176,7 @@ class CallsDeletionRepository {
     )).trim();
     await AuditService.log(
       txn,
-      action: DatabaseHelper.auditActionDelete,
+      action: kAuditActionDelete,
       userPerforming: userPerforming,
       details: 'calls id=$callId',
       entityType: AuditEntityTypes.call,
@@ -218,7 +218,7 @@ class CallsDeletionRepository {
     await txn.delete('calls', where: 'id = ?', whereArgs: [callId]);
     await AuditService.log(
       txn,
-      action: DatabaseHelper.auditActionDelete,
+      action: kAuditActionDelete,
       userPerforming: userPerforming,
       details: 'calls id=$callId',
       entityType: AuditEntityTypes.call,
@@ -333,7 +333,7 @@ class CallsDeletionRepository {
 
       await AuditService.logBulk(
         txn,
-        action: DatabaseHelper.auditActionBulkDelete,
+        action: kAuditActionBulkDelete,
         userPerforming: user,
         entityType: AuditEntityTypes.call,
         affectedIds: callIds,

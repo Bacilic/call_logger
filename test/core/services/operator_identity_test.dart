@@ -4,7 +4,6 @@
 //   flutter test test/core/services/operator_identity_test.dart
 
 import 'package:call_logger/core/database/audit_service.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_presence_repository.dart';
 import 'package:call_logger/core/database/operator_repository.dart';
@@ -33,7 +32,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       // Το Ιστορικό υπάρχει από πολύ πριν την v47: κάθε αλλαγή προφίλ γράφει
       // εκεί, οπότε βάση χωρίς αυτόν τον πίνακα δεν αντιστοιχεί σε τίποτα
       // πραγματικό.
@@ -217,7 +216,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       // Το Ιστορικό υπάρχει από πολύ πριν την v47: κάθε αλλαγή προφίλ γράφει
       // εκεί, οπότε βάση χωρίς αυτόν τον πίνακα δεν αντιστοιχεί σε τίποτα
       // πραγματικό.
@@ -391,7 +390,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       await db.execute(kCreateAuditLogTable);
       repository = OperatorRepository(db);
       CurrentOperator.reset();
@@ -507,7 +506,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       await db.execute(kCreateAuditLogTable);
       repository = OperatorRepository(db);
       CurrentOperator.reset();
@@ -645,7 +644,7 @@ void main() {
           singleInstance: false,
         );
         addTearDown(otherDb.close);
-        await onDatabaseUpgradeSquashed(otherDb, 46, 47);
+        await applyDatabaseV1Schema(otherDb);
         await otherDb.execute(kCreateAuditLogTable);
         await OperatorRepository(otherDb).insert(
           Operator(
@@ -718,7 +717,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       await db.execute(kCreateAuditLogTable);
       await db.execute(kCreateOperatorPresenceTable);
       OperatorPresenceHeartbeat.instanceIdReader = () => myInstance;

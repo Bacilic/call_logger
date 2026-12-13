@@ -36,6 +36,8 @@ class OrphanCall {
     this.callerId,
     this.callerText,
     this.issue,
+    this.categoryId,
+    this.categoryText,
   });
 
   final int id;
@@ -44,6 +46,8 @@ class OrphanCall {
   final int? callerId;
   final String? callerText;
   final String? issue;
+  final int? categoryId;
+  final String? categoryText;
 }
 
 /// Repository εκκρεμοτήτων (πίνακας `tasks`).
@@ -63,7 +67,6 @@ class OrphanCall {
 /// χωρίς βάση, ή δουλειά άλλου πίνακα.
 class TasksRepository {
   Future<Database> get _db => DatabaseHelper.instance.database;
-  bool? _hasSnoozeHistoryColumnCache;
 
   static const List<String> _kTaskAuditKeys = [
     'call_id',
@@ -83,6 +86,8 @@ class TasksRepository {
     'origin',
     'priority',
     'solution_notes',
+    'category_id',
+    'category_text',
     'is_deleted',
   ];
 
@@ -295,20 +300,6 @@ class TasksRepository {
     });
   }
 
-  Future<bool> _hasSnoozeHistoryColumn(Database db) async {
-    final cached = _hasSnoozeHistoryColumnCache;
-    if (cached != null) return cached;
-    final info = await db.rawQuery('PRAGMA table_info(tasks)');
-    final has = info.any((row) => row['name'] == 'snooze_history_json');
-    _hasSnoozeHistoryColumnCache = has;
-    return has;
-  }
-
-  /// Καθαρισμός cache στηλής `snooze_history_json` μετά από migration ή αλλαγή βάσης.
-  void resetSnoozeHistoryColumnCache() {
-    _hasSnoozeHistoryColumnCache = null;
-  }
-
   /// Γενικές ρυθμίσεις εκκρεμοτήτων από `app_settings` (JSON).
   ///
   /// - Διαβάζει πρώτα από [TaskSettingsConfig.appSettingsKey].
@@ -438,6 +429,8 @@ class TasksRepository {
     String? equipmentText,
     String? departmentText,
     String? categoryName,
+    int? categoryId,
+    String? categoryText,
     DateTime? titleTimestamp,
     int? priority,
     String? origin,
@@ -480,6 +473,12 @@ class TasksRepository {
       'user_text': userText,
       'equipment_text': equipmentText,
       'department_text': departmentText,
+      // Η κατηγορία της εκκρεμότητας — ξεχωριστή από το [categoryName], που
+      // χτίζει μόνο τον τίτλο (π.χ. «Γρήγορη προσθήκη» δεν είναι κατηγορία).
+      'category_id': categoryId,
+      'category_text': (categoryText?.trim().isEmpty ?? true)
+          ? null
+          : categoryText!.trim(),
       'origin': resolvedOrigin,
       'is_deleted': 0,
     };
@@ -544,6 +543,8 @@ class TasksRepository {
     String? equipmentText,
     String? departmentText,
     String? categoryName,
+    int? categoryId,
+    String? categoryText,
     DateTime? titleTimestamp,
     int? priority,
     String? origin,
@@ -563,6 +564,8 @@ class TasksRepository {
         equipmentText: equipmentText,
         departmentText: departmentText,
         categoryName: categoryName,
+        categoryId: categoryId,
+        categoryText: categoryText,
         titleTimestamp: titleTimestamp,
         priority: priority,
         origin: origin,
@@ -776,6 +779,18 @@ class TasksRepository {
       args.add(owner.operatorId);
     }
 
+    final category = filter.category;
+    if (!category.isAll) {
+      final parts = <String>[];
+      if (category.ids.isNotEmpty) {
+        final placeholders = List.filled(category.ids.length, '?').join(',');
+        parts.add('tasks.category_id IN ($placeholders)');
+        args.addAll(category.ids);
+      }
+      if (category.uncategorized) parts.add('tasks.category_id IS NULL');
+      conditions.add('(${parts.join(' OR ')})');
+    }
+
     // Το εύρος είναι ολόκληρες μέρες, ενώ η λήξη έχει και ώρα: κρατιέται ό,τι
     // λήγει πριν αρχίσει η ΕΠΟΜΕΝΗ ημερολογιακή μέρα. Με το ημερολόγιο και όχι
     // με +24 ώρες — η μέρα της αλλαγής ώρας έχει 23 ή 25.
@@ -846,6 +861,44 @@ class TasksRepository {
         .whereType<num>()
         .map((id) => id.toInt())
         .toList();
+  }
+
+  /// Οι κατηγορίες που έχουν έστω μία εκκρεμότητα, αλφαβητικά — οι επιλογές
+  /// του φίλτρου κατηγορίας. Κατηγορία χωρίς εκκρεμότητες θα έδινε πάντα
+  /// άδεια λίστα: δεν είναι επιλογή, είναι θόρυβος.
+  ///
+  /// Το όνομα έρχεται από τη λίστα κατηγοριών (ώστε μια μετονομασία να
+  /// φαίνεται), αλλιώς από ό,τι κράτησε η εκκρεμότητα.
+  Future<List<({int id, String name})>> getTaskCategoryOptions() async {
+    final db = await _db;
+    final rows = await db.rawQuery('''
+      SELECT t.category_id AS id,
+        MAX(COALESCE(NULLIF(TRIM(cat.name), ''), NULLIF(TRIM(t.category_text), '')))
+          AS name
+      FROM tasks t
+      LEFT JOIN categories cat ON cat.id = t.category_id
+      WHERE t.category_id IS NOT NULL AND COALESCE(t.is_deleted, 0) = 0
+      GROUP BY t.category_id
+    ''');
+    final options = [
+      for (final row in rows)
+        if (row['id'] is int)
+          (id: row['id'] as int, name: (row['name'] as String?)?.trim() ?? ''),
+    ]..removeWhere((o) => o.name.isEmpty);
+    options.sort(
+      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    );
+    return options;
+  }
+
+  /// True όταν υπάρχει έστω μία εκκρεμότητα χωρίς κατηγορία.
+  Future<bool> hasUncategorizedTasks() async {
+    final db = await _db;
+    final rows = await db.rawQuery(
+      'SELECT 1 FROM tasks WHERE category_id IS NULL '
+      'AND COALESCE(is_deleted, 0) = 0 LIMIT 1',
+    );
+    return rows.isNotEmpty;
   }
 
   /// True όταν υπάρχει έστω μία εκκρεμότητα χωρίς καταγεγραμμένο χρήστη.
@@ -957,9 +1010,6 @@ class TasksRepository {
     final db = await _db;
     final map = task.toMap();
     map.remove('id');
-    if (!await _hasSnoozeHistoryColumn(db)) {
-      map.remove('snooze_history_json');
-    }
     final now = DateTime.now().toIso8601String();
     map['created_at'] = now;
     map['updated_at'] = now;
@@ -1141,9 +1191,6 @@ class TasksRepository {
 
     final map = task.toMap();
     map.remove('id');
-    if (!await _hasSnoozeHistoryColumn(db)) {
-      map.remove('snooze_history_json');
-    }
     // Η επεξεργασία δεν αποφασίζει ποτέ αν η εκκρεμότητα είναι διαγραμμένη:
     // η καρτέλα γράφεται ολόκληρη, και το «όχι διαγραμμένη» της φόρμας θα
     // ανέσταινε μια εκκρεμότητα που διέγραψε άλλος σταθμός στο μεταξύ.
@@ -1445,8 +1492,12 @@ class TasksRepository {
     // Ορφανή = pending κλήση χωρίς καμία εγγραφή στο `tasks` για αυτό το `call_id`.
     // Αν υπήρχε task (ακόμη και soft-deleted), δεν ξαναπροτείνουμε μαζική δημιουργία.
     final rows = await db.rawQuery('''
-      SELECT c.id, c.date, c.time, c.caller_id, c.caller_text, c.issue
+      SELECT c.id, c.date, c.time, c.caller_id, c.caller_text, c.issue,
+        c.category_id,
+        COALESCE(NULLIF(TRIM(cat.name), ''), NULLIF(TRIM(c.category_text), ''))
+          AS category_name
       FROM calls c
+      LEFT JOIN categories cat ON cat.id = c.category_id
       WHERE c.status = 'pending'
         AND COALESCE(c.is_deleted, 0) = 0
         AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.call_id = c.id)
@@ -1461,6 +1512,8 @@ class TasksRepository {
             callerId: r['caller_id'] as int?,
             callerText: r['caller_text'] as String?,
             issue: r['issue'] as String?,
+            categoryId: r['category_id'] as int?,
+            categoryText: r['category_name'] as String?,
           ),
         )
         .toList();
@@ -1505,6 +1558,8 @@ class TasksRepository {
         description: o.issue ?? '',
         callDate: callDate,
         titleTimestamp: callDate,
+        categoryId: o.categoryId,
+        categoryText: o.categoryText,
       );
       created++;
     }

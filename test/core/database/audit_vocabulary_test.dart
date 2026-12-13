@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:call_logger/core/database/audit_service.dart';
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/equipment_repository.dart';
 import 'package:call_logger/core/database/phone_repository.dart';
 import 'package:call_logger/core/database/user_repository.dart';
@@ -14,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
+
+import 'package:call_logger/core/database/audit_action_labels.dart';
 
 /// Φάση 2 audit: ενιαίο λεξιλόγιο, ετικέτες πεδίων, απόκρυψη θορύβου.
 void main() {
@@ -71,76 +72,38 @@ void main() {
       },
     );
 
-    test(
-      'migration v34: μετονομάζει παλιά ΤΡΟΠΟΠΟΙΗΣΗ τηλεφώνου — idempotent',
-      () async {
-        final id = await db.insert('audit_log', {
-          'action': 'ΤΡΟΠΟΠΟΙΗΣΗ',
-          'timestamp': '2026-01-01T00:00:00.000',
-          'user_performing': 'tester',
-          'entity_type': AuditEntityTypes.phone,
-          'entity_id': 1,
-          'entity_name': '2101111111',
-        });
+    test('is_deleted στο snapshot δεν εμφανίζεται σε «Τι άλλαξε» ούτε στο search_text', () async {
+      final userId = await db.insert('users', {
+        'first_name': 'Θόρυβος',
+        'last_name': 'Audit',
+        'is_deleted': 0,
+      });
 
-        await migrateDatabaseToV34(db);
-        final afterFirst = await db.query(
-          'audit_log',
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-        expect(afterFirst.single['action'], AuditActions.modifyPhone);
+      await db.delete('audit_log');
 
-        await migrateDatabaseToV34(db);
-        final afterSecond = await db.query(
-          'audit_log',
-          where: 'id = ?',
-          whereArgs: [id],
-        );
-        expect(afterSecond.single['action'], AuditActions.modifyPhone);
-      },
-    );
+      await users.updateUser(userId, {
+        'first_name': 'Καθαρό',
+        'is_deleted': 0,
+      }, expected: null);
 
-    test(
-      'is_deleted στο snapshot δεν εμφανίζεται σε «Τι άλλαξε» ούτε στο search_text',
-      () async {
-        final userId = await db.insert('users', {
-          'first_name': 'Θόρυβος',
-          'last_name': 'Audit',
-          'is_deleted': 0,
-        });
+      final row = AuditLogModel(
+        id: 1,
+        action: AuditActions.modifyUser,
+        entityType: AuditEntityTypes.user,
+        oldValuesJson:
+            (await db.query('audit_log')).single['old_values_json'] as String?,
+        newValuesJson:
+            (await db.query('audit_log')).single['new_values_json'] as String?,
+      );
 
-        await db.delete('audit_log');
+      final lines = formatter.describeChanges(row);
+      expect(lines.any((l) => l.contains('is_deleted')), isFalse);
+      expect(lines.any((l) => l.toLowerCase().contains('διαγραμμέ')), isFalse);
 
-        await users.updateUser(userId, {
-          'first_name': 'Καθαρό',
-          'is_deleted': 0,
-        }, expected: null);
-
-        final row = AuditLogModel(
-          id: 1,
-          action: AuditActions.modifyUser,
-          entityType: AuditEntityTypes.user,
-          oldValuesJson:
-              (await db.query('audit_log')).single['old_values_json']
-                  as String?,
-          newValuesJson:
-              (await db.query('audit_log')).single['new_values_json']
-                  as String?,
-        );
-
-        final lines = formatter.describeChanges(row);
-        expect(lines.any((l) => l.contains('is_deleted')), isFalse);
-        expect(
-          lines.any((l) => l.toLowerCase().contains('διαγραμμέ')),
-          isFalse,
-        );
-
-        final searchText =
-            (await db.query('audit_log')).single['search_text'] as String?;
-        expect(searchText ?? '', isNot(contains('is_deleted')));
-      },
-    );
+      final searchText =
+          (await db.query('audit_log')).single['search_text'] as String?;
+      expect(searchText ?? '', isNot(contains('is_deleted')));
+    });
 
     test(
       'αλλαγή remote_params εξοπλισμού: μία γραμμή «Αλλαγή παραμέτρων»',
@@ -216,7 +179,7 @@ void main() {
     test('ΕΠΙΔΙΟΡΘΩΣΗ ΑΚΕΡΑΙΟΤΗΤΑΣ: χωρίς γραμμή integrity_fix', () async {
       final row = AuditLogModel(
         id: 3,
-        action: DatabaseHelper.auditActionIntegrityFix,
+        action: kAuditActionIntegrityFix,
         entityType: AuditEntityTypes.maintenance,
         newValuesJson: '{"integrity_fix":true}',
       );

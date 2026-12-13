@@ -39,67 +39,64 @@ class _MinimalCatalogTabState extends ConsumerState<_MinimalCatalogTab>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets(
-    'attachCatalogLookupReloadListener δεν προκαλεί setState during build '
-    'όταν το lookup είναι βρόμικο και υπάρχει ζωντανός listener στο '
-    'callsFieldGroupsProvider',
-    (tester) async {
-      final container = ProviderContainer(
-        overrides: [
-          lookupServiceProvider.overrideWith((ref) async {
-            return LookupLoadResult(service: LookupService.instance);
-          }),
-        ],
-      );
-      addTearDown(container.dispose);
+  testWidgets('attachCatalogLookupReloadListener δεν προκαλεί setState during build '
+      'όταν το lookup είναι βρόμικο και υπάρχει ζωντανός listener στο '
+      'callsFieldGroupsProvider', (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        lookupServiceProvider.overrideWith((ref) async {
+          return LookupLoadResult(service: LookupService.instance);
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
 
-      // Κρατά ζωντανό τον callsFieldGroupsProvider → παρακολουθεί lookup.
-      final groupsSub = container.listen(callsFieldGroupsProvider, (_, _) {});
-      addTearDown(groupsSub.close);
+    // Κρατά ζωντανό τον callsFieldGroupsProvider → παρακολουθεί lookup.
+    final groupsSub = container.listen(callsFieldGroupsProvider, (_, _) {});
+    addTearDown(groupsSub.close);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
-        ),
-      );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
+      ),
+    );
 
-      await container.read(lookupServiceProvider.future);
-      // Αφήνει το lookup «βρόμικο» όπως μετά από ζωντανή αλλαγή βάσης.
-      container.invalidate(lookupServiceProvider);
+    await container.read(lookupServiceProvider.future);
+    // Αφήνει το lookup «βρόμικο» όπως μετά από ζωντανή αλλαγή βάσης.
+    container.invalidate(lookupServiceProvider);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            home: Scaffold(
-              body: Consumer(
-                builder: (context, ref, _) {
-                  ref.watch(callsFieldGroupsProvider);
-                  return const _MinimalCatalogTab();
-                },
-              ),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) {
+                ref.watch(callsFieldGroupsProvider);
+                return const _MinimalCatalogTab();
+              },
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      // Flush Riverpod scheduler + post-frame προσάρτησης listener.
-      await tester.pump();
-      await tester.pump(Duration.zero);
+    // Flush Riverpod scheduler + post-frame προσάρτησης listener.
+    await tester.pump();
+    await tester.pump(Duration.zero);
 
-      expect(
-        tester.takeException(),
-        isNull,
-        reason:
-            'Δεν πρέπει να εμφανίζεται setState()/markNeedsBuild() during build '
-            'όταν ανοίγει καρτέλα καταλόγου με βρόμικο lookup',
-      );
-      expect(find.text('catalog-tab'), findsOneWidget);
+    expect(
+      tester.takeException(),
+      isNull,
+      reason:
+          'Δεν πρέπει να εμφανίζεται setState()/markNeedsBuild() during build '
+          'όταν ανοίγει καρτέλα καταλόγου με βρόμικο lookup',
+    );
+    expect(find.text('catalog-tab'), findsOneWidget);
 
-      // Καθαρισμός δέντρου πριν το tearDown (χωρίς pending timers).
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(Duration.zero);
-    },
-  );
+    // Καθαρισμός δέντρου πριν το tearDown (χωρίς pending timers).
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+  });
 }

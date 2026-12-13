@@ -79,7 +79,7 @@ void main() {
 
       expect(
         find.textContaining(
-          'Η IP θέλει 4 αριθμούς χωρισμένους με τελείες — βρέθηκαν 3.',
+          'Η διεύθυνση IP πρέπει να αποτελείται από 4 αριθμούς χωρισμένους με τελείες — βρέθηκαν 3',
         ),
         findsOneWidget,
         reason: greekExpectMsg(

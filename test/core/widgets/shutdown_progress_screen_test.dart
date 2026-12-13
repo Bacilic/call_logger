@@ -68,6 +68,35 @@ void main() {
       expect(find.text('διακόπηκε'), findsOneWidget);
     });
 
+    testWidgets('το φόντο είναι εικόνα από τον φάκελο του κλεισίματος', (
+      tester,
+    ) async {
+      final controller = StreamController<ShutdownStepEvent>.broadcast();
+      addTearDown(controller.close);
+
+      await tester.pumpWidget(
+        MaterialApp(home: ShutdownProgressScreen(events: controller.stream)),
+      );
+      // Το μανιφέστο των assets διαβάζεται από τον δίσκο: πραγματικός χρόνος.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump();
+
+      final images = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((i) => i.image)
+          .whereType<AssetImage>()
+          .map((i) => i.assetName);
+      expect(
+        images,
+        contains(startsWith('assets/shutdown/')),
+        reason: greekExpectMsg(
+          'Η οθόνη κλεισίματος δείχνει μία από τις δικές της εικόνες',
+        ),
+      );
+    });
+
     testWidgets(
       'scheduleShutdownProgressReveal: δεν εμφανίζεται σε γρήγορο κλείσιμο',
       (tester) async {

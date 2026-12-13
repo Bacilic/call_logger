@@ -6,7 +6,7 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/floor_plan_objects_repository.dart';
 import 'package:call_logger/core/models/floor_plan_object_kind.dart';
 import 'package:call_logger/core/widgets/lexicon_spell_text_form_field.dart';
@@ -26,7 +26,7 @@ void main() {
   setUp(() async {
     initSqfliteFfiForTests();
     db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-    await migrateDatabaseToV82(db);
+    await applyDatabaseV1Schema(db);
     repo = FloorPlanObjectsRepository(db);
   });
 

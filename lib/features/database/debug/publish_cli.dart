@@ -12,7 +12,9 @@ const String kPublishCliParametersHelp =
     '--folder="<διαδρομή>" — υποχρεωτικό· φάκελος ενημερώσεων\n'
     '--rebuild — προαιρετικό· ξαναχτίζει και ξαναδημοσιεύει την τρέχουσα '
     'έκδοση χωρίς νέο αριθμό έκδοσης και χωρίς αλλαγή ιστορικού (αυξάνεται '
-    'μόνο ο αριθμός κτισίματος)';
+    'μόνο ο αριθμός κτισίματος)\n'
+    '--major — προαιρετικό· νέα μεγάλη έκδοση (π.χ. 0.75.0 → 1.0.0) αντί '
+    'για το αυτόματο patch/minor';
 
 /// Μήνυμα για το καταργημένο `--bump`: το είδος αύξησης (patch/minor) προκύπτει
 /// αποκλειστικά από το περιεχόμενο του Unreleased, οπότε το όρισμα δεν είχε
@@ -30,12 +32,19 @@ typedef EmptyUnreleasedPrompt = EmptyUnreleasedChoice Function();
 
 /// Ορίσματα CLI δημοσίευσης έκδοσης.
 class PublishCliArgs {
-  const PublishCliArgs({required this.folder, this.rebuild = false});
+  const PublishCliArgs({
+    required this.folder,
+    this.rebuild = false,
+    this.major = false,
+  });
 
   final String folder;
 
   /// Αναδημιουργία τρέχουσας έκδοσης χωρίς νέο αριθμό έκδοσης.
   final bool rebuild;
+
+  /// Νέα μεγάλη έκδοση (X.0.0) αντί για το αυτόματο patch/minor.
+  final bool major;
 }
 
 /// Αποτέλεσμα ανάλυσης ορισμάτων CLI.
@@ -47,16 +56,22 @@ class PublishCliParseResult {
   final String? error;
 }
 
-/// Ανάλυση ορισμάτων: υποχρεωτικό `--folder=`, προαιρετικό `--rebuild`.
+/// Ανάλυση ορισμάτων: υποχρεωτικό `--folder=`, προαιρετικά `--rebuild` και
+/// `--major` (όχι μαζί: η αναδημιουργία δεν αλλάζει αριθμό έκδοσης).
 PublishCliParseResult parsePublishCliArgs(List<String> arguments) {
   String? folder;
   var rebuild = false;
+  var major = false;
 
   for (final raw in arguments) {
     final arg = raw.trim();
     if (arg.isEmpty) continue;
     if (arg == '--rebuild') {
       rebuild = true;
+      continue;
+    }
+    if (arg == '--major') {
+      major = true;
       continue;
     }
     if (arg == '--bump' || arg.startsWith('--bump=')) {
@@ -78,21 +93,31 @@ PublishCliParseResult parsePublishCliArgs(List<String> arguments) {
     return const PublishCliParseResult.error('Απαιτείται --folder=<διαδρομή>.');
   }
 
+  if (rebuild && major) {
+    return const PublishCliParseResult.error(
+      'Τα --rebuild και --major δεν συνδυάζονται: η αναδημιουργία κρατά τον '
+      'ίδιο αριθμό έκδοσης.',
+    );
+  }
+
   return PublishCliParseResult.ok(
-    PublishCliArgs(folder: folder, rebuild: rebuild),
+    PublishCliArgs(folder: folder, rebuild: rebuild, major: major),
   );
 }
+
+/// Το πρότυπο εντολής ζητά νέα μεγάλη έκδοση (`--major` ως αυτοτελής λέξη).
+bool publishCliTemplateHasMajor(String template) =>
+    RegExp(r'(^|\s)--major(\s|$)').hasMatch(template);
 
 /// Συμπληρώνει το placeholder `{folder}` στο πρότυπο εντολής.
 String buildPublishCliCommand(String template, String folder) {
   return template.replaceAll('{folder}', folder);
 }
 
-typedef PublishCliServiceFactory =
-    ReleasePublisherService Function({
-      required String updateFolderPath,
-      void Function(String message)? onProgress,
-    });
+typedef PublishCliServiceFactory = ReleasePublisherService Function({
+  required String updateFolderPath,
+  void Function(String message)? onProgress,
+});
 
 /// Εκτέλεση δημοσίευσης μέσω CLI.
 ///
@@ -124,7 +149,7 @@ Future<int> runPublishCli(
 
   late final ReleasePublishPreview preview;
   try {
-    preview = await service.preparePreview();
+    preview = await service.preparePreview(major: args.major);
   } catch (e) {
     log('Αποτυχία προεπισκόπησης: $e');
     return 1;
@@ -153,11 +178,13 @@ Future<int> runPublishCli(
   }
 
   log(
-    'Είδος αύξησης από το Unreleased: ${preview.bumpKind.name} '
-    '→ ${preview.nextVersion}.',
+    args.major
+        ? 'Νέα μεγάλη έκδοση → ${preview.nextVersion}.'
+        : 'Είδος αύξησης από το Unreleased: ${preview.bumpKind.name} '
+              '→ ${preview.nextVersion}.',
   );
 
-  return _mapPublishResult(await service.publish(), log);
+  return _mapPublishResult(await service.publish(major: args.major), log);
 }
 
 int _mapPublishResult(

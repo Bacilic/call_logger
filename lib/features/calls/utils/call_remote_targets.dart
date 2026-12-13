@@ -62,9 +62,8 @@ abstract final class CallRemoteTargets {
       final raw = s.selectedEquipment!.vncTargetResolved(tools).trim();
       return raw.isNotEmpty && raw != 'Άγνωστο';
     }
-    final free = VncRemoteTarget.hostForUnknownEquipmentText(
-      s.equipmentText,
-    ).trim();
+    final free = VncRemoteTarget.hostForUnknownEquipmentText(s.equipmentText)
+        .trim();
     return free.isNotEmpty && free != 'Άγνωστο';
   }
 
@@ -194,9 +193,8 @@ abstract final class CallRemoteTargets {
         return RemoteTargetRules.parseAnyDeskFromFreeText(s.equipmentText) !=
             null;
       case ToolRole.vnc:
-        final h = VncRemoteTarget.hostForUnknownEquipmentText(
-          s.equipmentText,
-        ).trim();
+        final h = VncRemoteTarget.hostForUnknownEquipmentText(s.equipmentText)
+            .trim();
         return h.isNotEmpty && h != 'Άγνωστο';
       case ToolRole.rdp:
         return resolvedRdpHost(s, tools) != null;

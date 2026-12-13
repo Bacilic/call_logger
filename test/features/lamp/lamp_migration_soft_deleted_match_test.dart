@@ -154,39 +154,36 @@ void main() {
         },
       );
 
-      test(
-        'απόφαση δημιουργία νέας → νέος χρήστης, soft-deleted μένει διαγραμμένος',
-        () async {
-          final db = await DatabaseHelper.instance.database;
-          final deletedId = await db.insert('users', {
-            'first_name': 'Γιώργος',
-            'last_name': 'Παπαδόπουλος',
-            'is_deleted': 1,
-          });
+      test('απόφαση δημιουργία νέας → νέος χρήστης, soft-deleted μένει διαγραμμένος', () async {
+        final db = await DatabaseHelper.instance.database;
+        final deletedId = await db.insert('users', {
+          'first_name': 'Γιώργος',
+          'last_name': 'Παπαδόπουλος',
+          'is_deleted': 1,
+        });
 
-          final result = await service.save(
-            target: LampTransferTarget.owner,
-            formValues: ownerForm(),
-            selectedCandidateId: null,
-            softDeletedDecision: LampSoftDeletedDecision(
-              action: LampSoftDeletedDecisionAction.createNew,
-              recordId: deletedId,
-            ),
-          );
+        final result = await service.save(
+          target: LampTransferTarget.owner,
+          formValues: ownerForm(),
+          selectedCandidateId: null,
+          softDeletedDecision: LampSoftDeletedDecision(
+            action: LampSoftDeletedDecisionAction.createNew,
+            recordId: deletedId,
+          ),
+        );
 
-          expect(result.id, isNot(deletedId));
-          expect(result.updated, isFalse);
-          expect(await totalUserCount(), 2);
-          expect(await activeUserCount(), 1);
+        expect(result.id, isNot(deletedId));
+        expect(result.updated, isFalse);
+        expect(await totalUserCount(), 2);
+        expect(await activeUserCount(), 1);
 
-          final deletedRow = await db.query(
-            'users',
-            where: 'id = ?',
-            whereArgs: [deletedId],
-          );
-          expect(deletedRow.first['is_deleted'], 1);
-        },
-      );
+        final deletedRow = await db.query(
+          'users',
+          where: 'id = ?',
+          whereArgs: [deletedId],
+        );
+        expect(deletedRow.first['is_deleted'], 1);
+      });
 
       test('ενεργός όμοιος → καμία προειδοποίηση soft-deleted', () async {
         final db = await DatabaseHelper.instance.database;
@@ -294,30 +291,27 @@ void main() {
         expect(row.first['notes'], 'από Λάμπα');
       });
 
-      test(
-        'απόφαση δημιουργία νέας → νέος κωδικός, soft-deleted μένει διαγραμμένος',
-        () async {
-          final db = await DatabaseHelper.instance.database;
-          final deletedId = await db.insert('equipment', {
-            'code_equipment': 'PC-SOFT-DEL',
-            'is_deleted': 1,
-          });
+      test('απόφαση δημιουργία νέας → νέος κωδικός, soft-deleted μένει διαγραμμένος', () async {
+        final db = await DatabaseHelper.instance.database;
+        final deletedId = await db.insert('equipment', {
+          'code_equipment': 'PC-SOFT-DEL',
+          'is_deleted': 1,
+        });
 
-          final result = await service.save(
-            target: LampTransferTarget.equipment,
-            formValues: equipmentForm(),
-            selectedCandidateId: null,
-            softDeletedDecision: LampSoftDeletedDecision(
-              action: LampSoftDeletedDecisionAction.createNew,
-              recordId: deletedId,
-            ),
-          );
+        final result = await service.save(
+          target: LampTransferTarget.equipment,
+          formValues: equipmentForm(),
+          selectedCandidateId: null,
+          softDeletedDecision: LampSoftDeletedDecision(
+            action: LampSoftDeletedDecisionAction.createNew,
+            recordId: deletedId,
+          ),
+        );
 
-          expect(result.id, isNot(deletedId));
-          expect(await totalEquipmentCount(), 2);
-          expect(await activeEquipmentCount(), 1);
-        },
-      );
+        expect(result.id, isNot(deletedId));
+        expect(await totalEquipmentCount(), 2);
+        expect(await activeEquipmentCount(), 1);
+      });
 
       test(
         'ενεργός όμοιος κωδικός → καμία προειδοποίηση soft-deleted',

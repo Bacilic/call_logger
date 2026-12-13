@@ -2,7 +2,6 @@
 //
 //   flutter test test/features/operators/admin_presence_gate_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_repository.dart';
 import 'package:call_logger/core/models/operator.dart';
@@ -85,7 +84,7 @@ void main() {
     setUp(() async {
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       await db.execute(kCreateAuditLogTable);
       repository = OperatorRepository(db);
       CurrentOperator.reset();

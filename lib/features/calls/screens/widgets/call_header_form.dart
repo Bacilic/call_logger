@@ -7,6 +7,8 @@ import '../../../../core/providers/database_settings_route_intent_provider.dart'
 import '../../provider/lookup_provider.dart';
 import '../../../../core/providers/call_department_prefill_intent_provider.dart';
 import '../../../../core/utils/run_after_next_frame.dart';
+import '../../../directory/models/catalog_validation_rules.dart';
+import '../../../directory/providers/catalog_validation_provider.dart';
 import 'call_entry_selector_hooks.dart';
 import 'caller_quick_add_bindings.dart';
 import 'smart_entity_selector_widget.dart';
@@ -94,6 +96,10 @@ class _CallHeaderFormState extends ConsumerState<CallHeaderForm> {
     final lookupService = lookupBundle?.service;
     final lookupLoadError = lookupBundle?.loadError;
     final lookupLoadErrorDetails = lookupBundle?.loadErrorDetails;
+    // «Τι είναι εσωτερικό» — κρίνει αν το «+» προσφέρει το τηλέφωνο.
+    final validationRules =
+        ref.watch(catalogValidationRulesProvider).value ??
+        const CatalogValidationRules();
 
     final hasAnyContent = ref.watch(
       callHeaderProvider.select((s) => s.hasAnyContent),
@@ -105,7 +111,7 @@ class _CallHeaderFormState extends ConsumerState<CallHeaderForm> {
         ref: ref,
         context: context,
         messenger: ScaffoldMessenger.of(context),
-      ).run(lookupService);
+      ).run(lookupService, rules: validationRules);
     }
 
     return LayoutBuilder(
@@ -162,7 +168,10 @@ class _CallHeaderFormState extends ConsumerState<CallHeaderForm> {
                         ),
                       ),
                     ),
-                    if (header.needsAssociation(lookupService))
+                    if (header.needsAssociation(
+                      lookupService,
+                      rules: validationRules,
+                    ))
                       Positioned(
                         left: equipmentColumnOffset,
                         width: w3,
@@ -170,7 +179,11 @@ class _CallHeaderFormState extends ConsumerState<CallHeaderForm> {
                           alignment: Alignment.centerLeft,
                           child: Tooltip(
                             message:
-                                header.associationTooltip(lookupService) ?? '',
+                                header.associationTooltip(
+                                  lookupService,
+                                  rules: validationRules,
+                                ) ??
+                                '',
                             child: TextButton(
                               onPressed: onAddAssociationPressed,
                               style: TextButton.styleFrom(
@@ -186,7 +199,10 @@ class _CallHeaderFormState extends ConsumerState<CallHeaderForm> {
                                 visualDensity: VisualDensity.compact,
                               ),
                               child: Text(
-                                header.associationLabel(lookupService),
+                                header.associationLabel(
+                                  lookupService,
+                                  rules: validationRules,
+                                ),
                                 style: theme.textTheme.labelLarge?.copyWith(
                                   color: header.associationColor(lookupService),
                                   fontWeight: FontWeight.w600,
@@ -277,7 +293,7 @@ class _CallHeaderFormState extends ConsumerState<CallHeaderForm> {
                                   .open(DatabaseSettingsTab.database);
                             },
                             icon: const Icon(Icons.dataset_linked, size: 18),
-                            label: const Text('Ρυθμίσεις βάσης'),
+                            label: const Text('Ρυθμίσεις Βάσης'),
                           ),
                         ],
                       ),

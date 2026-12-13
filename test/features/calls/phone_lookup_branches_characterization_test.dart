@@ -216,19 +216,21 @@ void main() {
       expect(s.isPhoneAmbiguous, isTrue);
     });
 
-    test('άδειασμα του καλούντα: η λίστα ξαναγυρίζει με τους κατόχους πρώτους',
-        () async {
-      final c = await _container();
-      addTearDown(c.dispose);
-      final n = c.read(callSmartEntityProvider.notifier);
-      n.selectDepartment(_pathology);
-      _lookup(c, '2400');
+    test(
+      'άδειασμα του καλούντα: η λίστα ξαναγυρίζει με τους κατόχους πρώτους',
+      () async {
+        final c = await _container();
+        addTearDown(c.dispose);
+        final n = c.read(callSmartEntityProvider.notifier);
+        n.selectDepartment(_pathology);
+        _lookup(c, '2400');
 
-      n.updateSelectedCaller(_shiftB);
-      n.clearCaller();
-      final s = c.read(callSmartEntityProvider);
+        n.updateSelectedCaller(_shiftB);
+        n.clearCaller();
+        final s = c.read(callSmartEntityProvider);
 
-      expect(s.callerCandidates.map((u) => u.id).toList(), [2, 3, 6, 5]);
-    });
+        expect(s.callerCandidates.map((u) => u.id).toList(), [2, 3, 6, 5]);
+      },
+    );
   });
 }

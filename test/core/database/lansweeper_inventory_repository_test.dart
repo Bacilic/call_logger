@@ -198,6 +198,27 @@ void main() {
     expect(row['model'], 'C9300L-24UXG-4X');
   });
 
+  test('ο εξοπλισμός εξωτερικής μονάδας διαβάζεται ως «εκτός νοσοκομείου», '
+      'ο εξοπλισμός τμήματος του νοσοκομείου όχι', () async {
+    Future<int> department(String name, String kind) => db.insert(
+      'departments',
+      {'name': name, 'name_key': name.toLowerCase(), 'kind': kind},
+    );
+    final unit = await department('Κέντρο Υγείας Δοκιμής', 'external_unit');
+    final ward = await department('Τμήμα Δοκιμής', 'hospital');
+    await db.insert('equipment', {
+      'code_equipment': '7001',
+      'department_id': unit,
+    });
+    await db.insert('equipment', {
+      'code_equipment': '7002',
+      'department_id': ward,
+    });
+    final rows = {for (final r in await repo.equipmentRows()) r.code: r};
+    expect(rows['7001']!.outsideHospital, isTrue);
+    expect(rows['7002']!.outsideHospital, isFalse);
+  });
+
   test('η διεύθυνση της αναφοράς έχει αρχική τιμή και αλλάζει', () async {
     await db.delete(
       'app_settings',

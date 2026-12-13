@@ -28,13 +28,7 @@ class OwnerFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var label = 'Όλοι';
-    for (final option in options) {
-      if (option.value == current) {
-        label = option.label;
-        break;
-      }
-    }
+    final label = OwnerFilterOption.labelFor(options, current);
 
     final chip = Chip(
       avatar: Icon(

@@ -277,9 +277,9 @@ void main() {
       // Το πλάτος που θα είχε η μπάρα αν ήταν όλα τα κουμπιά ορατά — η ορατή
       // μπάρα οφείλει να είναι στενότερη, αφού λείπουν οι μεγάλες λεζάντες.
       final railLabelStyle =
-          Theme.of(
-            tester.element(find.byType(NavigationRail)),
-          ).textTheme.labelMedium ??
+          Theme.of(tester.element(find.byType(NavigationRail)))
+              .textTheme
+              .labelMedium ??
           const TextStyle();
       final widthWithEverything = mainNavRailExtendedWidth(
         labels: [

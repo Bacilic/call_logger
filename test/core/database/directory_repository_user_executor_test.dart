@@ -34,105 +34,93 @@ void main() {
       await releaseCallLoggerTestDatabase();
     });
 
-    test(
-      'atomicity: failure μέσα σε εξωτερική transaction κάνει rollback insertUser',
-      () async {
-        await expectLater(
-          db.transaction((txn) async {
-            await users.insertUser(
-              firstName: 'Ρollback',
-              lastName: 'Χρήστης',
-              phones: ['23451111'],
-              executor: txn,
-            );
-            throw StateError('προσομοίωση σφάλματος μετά την εγγραφή χρήστη');
-          }),
-          throwsA(isA<StateError>()),
-        );
-
-        expect(await db.query('users'), isEmpty);
-        expect(await db.query('user_phones'), isEmpty);
-        expect(await db.query('phones'), isEmpty);
-      },
-    );
-
-    test(
-      'atomicity: failure μετά removePhoneFromAllUsers κάνει rollback user_phones',
-      () async {
-        const phone = '23452222';
-        final userId = await users.insertUser(
-          firstName: 'Κάτοχος',
-          lastName: 'Τηλεφώνου',
-          phones: [phone],
-        );
-
-        await expectLater(
-          db.transaction((txn) async {
-            await phones.removePhoneFromAllUsers(phone, executor: txn);
-            throw StateError('προσομοίωση σφάλματος μετά την αποσύνδεση');
-          }),
-          throwsA(isA<StateError>()),
-        );
-
-        final links = await db.query(
-          'user_phones',
-          where: 'user_id = ?',
-          whereArgs: [userId],
-        );
-        expect(links, hasLength(1));
-      },
-    );
-
-    test(
-      'executor participation: συμμετοχή σε εξωτερική transaction χωρίς nested transaction',
-      () async {
-        await db.transaction((txn) async {
-          final id = await users.insertUser(
-            firstName: 'Εξωτερικό',
-            lastName: 'Txn',
-            phones: ['23453333'],
+    test('atomicity: failure μέσα σε εξωτερική transaction κάνει rollback insertUser', () async {
+      await expectLater(
+        db.transaction((txn) async {
+          await users.insertUser(
+            firstName: 'Ρollback',
+            lastName: 'Χρήστης',
+            phones: ['23451111'],
             executor: txn,
           );
-          await users.updateUser(
-            id,
-            {'notes': 'ενημέρωση εντός txn'},
-            executor: txn,
-            expected: null,
-          );
-        });
+          throw StateError('προσομοίωση σφάλματος μετά την εγγραφή χρήστη');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        final rows = await db.query(
-          'users',
-          where: 'last_name = ?',
-          whereArgs: ['Txn'],
-        );
-        expect(rows, hasLength(1));
-        expect(rows.single['notes'], 'ενημέρωση εντός txn');
-        expect(await db.query('user_phones'), hasLength(1));
-      },
-    );
+      expect(await db.query('users'), isEmpty);
+      expect(await db.query('user_phones'), isEmpty);
+      expect(await db.query('phones'), isEmpty);
+    });
 
-    test(
-      'regression: insertUser / updateUser / removePhoneFromAllUsers χωρίς executor',
-      () async {
-        const phone = '23454444';
+    test('atomicity: failure μετά removePhoneFromAllUsers κάνει rollback user_phones', () async {
+      const phone = '23452222';
+      final userId = await users.insertUser(
+        firstName: 'Κάτοχος',
+        lastName: 'Τηλεφώνου',
+        phones: [phone],
+      );
+
+      await expectLater(
+        db.transaction((txn) async {
+          await phones.removePhoneFromAllUsers(phone, executor: txn);
+          throw StateError('προσομοίωση σφάλματος μετά την αποσύνδεση');
+        }),
+        throwsA(isA<StateError>()),
+      );
+
+      final links = await db.query(
+        'user_phones',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      expect(links, hasLength(1));
+    });
+
+    test('executor participation: συμμετοχή σε εξωτερική transaction χωρίς nested transaction', () async {
+      await db.transaction((txn) async {
         final id = await users.insertUser(
-          firstName: 'Regression',
-          lastName: 'Χρήστης',
-          phones: [phone],
+          firstName: 'Εξωτερικό',
+          lastName: 'Txn',
+          phones: ['23453333'],
+          executor: txn,
         );
-        expect(id, greaterThan(0));
-
-        await users.updateUser(id, {'location': 'Αίθουσα'}, expected: null);
-        final row = await db.query('users', where: 'id = ?', whereArgs: [id]);
-        expect(row.single['location'], 'Αίθουσα');
-
-        await phones.removePhoneFromAllUsers(phone);
-        expect(
-          await db.query('user_phones', where: 'user_id = ?', whereArgs: [id]),
-          isEmpty,
+        await users.updateUser(
+          id,
+          {'notes': 'ενημέρωση εντός txn'},
+          executor: txn,
+          expected: null,
         );
-      },
-    );
+      });
+
+      final rows = await db.query(
+        'users',
+        where: 'last_name = ?',
+        whereArgs: ['Txn'],
+      );
+      expect(rows, hasLength(1));
+      expect(rows.single['notes'], 'ενημέρωση εντός txn');
+      expect(await db.query('user_phones'), hasLength(1));
+    });
+
+    test('regression: insertUser / updateUser / removePhoneFromAllUsers χωρίς executor', () async {
+      const phone = '23454444';
+      final id = await users.insertUser(
+        firstName: 'Regression',
+        lastName: 'Χρήστης',
+        phones: [phone],
+      );
+      expect(id, greaterThan(0));
+
+      await users.updateUser(id, {'location': 'Αίθουσα'}, expected: null);
+      final row = await db.query('users', where: 'id = ?', whereArgs: [id]);
+      expect(row.single['location'], 'Αίθουσα');
+
+      await phones.removePhoneFromAllUsers(phone);
+      expect(
+        await db.query('user_phones', where: 'user_id = ?', whereArgs: [id]),
+        isEmpty,
+      );
+    });
   });
 }

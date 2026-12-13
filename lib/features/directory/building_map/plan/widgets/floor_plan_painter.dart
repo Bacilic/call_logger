@@ -54,8 +54,7 @@ class FloorPlanOverlay {
     this.rubberEnd,
     this.snapPoint,
     this.snapKind = FloorPlanSnapKind.none,
-    this.openingWall,
-    this.openingRange,
+    this.openingCuts = const [],
     this.measureStart,
     this.measureEnd,
     this.roomCorners = const [],
@@ -86,8 +85,9 @@ class FloorPlanOverlay {
   final List<FloorPlanAngleMark> angleMarks;
   final Offset? snapPoint;
   final FloorPlanSnapKind snapKind;
-  final FloorPlanSegment? openingWall;
-  final ({double start, double end})? openingRange;
+
+  /// Η πόρτα που σύρεται, σε κάθε τοίχο που θα ανοίξει.
+  final List<({FloorPlanSegment wall, double start, double end})> openingCuts;
   final Offset? measureStart;
   final Offset? measureEnd;
 
@@ -810,19 +810,16 @@ class FloorPlanPainter extends CustomPainter {
   }
 
   void _paintOpeningDraft(Canvas canvas, double pixel) {
-    final wall = overlay.openingWall;
-    final range = overlay.openingRange;
-    if (wall == null || range == null || wall.length == 0) return;
-    final dir = (wall.b - wall.a) / wall.length;
-    final paint = Paint()
-      ..color = colors.tertiary.withValues(alpha: 0.7)
-      ..strokeWidth = wall.thickness + 8 * pixel
-      ..strokeCap = StrokeCap.butt;
-    canvas.drawLine(
-      wall.a + dir * range.start,
-      wall.a + dir * range.end,
-      paint,
-    );
+    for (final cut in overlay.openingCuts) {
+      final wall = cut.wall;
+      if (wall.length == 0) continue;
+      final dir = (wall.b - wall.a) / wall.length;
+      final paint = Paint()
+        ..color = colors.tertiary.withValues(alpha: 0.7)
+        ..strokeWidth = wall.thickness + 8 * pixel
+        ..strokeCap = StrokeCap.butt;
+      canvas.drawLine(wall.a + dir * cut.start, wall.a + dir * cut.end, paint);
+    }
   }
 
   void _paintRubberBand(Canvas canvas, double pixel) {

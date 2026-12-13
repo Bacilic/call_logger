@@ -1,5 +1,6 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../features/directory/models/department_kind.dart';
 import '../../features/lansweeper_inventory/models/lansweeper_inventory_asset.dart';
 import '../../features/lansweeper_inventory/models/lansweeper_inventory_finding.dart';
 import 'equipment_repository.dart';
@@ -24,11 +25,15 @@ class LansweeperInventoryReportHeader {
 }
 
 /// Ένα κομμάτι εξοπλισμού, όσο χρειάζεται η διασταύρωση.
+///
+/// [outsideHospital]: ανήκει σε εταιρεία ή εξωτερική μονάδα (π.χ. Κέντρο
+/// Υγείας) — τέτοιος εξοπλισμός δεν μπαίνει στο «Δεν υπάρχουν στο Lansweeper».
 typedef LansweeperEquipmentRow = ({
   int id,
   String code,
   String? lansweeperName,
   int? assetId,
+  bool outsideHospital,
 });
 
 /// Μία συσκευή του χάρτη με όνομα Lansweeper, όσο χρειάζεται η διασταύρωση.
@@ -143,18 +148,19 @@ class LansweeperInventoryRepository {
     return [for (final row in rows) LansweeperInventoryAsset.fromRow(row)];
   }
 
-  /// Ο εξοπλισμός που δεν έχει διαγραφεί.
+  /// Ο εξοπλισμός που δεν έχει διαγραφεί, με το είδος του τμήματός του.
   Future<List<LansweeperEquipmentRow>> equipmentRows() async {
     final rows = await db.query(
-      'equipment',
+      'equipment AS e LEFT JOIN departments AS d ON d.id = e.department_id',
       columns: [
-        'id',
-        'code_equipment',
-        'lansweeper_asset_name',
-        'lansweeper_asset_id',
+        'e.id AS id',
+        'e.code_equipment AS code_equipment',
+        'e.lansweeper_asset_name AS lansweeper_asset_name',
+        'e.lansweeper_asset_id AS lansweeper_asset_id',
+        'd.kind AS department_kind',
       ],
-      where: 'COALESCE(is_deleted, 0) = 0',
-      orderBy: 'code_equipment COLLATE NOCASE ASC',
+      where: 'COALESCE(e.is_deleted, 0) = 0',
+      orderBy: 'e.code_equipment COLLATE NOCASE ASC',
     );
     return [
       for (final r in rows)
@@ -163,6 +169,8 @@ class LansweeperInventoryRepository {
           code: (r['code_equipment'] as String?)?.trim() ?? '',
           lansweeperName: r['lansweeper_asset_name'] as String?,
           assetId: r['lansweeper_asset_id'] as int?,
+          outsideHospital: !DepartmentKind.fromDbValue(r['department_kind'])
+              .belongsToHospital,
         ),
     ];
   }

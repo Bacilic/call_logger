@@ -79,7 +79,7 @@ class ConflictEngine {
   final Map<SelectorField, List<_Reason>> _out = {};
 
   static const String _kUnknownCaller = 'Άγνωστος';
-  static const String _kNotInDatabase = 'Δεν είναι καταχωρημένο στη βάση';
+  static const String _kNotInDatabase = 'Δεν είναι καταχωρισμένο στη βάση';
   static const int _kMinPhoneDigits = 3;
 
   // ─────────────────────────── Δημόσιο API ───────────────────────────
@@ -453,21 +453,25 @@ class ConflictEngine {
       return '$subject — δεν ανήκει στο τμήμα ${_departmentName()}';
     }
     if (from == SelectorField.department && to == SelectorField.caller) {
-      return '$subject — δεν περιλαμβάνει: ${_callerName()}';
+      return '$subject δεν περιλαμβάνει τον/την ${_callerName()}';
     }
-    return '$subject — δεν σχετίζεται με ${_objectPhrase(to)}';
+    // Το όνομα του καλούντος ως υποκείμενο κρατά την παύλα· τα άλλα
+    // υποκείμενα (με άρθρο) διαβάζονται ως πλήρης πρόταση.
+    final joiner = from == SelectorField.caller ? ' — ' : ' ';
+    return '$subject$joiner'
+        'δεν σχετίζεται με ${_objectPhrase(to)}';
   }
 
   String _subject(SelectorField field) {
     switch (field) {
       case SelectorField.phone:
-        return 'Τηλέφωνο ${_s.phoneDigits}';
+        return 'Το τηλέφωνο ${_s.phoneDigits}';
       case SelectorField.caller:
         return _callerName();
       case SelectorField.department:
-        return 'Τμήμα ${_departmentName()}';
+        return 'Το τμήμα ${_departmentName()}';
       case SelectorField.equipment:
-        return 'Εξοπλισμός ${_equipmentCode()}';
+        return 'Ο εξοπλισμός ${_equipmentCode()}';
     }
   }
 

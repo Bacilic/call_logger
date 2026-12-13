@@ -13,14 +13,16 @@ Future<bool?> showEquipmentOwnerMoveDialog({
   required String newOwnerName,
 }) {
   final owners = currentOwnerLabels.join(', ');
-  final who = newOwnerName.trim().isEmpty ? 'τον καλούντα' : newOwnerName;
+  final who = newOwnerName.trim().isEmpty
+      ? 'στον καλούντα'
+      : 'στον/στην ${newOwnerName.trim()}';
   return showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Εξοπλισμός άλλου τμήματος'),
+      title: const Text('Εξοπλισμός Άλλου Τμήματος'),
       content: Text(
-        'Ο εξοπλισμός $equipmentCode ανήκει σε: $owners.\n'
-        'Να μεταφερθεί σε $who; Θα αφαιρεθεί από τον σημερινό κάτοχο.',
+        'Ο εξοπλισμός $equipmentCode ανήκει στα εξής πρόσωπα: $owners.\n'
+        'Να μεταφερθεί $who; Θα αφαιρεθεί από τον τρέχοντα κάτοχό του.',
       ),
       actions: [
         TextButton(
@@ -29,7 +31,7 @@ Future<bool?> showEquipmentOwnerMoveDialog({
         ),
         FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text('Ναι, μεταφορά'),
+          child: const Text('Ναι, Μεταφορά'),
         ),
       ],
     ),

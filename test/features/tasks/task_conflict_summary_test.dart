@@ -63,7 +63,7 @@ void main() {
 
     expect(summary.headline, startsWith('Κάποιος άλλος'));
     expect(summary.headline, isNot(contains('στις')));
-    expect(summary.headline, contains('άλλαξε'));
+    expect(summary.headline, contains('τροποποίησε'));
   });
 
   test('η ανάθεση μετράει στα όσα χάνονται', () {

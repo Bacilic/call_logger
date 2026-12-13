@@ -79,9 +79,7 @@ void main() {
   testWidgets('EquipmentDataTable εμφανίζει παύλα όταν owner ή πεδία λείπουν', (
     tester,
   ) async {
-    final items = [
-      (EquipmentModel(id: 2, code: 'PC-02', notes: null), null),
-    ];
+    final items = [(EquipmentModel(id: 2, code: 'PC-02', notes: null), null)];
     final visibleColumns = [
       EquipmentColumn.owner,
       EquipmentColumn.phone,

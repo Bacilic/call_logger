@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 
 const int _kCategoryUndoSnackSeconds = 5;
 
+/// Μήνυμα SnackBar όταν επαναφέρεται διαγραμμένη κατηγορία αντί νέας εγγραφής.
+const String kCategoryRestoredFromDeletedUserMessage =
+    'Η κατηγορία επαναφέρθηκε (υπήρχε ήδη ως διαγραμμένη).';
+
 /// Περιεχόμενο SnackBar διαγραφής κατηγορίας με ορατή αντίστροφη μέτρηση.
 class CategoryUndoSnackBarContent extends StatefulWidget {
   const CategoryUndoSnackBarContent({

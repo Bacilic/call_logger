@@ -3,7 +3,6 @@
 //
 //   flutter test test/features/operators/operator_stale_save_test.dart
 
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/database/operator_repository.dart';
 import 'package:call_logger/core/models/app_permission.dart';
@@ -24,7 +23,7 @@ void main() {
     setUp(() async {
       initSqfliteFfiForTests();
       db = await openDatabase(inMemoryDatabasePath, singleInstance: false);
-      await onDatabaseUpgradeSquashed(db, 46, 47);
+      await applyDatabaseV1Schema(db);
       await db.execute(kCreateAuditLogTable);
       repository = OperatorRepository(db);
       management = OperatorManagement(repository);
@@ -165,29 +164,23 @@ void main() {
       expect((await repository.findById(vlasis.id!))!.displayName, 'Βλάσης Δ.');
     });
 
-    test(
-      'ο έλεγχος τελευταίου διαχειριστή κρίνει με τη ΒΑΣΗ, όχι με την οθόνη',
-      () async {
-        // Ο μοναδικός διαχειριστής προάγει τον Βλάση από άλλη οθόνη· η μπαγιάτικη
-        // καρτέλα δεν το ξέρει και πάει να του αφαιρέσει τη σήμανση που δεν
-        // «βλέπει» — χωρίς φρουρό, το προφίλ έχανε τη σήμανση αμίλητα.
-        final scenario = await openTwiceThenOtherSaves();
+    test('ο έλεγχος τελευταίου διαχειριστή κρίνει με τη ΒΑΣΗ, όχι με την οθόνη', () async {
+      // Ο μοναδικός διαχειριστής προάγει τον Βλάση από άλλη οθόνη· η μπαγιάτικη
+      // καρτέλα δεν το ξέρει και πάει να του αφαιρέσει τη σήμανση που δεν
+      // «βλέπει» — χωρίς φρουρό, το προφίλ έχανε τη σήμανση αμίλητα.
+      final scenario = await openTwiceThenOtherSaves();
 
-        final result = await management.save(
-          scenario.stale,
-          displayName: 'Βλάσης',
-          windowsAccount: null,
-          isAdmin: false,
-          isActive: true,
-          permissionOverrides: const <String, bool>{},
-        );
+      final result = await management.save(
+        scenario.stale,
+        displayName: 'Βλάσης',
+        windowsAccount: null,
+        isAdmin: false,
+        isActive: true,
+        permissionOverrides: const <String, bool>{},
+      );
 
-        expect(result.allowed, isFalse);
-        expect(
-          (await repository.findById(scenario.stale.id!))!.isAdmin,
-          isTrue,
-        );
-      },
-    );
+      expect(result.allowed, isFalse);
+      expect((await repository.findById(scenario.stale.id!))!.isAdmin, isTrue);
+    });
   });
 }

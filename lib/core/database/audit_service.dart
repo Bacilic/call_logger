@@ -395,11 +395,6 @@ class AuditService {
     }
   }
 
-  /// Συντήρηση: idempotent ανακατασκευή ευρετηρίου `search_text` (μόνο δεδομένα).
-  static Future<void> migrateRebuildAuditSearchTextIndex(Database db) async {
-    await rebuildAllSearchTexts(db);
-  }
-
   static List<String> _wordPrefixVariants(String token) {
     final out = <String>{};
     if (token.length >= 5) {
@@ -993,13 +988,22 @@ abstract final class AuditEntityTypes {
   /// Άρθρο Βάσης Γνώσης (entity_id = `knowledge_base.id`).
   static const String knowledge = 'knowledge';
 
-  /// Διακομιστής της «Αποσύνδεσης χρήστη» (πίνακας `servers`). Δεν γράφει
-  /// Ιστορικό· χρειάζεται μόνο για τον φύλακα «κάποιος πρόλαβε».
+  /// Διακομιστής της «Αποσύνδεσης χρήστη» (πίνακας `servers`). Το Ιστορικό
+  /// κρατά μόνο όνομα, ποιος και πότε — **ποτέ τιμές**: ο διακομιστής
+  /// κουβαλά τον κωδικό του διαχειριστή.
   static const String server = 'server';
 
   /// Εργαλείο απομακρυσμένης σύνδεσης (πίνακας `remote_tools`). Όπως ο
-  /// [server]: μόνο για τον φύλακα «κάποιος πρόλαβε».
+  /// [server]: όνομα, ποιος και πότε.
   static const String remoteTool = 'remote_tool';
+
+  /// Κοινή ρύθμιση της εφαρμογής (πίνακας `app_settings`). Μόνο όσες αλλάζει
+  /// άνθρωπος (`kAuditedSettingLabels`), χωρίς τιμές.
+  static const String setting = 'setting';
+
+  /// Χάρτης κτιρίου (entity_id = ο όροφος): σύνοψη συνεδρίας σχεδίασης,
+  /// θέσεις Καταλόγου, καλώδια, αντικείμενα με όνομα και όροφοι.
+  static const String buildingMap = kBuildingMapEntityType;
 
   /// Προφίλ χειριστή της εφαρμογής — πίνακας `operators`, όχι `users`.
   ///
@@ -1035,38 +1039,21 @@ abstract final class AuditActions {
   /// Δημιουργία προφίλ χειριστή — βλ. [modifyOperator] για τη λέξη.
   static const String createOperator = 'ΔΗΜΙΟΥΡΓΙΑ ΧΡΗΣΤΗ';
 
+  static const String modifySetting = 'ΤΡΟΠΟΠΟΙΗΣΗ ΡΥΘΜΙΣΗΣ';
+  static const String createRemoteTool = 'ΔΗΜΙΟΥΡΓΙΑ ΕΡΓΑΛΕΙΟΥ ΣΥΝΔΕΣΗΣ';
+  static const String modifyRemoteTool = 'ΤΡΟΠΟΠΟΙΗΣΗ ΕΡΓΑΛΕΙΟΥ ΣΥΝΔΕΣΗΣ';
+  static const String deleteRemoteTool = 'ΔΙΑΓΡΑΦΗ ΕΡΓΑΛΕΙΟΥ ΣΥΝΔΕΣΗΣ';
+  static const String restoreRemoteTool = 'ΕΠΑΝΑΦΟΡΑ ΕΡΓΑΛΕΙΟΥ ΣΥΝΔΕΣΗΣ';
+  static const String createServer = 'ΔΗΜΙΟΥΡΓΙΑ ΔΙΑΚΟΜΙΣΤΗ';
+  static const String modifyServer = 'ΤΡΟΠΟΠΟΙΗΣΗ ΔΙΑΚΟΜΙΣΤΗ';
+  static const String deleteServer = 'ΔΙΑΓΡΑΦΗ ΔΙΑΚΟΜΙΣΤΗ';
+  static const String defaultServer = 'ΠΡΟΕΠΙΛΟΓΗ ΔΙΑΚΟΜΙΣΤΗ';
+
   static const Set<String> genericModifyActions = {
     'ΤΡΟΠΟΠΟΙΗΣΗ',
     'Τροποποίηση',
     'τροποποίηση',
   };
-
-  static bool isGenericModifyAction(String? action) {
-    return genericModifyActions.contains(action?.trim());
-  }
-
-  static String? modifyActionForEntityType(String? entityType) {
-    switch ((entityType ?? '').trim()) {
-      case AuditEntityTypes.user:
-        return modifyUser;
-      case AuditEntityTypes.operatorProfile:
-        return modifyOperator;
-      case AuditEntityTypes.department:
-        return modifyDepartment;
-      case AuditEntityTypes.equipment:
-        return modifyEquipment;
-      case AuditEntityTypes.phone:
-        return modifyPhone;
-      case AuditEntityTypes.category:
-        return modifyCategory;
-      case AuditEntityTypes.call:
-        return modifyCall;
-      case AuditEntityTypes.task:
-        return modifyTask;
-      default:
-        return null;
-    }
-  }
 }
 
 /// Ένας συνδυασμός τύπου οντότητας και ωμής ενέργειας, όπως είναι στη βάση,

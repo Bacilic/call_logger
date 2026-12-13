@@ -9,6 +9,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα συμπεριφοράς τμημάτων πριν από Φάση Γ.2α (DepartmentRepository).
 void main() {
   group('DepartmentRepository behavior — lock πριν εξαγωγή', () {
@@ -43,36 +45,33 @@ void main() {
       'is_deleted': 0,
     };
 
-    test(
-      'getDepartments / getActiveDepartments / getDepartmentRowById / getDepartmentNameById',
-      () async {
-        final activeId = await db.insert('departments', {
-          'name': 'Ενεργό Τμήμα',
-          'name_key': SearchTextNormalizer.normalizeForSearch('Ενεργό Τμήμα'),
-          'is_deleted': 0,
-        });
-        await db.insert('departments', {
-          'name': 'Διαγραμμένο Τμήμα',
-          'name_key': SearchTextNormalizer.normalizeForSearch(
-            'Διαγραμμένο Τμήμα',
-          ),
-          'is_deleted': 1,
-        });
+    test('getDepartments / getActiveDepartments / getDepartmentRowById / getDepartmentNameById', () async {
+      final activeId = await db.insert('departments', {
+        'name': 'Ενεργό Τμήμα',
+        'name_key': SearchTextNormalizer.normalizeForSearch('Ενεργό Τμήμα'),
+        'is_deleted': 0,
+      });
+      await db.insert('departments', {
+        'name': 'Διαγραμμένο Τμήμα',
+        'name_key': SearchTextNormalizer.normalizeForSearch(
+          'Διαγραμμένο Τμήμα',
+        ),
+        'is_deleted': 1,
+      });
 
-        final all = await repo.getDepartments();
-        expect(all, hasLength(2));
+      final all = await repo.getDepartments();
+      expect(all, hasLength(2));
 
-        final active = await repo.getActiveDepartments();
-        expect(active, hasLength(1));
-        expect(active.single['id'], activeId);
+      final active = await repo.getActiveDepartments();
+      expect(active, hasLength(1));
+      expect(active.single['id'], activeId);
 
-        final row = await repo.getDepartmentRowById(activeId);
-        expect(row?['name'], 'Ενεργό Τμήμα');
+      final row = await repo.getDepartmentRowById(activeId);
+      expect(row?['name'], 'Ενεργό Τμήμα');
 
-        expect(await repo.getDepartmentNameById(activeId), 'Ενεργό Τμήμα');
-        expect(await repo.getDepartmentNameById(99999), isNull);
-      },
-    );
+      expect(await repo.getDepartmentNameById(activeId), 'Ενεργό Τμήμα');
+      expect(await repo.getDepartmentNameById(99999), isNull);
+    });
 
     test('departmentNameExists: κανονικοποίηση ονόματος', () async {
       await db.insert('departments', {
@@ -160,7 +159,7 @@ void main() {
         final deleteAudit = await db.query(
           'audit_log',
           where: 'entity_id = ? AND action = ?',
-          whereArgs: [id, DatabaseHelper.auditActionDelete],
+          whereArgs: [id, kAuditActionDelete],
         );
         expect(deleteAudit, hasLength(1));
         expect(deleteAudit.single['user_performing'], 'Admin Τμημάτων');
@@ -178,82 +177,28 @@ void main() {
         final restoreAudit = await db.query(
           'audit_log',
           where: 'entity_id = ? AND action = ?',
-          whereArgs: [id, DatabaseHelper.auditActionRestore],
+          whereArgs: [id, kAuditActionRestore],
         );
         expect(restoreAudit, hasLength(1));
       },
     );
 
-    test('backfillDepartmentFloorIdsFromMapFloor', () async {
-      final floorId = await db.insert('building_map_floors', {
-        'sort_order': 0,
-        'label': 'Όροφος Backfill',
-        'image_path': 'f.png',
-        'rotation_degrees': 0.0,
-      });
-      final deptId = await db.insert('departments', {
-        'name': 'Τμήμα Map Floor',
-        'name_key': SearchTextNormalizer.normalizeForSearch('Τμήμα Map Floor'),
-        'is_deleted': 0,
-        'map_floor': floorId.toString(),
-        'floor_id': null,
-      });
+    test('ατομικότητα: αποτυχία μέσα σε εξωτερική transaction κάνει rollback insertDepartment', () async {
+      const deptName = 'Τμήμα Rollback Lock';
 
-      final count = await repo.backfillDepartmentFloorIdsFromMapFloor();
-      expect(count, 1);
-
-      final row = await db.query(
-        'departments',
-        where: 'id = ?',
-        whereArgs: [deptId],
+      await expectLater(
+        db.transaction((txn) async {
+          await repo.insertDepartment(departmentRow(deptName), executor: txn);
+          throw StateError('προσομοίωση σφάλματος');
+        }),
+        throwsA(isA<StateError>()),
       );
-      expect(row.single['floor_id'], floorId);
-    });
 
-    test('backfillAllDepartmentNameKeys: μετρητές και σύγκρουση', () async {
-      final canonicalKey = SearchTextNormalizer.normalizeForSearch(
-        'ΤΜΗΜΑ ΠΛΗΡΟΦΟΡΙΚΗΣ',
+      expect(
+        await db.query('departments', where: 'name = ?', whereArgs: [deptName]),
+        isEmpty,
       );
-      await db.insert('departments', {
-        'name': 'ΤΜΗΜΑ ΠΛΗΡΟΦΟΡΙΚΗΣ',
-        'name_key': canonicalKey,
-        'is_deleted': 0,
-      });
-      await db.insert('departments', {
-        'name': 'Τμήμα Πληροφορικής',
-        'name_key': 'τμήμα πληροφορικής',
-        'is_deleted': 0,
-      });
-
-      final result = await repo.backfillAllDepartmentNameKeys();
-      expect(result.updated, 0);
-      expect(result.skippedCollision, 1);
-      expect(result.alreadyCorrect, greaterThanOrEqualTo(1));
     });
-
-    test(
-      'ατομικότητα: αποτυχία μέσα σε εξωτερική transaction κάνει rollback insertDepartment',
-      () async {
-        const deptName = 'Τμήμα Rollback Lock';
-
-        await expectLater(
-          db.transaction((txn) async {
-            await repo.insertDepartment(departmentRow(deptName), executor: txn);
-            throw StateError('προσομοίωση σφάλματος');
-          }),
-          throwsA(isA<StateError>()),
-        );
-
-        expect(
-          await db.query(
-            'departments',
-            where: 'name = ?',
-            whereArgs: [deptName],
-          ),
-          isEmpty,
-        );
-      },
-    );
 
     test(
       'insertDepartment: αποτυχία του Ιστορικού δεν αφήνει τμήμα χωρίς ίχνος',

@@ -12,6 +12,8 @@ import '../models/task_filter.dart';
 import '../../../core/models/owner_filter.dart';
 import '../../../core/widgets/owner_filter_chip.dart';
 import '../providers/task_owner_filter_provider.dart';
+import '../providers/task_category_filter_provider.dart';
+import '../widgets/task_category_filter_chip.dart';
 import '../widgets/tasks_refresh_button.dart';
 import '../providers/tasks_provider.dart';
 import '../widgets/task_analytics_bottom_sheet.dart';
@@ -139,6 +141,16 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
     return Text('$label ($count)');
   }
 
+  /// Η επιλογή σε αιτιατική, για την υπόδειξη «Ταξινόμηση κατά …».
+  String _sortOptionAccusative(TaskSortOption option) => switch (option) {
+    TaskSortOption.createdAt => 'Δημιουργία',
+    TaskSortOption.dueAt => 'Λήξη',
+    TaskSortOption.priority => 'Προτεραιότητα',
+    TaskSortOption.department => 'Τμήμα',
+    TaskSortOption.user => 'Καλούντα',
+    TaskSortOption.equipment => 'Εξοπλισμό',
+  };
+
   String _getSortOptionLabel(TaskSortOption option) {
     switch (option) {
       case TaskSortOption.createdAt:
@@ -150,7 +162,7 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
       case TaskSortOption.department:
         return 'Τμήμα';
       case TaskSortOption.user:
-        return 'Χρήστης';
+        return 'Καλών';
       case TaskSortOption.equipment:
         return 'Εξοπλισμός';
     }
@@ -169,9 +181,9 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
       dateRangeLabel =
           '${DateFormat('dd/MM').format(filter.startDate!)} – ${DateFormat('dd/MM').format(filter.endDate!)}';
     } else if (filter.startDate != null) {
-      dateRangeLabel = 'από ${DateFormat('dd/MM').format(filter.startDate!)}';
+      dateRangeLabel = 'Από ${DateFormat('dd/MM').format(filter.startDate!)}';
     } else if (filter.endDate != null) {
-      dateRangeLabel = 'έως ${DateFormat('dd/MM').format(filter.endDate!)}';
+      dateRangeLabel = 'Έως ${DateFormat('dd/MM').format(filter.endDate!)}';
     }
 
     return Material(
@@ -194,7 +206,7 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
                         enabled: filtersEnabled,
                         onChanged: filtersEnabled ? _onSearchChanged : null,
                         decoration: InputDecoration(
-                          hintText: 'Αναζήτηση τίτλου / περιγραφής',
+                          hintText: 'Αναζήτηση τίτλου ή περιγραφής',
                           errorText: mixedScriptSearchWarning(value.text),
                           errorMaxLines: 2,
                           prefixIcon: const Icon(Icons.search),
@@ -327,7 +339,8 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
                       const SizedBox(width: 8),
                       if (filtersEnabled)
                         PopupMenuButton<TaskSortOption>(
-                          tooltip: 'Ταξινόμηση',
+                          tooltip:
+                              'Ταξινόμηση κατά ${_sortOptionAccusative(filter.sortBy)}',
                           onSelected: (value) {
                             _deferProviderUpdate(() {
                               ref
@@ -397,6 +410,8 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                _buildCategoryFilter(),
+                const SizedBox(width: 8),
                 _buildOwnerFilter(context),
                 const TasksRefreshButton(),
               ],
@@ -407,11 +422,24 @@ class _TaskFilterBarState extends ConsumerState<TaskFilterBar> {
     );
   }
 
+  /// Το φίλτρο κατηγορίας, δίπλα στο «ποιανού».
+  Widget _buildCategoryFilter() {
+    final options = ref.watch(taskCategoryOptionsProvider).value;
+    return TaskCategoryFilterChip(
+      categories: options?.categories ?? const [],
+      hasUncategorized: options?.hasUncategorized ?? false,
+      current: ref.watch(taskFilterProvider.select((f) => f.category)),
+      onChanged: (value) => ref
+          .read(taskFilterProvider.notifier)
+          .update((s) => s.copyWith(category: value)),
+    );
+  }
+
   /// Το φίλτρο «ποιανού εκκρεμότητες», δεξιά στη γραμμή των chips — το κοινό
   /// chip του [OwnerFilterChip], με τις επιλογές των εκκρεμοτήτων.
   Widget _buildOwnerFilter(BuildContext context) {
     return OwnerFilterChip(
-      tooltip: 'Ποιανού εκκρεμότητες',
+      tooltip: 'Σε ποιον χρήστη ανήκουν οι εκκρεμότητες',
       options: ref.watch(taskOwnerOptionsProvider).value ?? const [],
       current: ref.watch(taskOwnerFilterProvider).value ?? OwnerFilter.everyone,
       onSelected: (value) {

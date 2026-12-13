@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:call_logger/core/database/database_file_classifier.dart';
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/database_init_runner.dart';
+import 'package:call_logger/core/database/database_schema_version.dart';
 import 'package:call_logger/core/database/old_database/old_database_schema.dart';
 import 'package:call_logger/core/services/settings_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -228,117 +229,167 @@ void main() {
         expect(profile.latestCallDate, isNotEmpty);
       },
     );
+
+    test('ιστ) νέα βάση φέρει το σήμα της γενιάς 1.0', () async {
+      final dbPath = p.join(tempDir.path, 'generation.db');
+      await DatabaseHelper.instance.createNewDatabaseFile(dbPath);
+
+      final profile = await profileDatabaseFile(dbPath);
+      expect(profile.kind, DatabaseFileKind.callLogger);
+      expect(profile.userVersion, kDatabaseSchemaVersion);
+    });
+
+    test(
+      'ιζ) πλήρες σχήμα με έκδοση χωρίς σήμα γενιάς → από πριν την 1.0',
+      () async {
+        // Έτσι ακριβώς μοιάζει η βάση της 0.74.0: όλοι οι πίνακες στη θέση
+        // τους, έκδοση 84 της παλιάς αρίθμησης, κανένα σήμα γενιάς.
+        final dbPath = p.join(tempDir.path, 'pre_1_0.db');
+        await DatabaseHelper.instance.createNewDatabaseFile(dbPath);
+        final writer = await openDatabase(dbPath, singleInstance: false);
+        await writer.execute('PRAGMA application_id = 0');
+        await writer.execute('PRAGMA user_version = 84');
+        await writer.close();
+
+        final profile = await profileDatabaseFile(dbPath);
+        expect(profile.kind, DatabaseFileKind.legacyCallLogger);
+        expect(profile.userVersion, 84);
+      },
+    );
+  });
+
+  group('βάση από πριν την εφαρμογή 1.0', () {
+    test(
+      'το άνοιγμα αρνείται, εξηγεί τη μετατροπή, και δεν γράφει τίποτα',
+      () async {
+        final dbPath = p.join(tempDir.path, 'hospital_084.db');
+        await DatabaseHelper.instance.createNewDatabaseFile(dbPath);
+        final writer = await openDatabase(dbPath, singleInstance: false);
+        await writer.execute('PRAGMA application_id = 0');
+        await writer.execute('PRAGMA user_version = 84');
+        await writer.close();
+        final before = await _fileBytes(dbPath);
+
+        final settings = SettingsService();
+        await settings.setDatabasePath(dbPath);
+        // Ίδια διαδρομή με το τελευταίο άνοιγμα: εκεί η εφαρμογή θα
+        // αναβάθμιζε σιωπηλά μια παλιότερη βάση της ίδιας γενιάς.
+        await settings.setLastOpenedDatabasePath(dbPath);
+        await settings.catalogs.setDatabaseOpenTimeoutSeconds(2);
+        await settings.catalogs.setDatabaseOpenMaxAttempts(1);
+
+        final runner = await runDatabaseInitChecks(closeConnectionFirst: true);
+
+        expect(runner.result.isSuccess, isFalse);
+        expect(runner.result.message, contains('πριν την εφαρμογή 1.0'));
+        expect(runner.result.message, contains('εργαλείο μετατροπής'));
+        expect(await _fileBytes(dbPath), orderedEquals(before));
+      },
+    );
   });
 
   group('μη-εγγραφή σε ξένη βάση Λάμπας', () {
-    test(
-      'ε) classify + runDatabaseInitChecks δεν αλλοιώνουν bytes και δίνουν μήνυμα Λάμπας',
-      () async {
-        final fileName = 'old_equipment 2.db';
-        final dbPath = await _createTempDb(tempDir, fileName, (db) async {
-          for (final statement in oldDatabaseCreateStatements) {
-            await db.execute(statement);
-          }
-        });
-
-        final beforeClassify = await _fileBytes(dbPath);
-        expect(await classifyDatabaseFile(dbPath), DatabaseFileKind.lamp);
-        final afterClassify = await _fileBytes(dbPath);
-        expect(
-          afterClassify,
-          orderedEquals(beforeClassify),
-          reason: 'Η ταξινόμηση δεν πρέπει να γράφει στο αρχείο',
-        );
-
-        final settings = SettingsService();
-        await settings.setDatabasePath(dbPath);
-        await settings.catalogs.setDatabaseOpenTimeoutSeconds(2);
-        await settings.catalogs.setDatabaseOpenMaxAttempts(1);
-
-        final beforeInit = await _fileBytes(dbPath);
-        final runner = await runDatabaseInitChecks(closeConnectionFirst: true);
-        final afterInit = await _fileBytes(dbPath);
-
-        expect(
-          afterInit,
-          orderedEquals(beforeInit),
-          reason:
-              'Το runDatabaseInitChecks δεν πρέπει να μεταναστεύει/γράφει '
-              'σε βάση Λάμπας',
-        );
-        expect(runner.result.isSuccess, isFalse);
-        expect(
-          runner.result.message,
-          contains('είναι η βάση δεδομένων της Λάμπας'),
-        );
-        expect(runner.result.message, contains(fileName));
-        expect(runner.result.details, contains(dbPath));
-      },
-    );
-
-    test(
-      'ζ) βάση Λάμπας με ενεργό WAL: καμία εγγραφή/checkpoint πριν την απόρριψη',
-      () async {
-        final fileName = 'old_equipment 2.db';
-        final dbPath = p.join(tempDir.path, fileName);
-
-        final writer = await openDatabase(dbPath, singleInstance: false);
-        await writer.execute('PRAGMA journal_mode = WAL');
+    test('ε) classify + runDatabaseInitChecks δεν αλλοιώνουν bytes και δίνουν μήνυμα Λάμπας', () async {
+      final fileName = 'old_equipment 2.db';
+      final dbPath = await _createTempDb(tempDir, fileName, (db) async {
         for (final statement in oldDatabaseCreateStatements) {
-          await writer.execute(statement);
+          await db.execute(statement);
         }
-        // Δεύτερη σύνδεση: κρατά το -wal ζωντανό μετά το κλείσιμο του writer.
-        final holder = await openDatabase(dbPath, singleInstance: false);
-        addTearDown(() async {
-          if (holder.isOpen) await holder.close();
-        });
-        await holder.rawQuery('SELECT 1');
-        await writer.close();
+      });
 
-        final walFile = File('$dbPath-wal');
-        expect(
-          await walFile.exists(),
-          isTrue,
-          reason: 'Το σενάριο απαιτεί ενεργό -wal στη ξένη βάση',
-        );
-        final walSizeBefore = await walFile.length();
-        expect(walSizeBefore, greaterThan(0));
-        final mainBefore = await _fileBytes(dbPath);
+      final beforeClassify = await _fileBytes(dbPath);
+      expect(await classifyDatabaseFile(dbPath), DatabaseFileKind.lamp);
+      final afterClassify = await _fileBytes(dbPath);
+      expect(
+        afterClassify,
+        orderedEquals(beforeClassify),
+        reason: 'Η ταξινόμηση δεν πρέπει να γράφει στο αρχείο',
+      );
 
-        final settings = SettingsService();
-        await settings.setDatabasePath(dbPath);
-        await settings.catalogs.setDatabaseOpenTimeoutSeconds(2);
-        await settings.catalogs.setDatabaseOpenMaxAttempts(1);
+      final settings = SettingsService();
+      await settings.setDatabasePath(dbPath);
+      await settings.catalogs.setDatabaseOpenTimeoutSeconds(2);
+      await settings.catalogs.setDatabaseOpenMaxAttempts(1);
 
-        final runner = await runDatabaseInitChecks(closeConnectionFirst: true);
+      final beforeInit = await _fileBytes(dbPath);
+      final runner = await runDatabaseInitChecks(closeConnectionFirst: true);
+      final afterInit = await _fileBytes(dbPath);
 
-        final mainAfter = await _fileBytes(dbPath);
-        expect(
-          mainAfter,
-          orderedEquals(mainBefore),
-          reason:
-              'Ο προληπτικός καθαρισμός WAL δεν πρέπει να τρέχει σε αρχείο '
-              'που δεν έχει ακόμη ταξινομηθεί',
-        );
-        expect(
-          await walFile.exists(),
-          isTrue,
-          reason: 'Το -wal της ξένης βάσης δεν πρέπει να διαγράφεται',
-        );
-        expect(await walFile.length(), walSizeBefore);
-        expect(runner.result.isSuccess, isFalse);
-        expect(
-          runner.result.message,
-          contains('είναι η βάση δεδομένων της Λάμπας'),
-        );
-      },
-    );
+      expect(
+        afterInit,
+        orderedEquals(beforeInit),
+        reason:
+            'Το runDatabaseInitChecks δεν πρέπει να μεταναστεύει/γράφει '
+            'σε βάση Λάμπας',
+      );
+      expect(runner.result.isSuccess, isFalse);
+      expect(
+        runner.result.message,
+        contains('είναι η βάση δεδομένων της Λάμπας'),
+      );
+      expect(runner.result.message, contains(fileName));
+      expect(runner.result.details, contains(dbPath));
+    });
+
+    test('ζ) βάση Λάμπας με ενεργό WAL: καμία εγγραφή/checkpoint πριν την απόρριψη', () async {
+      final fileName = 'old_equipment 2.db';
+      final dbPath = p.join(tempDir.path, fileName);
+
+      final writer = await openDatabase(dbPath, singleInstance: false);
+      await writer.execute('PRAGMA journal_mode = WAL');
+      for (final statement in oldDatabaseCreateStatements) {
+        await writer.execute(statement);
+      }
+      // Δεύτερη σύνδεση: κρατά το -wal ζωντανό μετά το κλείσιμο του writer.
+      final holder = await openDatabase(dbPath, singleInstance: false);
+      addTearDown(() async {
+        if (holder.isOpen) await holder.close();
+      });
+      await holder.rawQuery('SELECT 1');
+      await writer.close();
+
+      final walFile = File('$dbPath-wal');
+      expect(
+        await walFile.exists(),
+        isTrue,
+        reason: 'Το σενάριο απαιτεί ενεργό -wal στη ξένη βάση',
+      );
+      final walSizeBefore = await walFile.length();
+      expect(walSizeBefore, greaterThan(0));
+      final mainBefore = await _fileBytes(dbPath);
+
+      final settings = SettingsService();
+      await settings.setDatabasePath(dbPath);
+      await settings.catalogs.setDatabaseOpenTimeoutSeconds(2);
+      await settings.catalogs.setDatabaseOpenMaxAttempts(1);
+
+      final runner = await runDatabaseInitChecks(closeConnectionFirst: true);
+
+      final mainAfter = await _fileBytes(dbPath);
+      expect(
+        mainAfter,
+        orderedEquals(mainBefore),
+        reason:
+            'Ο προληπτικός καθαρισμός WAL δεν πρέπει να τρέχει σε αρχείο '
+            'που δεν έχει ακόμη ταξινομηθεί',
+      );
+      expect(
+        await walFile.exists(),
+        isTrue,
+        reason: 'Το -wal της ξένης βάσης δεν πρέπει να διαγράφεται',
+      );
+      expect(await walFile.length(), walSizeBefore);
+      expect(runner.result.isSuccess, isFalse);
+      expect(
+        runner.result.message,
+        contains('είναι η βάση δεδομένων της Λάμπας'),
+      );
+    });
 
     test('η) αρχείο που δεν είναι SQLite δεν πετάει ωμό σφάλμα', () async {
       final dbPath = p.join(tempDir.path, 'fake.db');
-      await File(
-        dbPath,
-      ).writeAsBytes(List<int>.generate(64, (i) => (i * 17 + 3) % 256));
+      await File(dbPath)
+          .writeAsBytes(List<int>.generate(64, (i) => (i * 17 + 3) % 256));
 
       expect(await classifyDatabaseFile(dbPath), DatabaseFileKind.undetermined);
 

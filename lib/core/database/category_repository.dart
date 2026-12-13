@@ -1,13 +1,20 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'audit_service.dart';
-import 'database_helper.dart';
 import 'directory_support.dart';
 import '../utils/display_text_sort.dart';
+import '../utils/search_text_normalizer.dart';
+import 'audit_action_labels.dart';
+
+/// Κανονικοποίηση ονόματος κατηγορίας για σύγκριση διπλοτύπων (τόνοι/κεφαλαία).
+String normalizeCategoryNameForLookup(String value) =>
+    SearchTextNormalizer.normalizeForSearch(value);
 
 /// Callback από orchestrator: επαναδόμηση `search_index` στο ίδιο transaction.
-typedef RebuildCallSearchIndexForCategoryInTxn =
-    Future<void> Function(Transaction txn, int categoryId);
+typedef RebuildCallSearchIndexForCategoryInTxn = Future<void> Function(
+  Transaction txn,
+  int categoryId,
+);
 
 /// Persistence κατηγοριών προβλημάτων κλήσεων.
 class CategoryRepository {
@@ -45,12 +52,12 @@ class CategoryRepository {
   Future<({int id, String name})?> findActiveCategoryByNormalizedName(
     String input,
   ) async {
-    final key = DatabaseHelper.normalizeCategoryNameForLookup(input);
+    final key = normalizeCategoryNameForLookup(input);
     if (key.isEmpty) return null;
     final rows = await getActiveCategoryRows();
     for (final r in rows) {
       final n = (r['name'] as String?)?.trim() ?? '';
-      if (DatabaseHelper.normalizeCategoryNameForLookup(n) == key) {
+      if (normalizeCategoryNameForLookup(n) == key) {
         return (id: r['id'] as int, name: n);
       }
     }
@@ -62,13 +69,13 @@ class CategoryRepository {
     int? excludeId,
     DatabaseExecutor? executor,
   }) async {
-    final key = DatabaseHelper.normalizeCategoryNameForLookup(name);
+    final key = normalizeCategoryNameForLookup(name);
     if (key.isEmpty) return false;
     final rows = await getActiveCategoryRows(executor: executor);
     for (final r in rows) {
       if (excludeId != null && r['id'] == excludeId) continue;
       final n = (r['name'] as String?)?.trim() ?? '';
-      if (DatabaseHelper.normalizeCategoryNameForLookup(n) == key) return true;
+      if (normalizeCategoryNameForLookup(n) == key) return true;
     }
     return false;
   }
@@ -77,7 +84,7 @@ class CategoryRepository {
     DatabaseExecutor executor,
     String input,
   ) async {
-    final key = DatabaseHelper.normalizeCategoryNameForLookup(input);
+    final key = normalizeCategoryNameForLookup(input);
     if (key.isEmpty) return null;
     final rows = await executor.query(
       'categories',
@@ -88,7 +95,7 @@ class CategoryRepository {
     );
     for (final r in rows) {
       final n = (r['name'] as String?)?.trim() ?? '';
-      if (DatabaseHelper.normalizeCategoryNameForLookup(n) == key) {
+      if (normalizeCategoryNameForLookup(n) == key) {
         return (id: r['id'] as int, name: n);
       }
     }
@@ -127,7 +134,7 @@ class CategoryRepository {
         );
         await AuditService.log(
           txn,
-          action: DatabaseHelper.auditActionRestore,
+          action: kAuditActionRestore,
           userPerforming: user,
           details: 'categories id=$id (επαναφορά από διαγραμμένη)',
           entityType: AuditEntityTypes.category,
@@ -214,7 +221,7 @@ class CategoryRepository {
         );
         await AuditService.log(
           txn,
-          action: DatabaseHelper.auditActionDelete,
+          action: kAuditActionDelete,
           userPerforming: user,
           details: 'categories id=$id',
           entityType: AuditEntityTypes.category,
@@ -248,7 +255,7 @@ class CategoryRepository {
         );
         await AuditService.log(
           txn,
-          action: DatabaseHelper.auditActionRestore,
+          action: kAuditActionRestore,
           userPerforming: user,
           details: 'categories id=$id',
           entityType: AuditEntityTypes.category,

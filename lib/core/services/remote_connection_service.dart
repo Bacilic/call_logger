@@ -7,15 +7,20 @@ import 'remote_launcher_service.dart';
 import 'remote_tools_paths_helper.dart';
 
 /// Ρωτά αν ο υπολογιστής απαντά στη θύρα του εργαλείου.
-typedef PortReachabilityProbe =
-    Future<bool> Function(String host, int port, Duration timeout);
+typedef PortReachabilityProbe = Future<bool> Function(
+  String host,
+  int port,
+  Duration timeout,
+);
 
 /// Ρωτά αν η διεργασία με αυτό το αναγνωριστικό ζει ακόμη.
 typedef ProcessAliveProbe = Future<bool> Function(int pid);
 
 /// Ξεκινά το πρόγραμμα και επιστρέφει το αναγνωριστικό διεργασίας.
-typedef ProcessLauncher =
-    Future<int?> Function(String executable, List<String> arguments);
+typedef ProcessLauncher = Future<int?> Function(
+  String executable,
+  List<String> arguments,
+);
 
 /// Υπηρεσία απομακρυσμένων συνδέσεων: διαδρομές από `remote_tools`, εκκίνηση με ανάλυση ορισμάτων.
 ///

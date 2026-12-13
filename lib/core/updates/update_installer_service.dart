@@ -27,12 +27,11 @@ class UpdateInstallResult {
   bool get success => status == UpdateInstallStatus.success;
 }
 
-typedef DetachedProcessLauncher =
-    Future<void> Function(
-      String executable,
-      List<String> arguments, {
-      String? workingDirectory,
-    });
+typedef DetachedProcessLauncher = Future<void> Function(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+});
 
 typedef AppTerminator = Future<void> Function();
 
@@ -252,9 +251,8 @@ class UpdateInstallerService {
       final scriptPath = p.join(stagingRoot.path, 'updater.cmd');
       // Windows-1253 (όχι UTF-8): το script δείχνει ελληνική πρόοδο στην
       // κονσόλα του με chcp 1253 — βλ. UpdaterScriptBuilder.
-      await File(
-        scriptPath,
-      ).writeAsBytes(UpdaterScriptBuilder.buildBytes(), flush: true);
+      await File(scriptPath)
+          .writeAsBytes(UpdaterScriptBuilder.buildBytes(), flush: true);
 
       progress('Καταγραφή εκκρεμότητας…');
       await _pendingMarkerFile.writeAsString(

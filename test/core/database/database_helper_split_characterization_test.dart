@@ -6,31 +6,12 @@ import 'dart:io';
 
 import 'package:call_logger/core/database/database_helper.dart';
 import 'package:call_logger/core/database/database_init_result.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
-
-/// Ελάχιστο σχήμα έκδοσης 1 (μόνο calls + equipment χωρίς στήλες v2).
-Future<void> _createLegacyV1EquipmentDatabaseFile(String filePath) async {
-  final db = await openDatabase(
-    filePath,
-    version: 1,
-    onCreate: (db, version) async {
-      await db.execute(
-        'CREATE TABLE calls (id INTEGER PRIMARY KEY AUTOINCREMENT, caller_text TEXT)',
-      );
-      await db.execute(
-        'CREATE TABLE equipment (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT)',
-      );
-    },
-    singleInstance: false,
-  );
-  await db.close();
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -87,28 +68,6 @@ void main() {
 
           final version = await db.rawQuery('PRAGMA user_version');
           expect(version.single['user_version'], databaseSchemaVersionV1);
-        } finally {
-          await db.close();
-        }
-      },
-    );
-
-    test(
-      'μεταναστεύσεις σε παλιό σχήμα v1 προσθέτουν στήλες εξοπλισμού',
-      () async {
-        final dbPath = '${tempDir.path}/legacy_v1.db';
-        await _createLegacyV1EquipmentDatabaseFile(dbPath);
-
-        final db = await openDatabase(
-          dbPath,
-          version: 2,
-          onUpgrade: onDatabaseUpgradeSquashed,
-          singleInstance: false,
-        );
-        try {
-          final info = await db.rawQuery('PRAGMA table_info(equipment)');
-          final names = info.map((r) => r['name'] as String).toSet();
-          expect(names, containsAll(<String>['department_id', 'location']));
         } finally {
           await db.close();
         }

@@ -251,7 +251,7 @@ class _SmartEntityEquipmentFieldState extends State<SmartEntityEquipmentField> {
     final notifier = widget.notifier;
     final theme = Theme.of(context);
 
-    final hintText = header.equipmentNoMatch ? 'Καμία αντιστοιχία' : null;
+    final hintText = header.equipmentNoMatch ? 'Δεν βρέθηκε αντιστοιχία' : null;
     final initialSuggestions = _initialSuggestions(header, lookupService);
     _lastInitialSuggestions = initialSuggestions;
     final showInitialSuggestionList =
@@ -599,7 +599,7 @@ class _SmartEntityEquipmentFieldState extends State<SmartEntityEquipmentField> {
                                         textController.text,
                                       )
                                       ? Semantics(
-                                          label: 'Καθαρισμός Εξοπλισμού',
+                                          label: 'Καθαρισμός εξοπλισμού',
                                           child: IconButton(
                                             icon: const Icon(
                                               Icons.close,
@@ -611,7 +611,7 @@ class _SmartEntityEquipmentFieldState extends State<SmartEntityEquipmentField> {
                                               _keyboardOptionIndex = -1;
                                               notifier.clearEquipment();
                                             },
-                                            tooltip: 'Καθαρισμός Εξοπλισμού',
+                                            tooltip: 'Καθαρισμός εξοπλισμού',
                                           ),
                                         )
                                       : null,

@@ -37,33 +37,30 @@ void main() {
       await releaseCallLoggerTestDatabase();
     });
 
-    test(
-      'repository: insertUser σε αποτυχημένη transaction δεν αφήνει ορφανό χρήστη',
-      () async {
-        final db = await DatabaseHelper.instance.database;
+    test('repository: insertUser σε αποτυχημένη transaction δεν αφήνει ορφανό χρήστη', () async {
+      final db = await DatabaseHelper.instance.database;
 
-        await expectLater(
-          db.transaction((txn) async {
-            await users.insertUser(
-              firstName: 'Ορφανός',
-              lastName: 'Κάτοχος',
-              executor: txn,
-            );
-            throw StateError('προσομοίωση αποτυχίας αποθήκευσης εξοπλισμού');
-          }),
-          throwsA(isA<StateError>()),
-        );
+      await expectLater(
+        db.transaction((txn) async {
+          await users.insertUser(
+            firstName: 'Ορφανός',
+            lastName: 'Κάτοχος',
+            executor: txn,
+          );
+          throw StateError('προσομοίωση αποτυχίας αποθήκευσης εξοπλισμού');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        expect(
-          await db.query(
-            'users',
-            where: 'first_name = ?',
-            whereArgs: ['Ορφανός'],
-          ),
-          isEmpty,
-        );
-      },
-    );
+      expect(
+        await db.query(
+          'users',
+          where: 'first_name = ?',
+          whereArgs: ['Ορφανός'],
+        ),
+        isEmpty,
+      );
+    });
 
     test(
       'service: νέος κάτοχος + εξοπλισμός αποθηκεύονται μαζί (smoke)',

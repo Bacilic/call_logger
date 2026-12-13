@@ -372,7 +372,7 @@ class SmartEntityCallerFieldState extends State<SmartEntityCallerField> {
     final theme = Theme.of(context);
     final textDirection = Directionality.of(context);
 
-    final hintText = header.callerNoMatch ? 'Καμία αντιστοιχία' : null;
+    final hintText = header.callerNoMatch ? 'Δεν βρέθηκε αντιστοιχία' : null;
 
     final showCallerSuggestionOverlay =
         _showSuggestionList &&
@@ -403,7 +403,7 @@ class SmartEntityCallerFieldState extends State<SmartEntityCallerField> {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      'Καλούντας',
+                      'Καλών',
                       style: theme.textTheme.labelMedium,
                       softWrap: true,
                     ),
@@ -547,7 +547,7 @@ class SmartEntityCallerFieldState extends State<SmartEntityCallerField> {
                                       textController.text,
                                     )
                                     ? Semantics(
-                                        label: 'Καθαρισμός Καλούντα',
+                                        label: 'Καθαρισμός καλούντος',
                                         child: IconButton(
                                           icon: const Icon(
                                             Icons.close,
@@ -559,7 +559,7 @@ class SmartEntityCallerFieldState extends State<SmartEntityCallerField> {
                                             _keyboardOptionIndex = -1;
                                             notifier.clearCaller();
                                           },
-                                          tooltip: 'Καθαρισμός Καλούντα',
+                                          tooltip: 'Καθαρισμός καλούντος',
                                         ),
                                       )
                                     : null,

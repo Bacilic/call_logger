@@ -5,7 +5,6 @@
 import 'dart:io';
 
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:call_logger/core/database/knowledge_base_repository.dart';
 import 'package:call_logger/features/knowledge/models/knowledge_article.dart';
 import 'package:call_logger/features/directory/services/directory_save_conflict.dart';
@@ -144,52 +143,6 @@ void main() {
     );
     expect(logs, hasLength(1));
     expect(logs.single['old_values_json'], contains('VNC'));
-  });
-
-  test('η μετάπτωση v42 δίνει το πλήρες σχήμα και ξανατρέχει αζήμια', () async {
-    await migrateDatabaseToV42(db);
-    await migrateDatabaseToV42(db);
-
-    final info = await db.rawQuery('PRAGMA table_info(knowledge_base)');
-    final names = info.map((r) => r['name'] as String).toSet();
-    expect(
-      names,
-      containsAll(<String>[
-        'topic',
-        'symptom',
-        'content',
-        'tags',
-        'category_id',
-        'source_call_id',
-        'times_used',
-        'last_used_at',
-        'created_at',
-        'updated_at',
-        'search_index',
-      ]),
-    );
-  });
-
-  test('η μετάπτωση v42 δεν πετά υπάρχουσες γραμμές παλιού σχήματος', () async {
-    await db.execute('DROP TABLE knowledge_base');
-    await db.execute(
-      'CREATE TABLE knowledge_base ('
-      'id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT, content TEXT, tags TEXT)',
-    );
-    await db.insert('knowledge_base', {
-      'topic': 'Παλιά σημείωση',
-      'content': 'Κάτι γραμμένο πριν τη Βάση Γνώσης',
-    });
-
-    await migrateDatabaseToV42(db);
-
-    final rows = await db.query('knowledge_base');
-    expect(rows, hasLength(1));
-    expect(rows.single['topic'], 'Παλιά σημείωση');
-    final info = await db.rawQuery('PRAGMA table_info(knowledge_base)');
-    final names = info.map((r) => r['name'] as String).toSet();
-    expect(names, contains('symptom'));
-    expect(names, contains('times_used'));
   });
 
   test('διαγραμμένη κατηγορία δείχνεται «(διαγραμμένο)», όχι σκέτη', () async {

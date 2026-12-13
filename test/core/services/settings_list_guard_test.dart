@@ -46,7 +46,10 @@ void main() {
     test('το σβήσιμο δεν περνά πάνω από την προσθήκη του άλλου', () async {
       // Η οθόνη μου φόρτωσε αυτή τη λίστα.
       const asScreenSawIt = 'Γενική, Όνομα, Ιατρικός Όρος';
-      await settings.catalogs.setLexiconCategories(asScreenSawIt, expected: null);
+      await settings.catalogs.setLexiconCategories(
+        asScreenSawIt,
+        expected: null,
+      );
 
       // Ο συνάδελφος προσθέτει «Συντομογραφία» από το άλλο μηχάνημα.
       await settings.catalogs.setLexiconCategories(
@@ -72,7 +75,10 @@ void main() {
 
     test('η διένεξη λέει τι προστέθηκε και τι θα χαθεί', () async {
       const asScreenSawIt = 'Γενική, Όνομα, Ιατρικός Όρος';
-      await settings.catalogs.setLexiconCategories(asScreenSawIt, expected: null);
+      await settings.catalogs.setLexiconCategories(
+        asScreenSawIt,
+        expected: null,
+      );
       await settings.catalogs.setLexiconCategories(
         'Γενική, Όνομα, Ιατρικός Όρος, Συντομογραφία',
         expected: asScreenSawIt,
@@ -95,7 +101,10 @@ void main() {
 
     test('«κράτα τη δική μου» γράφει χωρίς αφετηρία', () async {
       const asScreenSawIt = 'Γενική, Όνομα, Ιατρικός Όρος';
-      await settings.catalogs.setLexiconCategories(asScreenSawIt, expected: null);
+      await settings.catalogs.setLexiconCategories(
+        asScreenSawIt,
+        expected: null,
+      );
       await settings.catalogs.setLexiconCategories(
         'Γενική, Όνομα, Ιατρικός Όρος, Συντομογραφία',
         expected: asScreenSawIt,

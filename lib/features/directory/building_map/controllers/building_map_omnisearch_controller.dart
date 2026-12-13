@@ -3,8 +3,9 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/database/omnisearch_service.dart';
 
 /// Υπογραφή της αναζήτησης χάρτη — ό,τι ακριβώς χρειάζεται το πεδίο.
-typedef BuildingMapOmnisearch =
-    Future<List<BuildingMapOmnisearchHit>> Function(String query);
+typedef BuildingMapOmnisearch = Future<List<BuildingMapOmnisearchHit>> Function(
+  String query,
+);
 
 /// Αναζήτηση χάρτη με debounce και ακύρωση ξεπερασμένων αιτημάτων.
 ///

@@ -60,9 +60,8 @@ void main() {
       );
 
       expect(
-        await SettingsRepository(
-          db,
-        ).getSetting('calls_show_secondary_remote_actions'),
+        await SettingsRepository(db)
+            .getSetting('calls_show_secondary_remote_actions'),
         '0',
         reason:
             'Παλαιότερη έκδοση της εφαρμογής διαβάζει «1»/«0» — αλλαγή γραφής '
@@ -122,9 +121,8 @@ void main() {
 
   group('Με συνδεδεμένο χρήστη', () {
     test('η τιμή ζει στο προφίλ, τα κοινά μένουν ανέγγιχτα', () async {
-      await SettingsRepository(
-        db,
-      ).saveSetting('lansweeper_agent_username', 'koinos');
+      await SettingsRepository(db)
+          .saveSetting('lansweeper_agent_username', 'koinos');
 
       CurrentOperator.activate(_operator(1));
       await ScopedSettings.setString(
@@ -178,9 +176,8 @@ void main() {
     );
 
     test('κληρονομιά κοινής τιμής μόνο για τον διαχειριστή', () async {
-      await SettingsRepository(
-        db,
-      ).saveSetting('gemini_prompt_template', 'το πρότυπο του διαχειριστή');
+      await SettingsRepository(db)
+          .saveSetting('gemini_prompt_template', 'το πρότυπο του διαχειριστή');
 
       CurrentOperator.activate(_operator(10, isAdmin: true));
       expect(
@@ -216,9 +213,8 @@ void main() {
     });
 
     test('remove σβήνει τη δική μου τιμή, όχι την κοινή', () async {
-      await SettingsRepository(
-        db,
-      ).saveSetting('catalog_continuous_scroll', 'κοινό');
+      await SettingsRepository(db)
+          .saveSetting('catalog_continuous_scroll', 'κοινό');
 
       CurrentOperator.activate(_operator(8));
       await ScopedSettings.setString(
@@ -247,9 +243,10 @@ void main() {
       final (path, type) = catalog;
       test('κάθε δηλωμένο $type είναι μέσα στον κατάλογο', () {
         final source = File(path).readAsStringSync();
-        final declared = RegExp(
-          'static const $type (\\w+)',
-        ).allMatches(source).map((m) => m.group(1)!).toSet();
+        final declared = RegExp('static const $type (\\w+)')
+            .allMatches(source)
+            .map((m) => m.group(1)!)
+            .toSet();
         final listStart = source.indexOf('static const List<$type> all = [');
         expect(listStart, isNot(-1), reason: '$path: λείπει η λίστα all');
         final listed = RegExp(r'(\w+),')

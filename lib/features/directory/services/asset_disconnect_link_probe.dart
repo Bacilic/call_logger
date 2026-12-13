@@ -7,15 +7,15 @@ import '../../../core/database/phone_repository.dart';
 import 'asset_disconnect_session.dart';
 
 /// Πηγή περιγραφών σύνδεσης — αντικαθίσταται στα τεστ.
-typedef AssetReferenceDescriptionsLookup =
-    Future<List<String>> Function({
-      required bool isPhone,
-      required String value,
-    });
+typedef AssetReferenceDescriptionsLookup = Future<List<String>> Function({
+  required bool isPhone,
+  required String value,
+});
 
 /// Πηγή ιστορικών συνδέσεων ανά στοιχείο — αντικαθίσταται στα τεστ.
-typedef AssetHistoryLinksLookup =
-    Future<AssetHistoryLinks> Function(AssetDisconnectItem item);
+typedef AssetHistoryLinksLookup = Future<AssetHistoryLinks> Function(
+  AssetDisconnectItem item,
+);
 
 /// Οι συνδέσεις ενός στοιχείου, σε αναγνώσιμη μορφή για τον χρήστη.
 Future<List<String>> assetReferenceDescriptions({

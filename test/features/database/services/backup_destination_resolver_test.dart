@@ -73,32 +73,38 @@ void main() {
     expect(Directory(target).existsSync(), isTrue);
   });
 
-  test('στο «άκυρο» δεν δημιουργείται τίποτα — και το λέει ως ακύρωση', () async {
-    final target = p.join(_root.path, 'backups');
-    final resolution = await resolveBackupDestination(
-      target,
-      confirmCreate: _ConfirmSpy(false).call,
-    );
+  test(
+    'στο «άκυρο» δεν δημιουργείται τίποτα — και το λέει ως ακύρωση',
+    () async {
+      final target = p.join(_root.path, 'backups');
+      final resolution = await resolveBackupDestination(
+        target,
+        confirmCreate: _ConfirmSpy(false).call,
+      );
 
-    expect(resolution.isValid, isFalse);
-    expect(resolution.outcome, BackupDestinationOutcome.cancelled);
-    expect(
-      Directory(target).existsSync(),
-      isFalse,
-      reason: 'Ακύρωση σημαίνει ότι δεν γράφτηκε τίποτα στον δίσκο',
-    );
-  });
+      expect(resolution.isValid, isFalse);
+      expect(resolution.outcome, BackupDestinationOutcome.cancelled);
+      expect(
+        Directory(target).existsSync(),
+        isFalse,
+        reason: 'Ακύρωση σημαίνει ότι δεν γράφτηκε τίποτα στον δίσκο',
+      );
+    },
+  );
 
-  test('κενή διαδρομή περνά χωρίς ερώτηση — «δεν ορίστηκε» δεν είναι σφάλμα', () async {
-    final spy = _ConfirmSpy(true);
-    final resolution = await resolveBackupDestination(
-      '   ',
-      confirmCreate: spy.call,
-    );
+  test(
+    'κενή διαδρομή περνά χωρίς ερώτηση — «δεν ορίστηκε» δεν είναι σφάλμα',
+    () async {
+      final spy = _ConfirmSpy(true);
+      final resolution = await resolveBackupDestination(
+        '   ',
+        confirmCreate: spy.call,
+      );
 
-    expect(resolution.isValid, isTrue);
-    expect(spy.asked, isEmpty);
-  });
+      expect(resolution.isValid, isTrue);
+      expect(spy.asked, isEmpty);
+    },
+  );
 
   group('αρχείο στη θέση φακέλου', () {
     test('απορρίπτεται ΧΩΡΙΣ να προσφερθεί δημιουργία', () async {

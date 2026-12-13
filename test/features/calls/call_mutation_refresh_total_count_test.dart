@@ -49,34 +49,29 @@ void main() {
       await bindCallLoggerIsolatedTestDatabase();
     });
 
-    test(
-      'refreshAfterCallMutation ακυρώνει totalCallsCountProvider όταν invalidateHistory=true',
-      () async {
-        await _insertCall();
-        final container = await _totalCountRefreshTestContainer();
+    test('refreshAfterCallMutation ακυρώνει totalCallsCountProvider όταν invalidateHistory=true', () async {
+      await _insertCall();
+      final container = await _totalCountRefreshTestContainer();
 
-        container.listen(historyCallsProvider, (_, _) {});
-        container.listen(totalCallsCountProvider, (_, _) {});
+      container.listen(historyCallsProvider, (_, _) {});
+      container.listen(totalCallsCountProvider, (_, _) {});
 
-        await container.read(totalCallsCountProvider.future);
-        expect(
-          container.read(totalCallsCountProvider).hasValue,
-          isTrue,
-          reason:
-              'Προϋπόθεση: totalCallsCountProvider έχει φορτώσει πριν τη mutation',
-        );
+      await container.read(totalCallsCountProvider.future);
+      expect(
+        container.read(totalCallsCountProvider).hasValue,
+        isTrue,
+        reason: 'Προϋπόθεση: totalCallsCountProvider έχει φορτώσει πριν τη mutation',
+      );
 
-        refreshAfterCallMutation(_capturedRef!, invalidateHistory: true);
+      refreshAfterCallMutation(_capturedRef!, invalidateHistory: true);
 
-        expect(
-          container.read(totalCallsCountProvider).isLoading,
-          isTrue,
-          reason:
-              'totalCallsCountProvider πρέπει να ακυρωθεί ρητά μετά call mutation',
-        );
+      expect(
+        container.read(totalCallsCountProvider).isLoading,
+        isTrue,
+        reason: 'totalCallsCountProvider πρέπει να ακυρωθεί ρητά μετά call mutation',
+      );
 
-        container.dispose();
-      },
-    );
+      container.dispose();
+    });
   });
 }

@@ -19,11 +19,43 @@ class AiPromptTemplateEditorDialog extends ConsumerStatefulWidget {
     required this.savedTemplate,
     required this.onSave,
     this.profile = AiPromptProfile.lansweeper,
-    this.title = 'Πρότυπο προτροπής Τεχνητής Νοημοσύνης',
-    this.description = 'Ορίζει πώς η ΤΝ προτείνει τίτλο, περιγραφή και λύση για μετατροπη της κλήσης σε ticket στο Lansweeper. ',
+    this.title = _defaultTitle,
+    this.description = _defaultDescription,
     this.personalDefault = true,
     super.key,
   });
+
+  /// Το μοναδικό άνοιγμα του επεξεργαστή.
+  ///
+  /// Το εμπόδιο μένει ανοιχτό: αλλιώς το Flutter δεν περνά ούτε το Esc στον
+  /// φρουρό εξόδου. Ο φρουρός αποφασίζει, για το Esc και για το κλικ έξω:
+  /// με αλλαγές ρωτά «Μη αποθηκευμένες αλλαγές», χωρίς αλλαγές κλείνει.
+  static Future<void> show(
+    BuildContext context, {
+    required String savedTemplate,
+    required Future<void> Function(String text) onSave,
+    AiPromptProfile profile = AiPromptProfile.lansweeper,
+    String? title,
+    String? description,
+    bool personalDefault = true,
+  }) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => AiPromptTemplateEditorDialog(
+        savedTemplate: savedTemplate,
+        onSave: onSave,
+        profile: profile,
+        title: title ?? _defaultTitle,
+        description: description ?? _defaultDescription,
+        personalDefault: personalDefault,
+      ),
+    );
+  }
+
+  static const String _defaultTitle = 'Πρότυπο προτροπής Τεχνητής Νοημοσύνης';
+  static const String _defaultDescription =
+      'Ορίζει πώς η ΤΝ προτείνει τίτλο, περιγραφή και λύση για μετατροπη της κλήσης σε ticket στο Lansweeper. ';
 
   /// Ποια σήματα ισχύουν και ποια είναι η εργοστασιακή προτροπή.
   final AiPromptProfile profile;
@@ -393,16 +425,13 @@ Future<void> openPersonalPromptEditor(
 ) async {
   final saved = await prompt.read();
   if (!context.mounted) return;
-  await showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => AiPromptTemplateEditorDialog(
-      savedTemplate: saved,
-      onSave: prompt.write,
-      profile: prompt.profile,
-      title: prompt.title,
-      description: prompt.description,
-      personalDefault: false,
-    ),
+  await AiPromptTemplateEditorDialog.show(
+    context,
+    savedTemplate: saved,
+    onSave: prompt.write,
+    profile: prompt.profile,
+    title: prompt.title,
+    description: prompt.description,
+    personalDefault: false,
   );
 }

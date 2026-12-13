@@ -51,9 +51,9 @@ class _DatabaseLabelDialogState extends State<_DatabaseLabelDialog> {
     super.dispose();
   }
 
-  void _save(String value) => Navigator.of(
-    context,
-  ).pop(DatabaseLabelResult(normalizeDatabaseLabel(value)));
+  void _save(String value) =>
+      Navigator.of(context)
+          .pop(DatabaseLabelResult(normalizeDatabaseLabel(value)));
 
   @override
   Widget build(BuildContext context) {

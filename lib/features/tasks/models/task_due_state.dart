@@ -2,14 +2,27 @@ import 'task.dart';
 
 /// Πότε μια εκκρεμότητα θεωρείται «κοντά στη λήξη» — προσωπική επιλογή.
 enum TaskDueSoonThreshold {
-  today('today', 'Λήγει σήμερα'),
-  twoHours('two_hours', 'Τελευταίες 2 ώρες'),
-  oneHour('one_hour', 'Τελευταία 1 ώρα');
+  today('today', 'Λήγει Σήμερα'),
+  twoHours('two_hours', 'Τελευταίες 2 Ώρες'),
+  oneHour('one_hour', 'Τελευταία 1 Ώρα');
 
   const TaskDueSoonThreshold(this.storageKey, this.label);
 
   final String storageKey;
   final String label;
+
+  /// Η υπόδειξη της επιλογής στις ρυθμίσεις: από πότε αλλάζει η κάρτα.
+  String get hint => switch (this) {
+    today =>
+      'Η κάρτα αλλάζει χρώμα από την αρχή της ημέρας λήξης και γράφει '
+          '«Λήγει σήμερα»',
+    twoHours =>
+      'Η κάρτα αλλάζει χρώμα 2 ώρες πριν από τη λήξη και γράφει '
+          '«Λήγει σύντομα»',
+    oneHour =>
+      'Η κάρτα αλλάζει χρώμα 1 ώρα πριν από τη λήξη και γράφει '
+          '«Λήγει σύντομα»',
+  };
 
   static TaskDueSoonThreshold fromStorage(String? key) => values.firstWhere(
     (v) => v.storageKey == key,

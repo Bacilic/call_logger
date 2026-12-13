@@ -140,8 +140,7 @@ extension Smb1ClientStatusText on Smb1ClientStatus {
           '(Windows Server 2003) δεν θα απαντούν. Άνοιξε τις δυνατότητες των '
           'Windows, τσέκαρε ΜΟΝΟ το «Πελάτης SMB 1.0/CIFS» και κάνε '
           'επανεκκίνηση.',
-    Smb1ClientStatus.unknown =>
-      'SMB 1.0/CIFS Client: δεν ήταν δυνατός ο έλεγχος σε αυτόν τον υπολογιστή.',
+    Smb1ClientStatus.unknown => 'SMB 1.0/CIFS Client: δεν ήταν δυνατός ο έλεγχος σε αυτόν τον υπολογιστή.',
   };
 
   bool get isProblem =>

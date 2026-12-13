@@ -164,9 +164,8 @@ class _LampSearchFiltersButtonState extends State<LampSearchFiltersButton> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
   }
@@ -179,9 +178,8 @@ class _LampSearchFiltersButtonState extends State<LampSearchFiltersButton> {
         const SizedBox(width: 12),
         Text(
           '$count',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     );

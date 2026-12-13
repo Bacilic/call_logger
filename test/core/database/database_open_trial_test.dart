@@ -93,12 +93,6 @@ void main() {
       expect(trial.technicalDetail, contains('already exists'));
     });
 
-    test('ετικέτα 17 με σχήμα που δεν είναι του 17: δεν ανοίγει', () async {
-      final trial = await trialOpenDatabase(await labelledDatabase(17));
-      expect(trial.provenToFail, isTrue);
-      expect(trial.technicalDetail, contains('audit_log'));
-    });
-
     test('βάση της τρέχουσας έκδοσης ανοίγει κανονικά', () async {
       final trial = await trialOpenDatabase(await currentSchemaDatabase());
       expect(trial.status, DatabaseOpenTrialStatus.opens);
@@ -132,11 +126,12 @@ void main() {
     test(
       'η αποτυχημένη δοκιμή δεν αφήνει σκουπίδια δίπλα στο αρχείο',
       () async {
-        final path = await labelledDatabase(17);
+        final path = await labelledDatabase(0);
         await trialOpenDatabase(path);
-        final leftovers = Directory(
-          root.path,
-        ).listSync().map((e) => p.basename(e.path)).toList();
+        final leftovers = Directory(root.path)
+            .listSync()
+            .map((e) => p.basename(e.path))
+            .toList();
         expect(leftovers, <String>[p.basename(path)]);
       },
     );
@@ -208,7 +203,7 @@ void main() {
       // Μια δοκιμή που σκάει πάνω στην ίδια ζημιά δεν του την ακυρώνει.
       const corrupt = DatabaseFileProfile(
         kind: DatabaseFileKind.callLogger,
-        userVersion: 60,
+        userVersion: kDatabaseSchemaVersion,
         contentIntegrity: DatabaseIntegrityStatus.corrupt,
         integrityDetail: 'database disk image is malformed',
       );

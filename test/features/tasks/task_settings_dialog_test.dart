@@ -1,4 +1,4 @@
-// Οι Ρυθμίσεις εκκρεμοτήτων: οι προσωπικές επιλογές εμφάνισης γράφονται, και
+// Οι Ρυθμίσεις Εκκρεμοτήτων: οι προσωπικές επιλογές εμφάνισης γράφονται, και
 // άκυρες ώρες προθεσμίας δεν αποθηκεύονται.
 //
 //   flutter test test/features/tasks/task_settings_dialog_test.dart
@@ -8,6 +8,7 @@ import 'package:call_logger/features/tasks/models/task_settings_config.dart';
 import 'package:call_logger/features/tasks/providers/task_settings_config_provider.dart';
 import 'package:call_logger/features/tasks/screens/task_settings_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,10 +49,7 @@ Future<void> _open(WidgetTester tester, TaskSettingsConfig config) async {
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const TaskSettingsDialog(),
-              ),
+              onPressed: () => TaskSettingsDialog.show(context),
               child: const Text('Άνοιγμα'),
             ),
           ),
@@ -77,7 +75,7 @@ void main() {
 
     await tester.tap(find.text('Αχρωματοψία'));
     await tester.pump();
-    await tester.tap(find.text('Τελευταίες 2 ώρες'));
+    await tester.tap(find.text('Τελευταίες 2 Ώρες'));
     await tester.pump();
     expect(await tester.runAsync(ui.getTaskColorPalette), isNull);
 
@@ -89,14 +87,50 @@ void main() {
     expect(find.byType(TaskSettingsDialog), findsNothing);
   });
 
+  group('Έξοδος με Esc και κλικ έξω', () {
+    testWidgets('το Esc με αλλαγές ρωτά πριν κλείσει', (tester) async {
+      await _open(tester, TaskSettingsConfig.defaultConfig());
+      await tester.tap(find.text('Παράλειψη Σαββατοκύριακων'));
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+
+      expect(find.text('Μη Αποθηκευμένες Αλλαγές'), findsOneWidget);
+      expect(find.byType(TaskSettingsDialog), findsOneWidget);
+    });
+
+    testWidgets('το κλικ έξω με αλλαγές ρωτά πριν κλείσει', (tester) async {
+      await _open(tester, TaskSettingsConfig.defaultConfig());
+      await tester.tap(find.text('Παράλειψη Σαββατοκύριακων'));
+      await tester.pump();
+
+      await tester.tapAt(const Offset(5, 5));
+      await _settle(tester);
+
+      expect(find.text('Μη Αποθηκευμένες Αλλαγές'), findsOneWidget);
+      expect(find.byType(TaskSettingsDialog), findsOneWidget);
+    });
+
+    testWidgets('χωρίς αλλαγές, το Esc κλείνει χωρίς ερώτηση', (tester) async {
+      await _open(tester, TaskSettingsConfig.defaultConfig());
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+
+      expect(find.text('Μη Αποθηκευμένες Αλλαγές'), findsNothing);
+      expect(find.byType(TaskSettingsDialog), findsNothing);
+    });
+  });
+
   testWidgets('στη «Ουδέτερη» δεν προσφέρεται όριο', (tester) async {
     await _open(tester, TaskSettingsConfig.defaultConfig());
-    expect(find.text('Τελευταίες 2 ώρες'), findsOneWidget);
+    expect(find.text('Τελευταίες 2 Ώρες'), findsOneWidget);
 
     await tester.tap(find.text('Ουδέτερη'));
     await tester.pump();
 
-    expect(find.text('Τελευταίες 2 ώρες'), findsNothing);
+    expect(find.text('Τελευταίες 2 Ώρες'), findsNothing);
   });
 
   testWidgets('άκυρες ώρες: φαίνεται το γιατί, τα υπόλοιπα αποθηκεύονται', (
@@ -110,7 +144,7 @@ void main() {
     );
 
     expect(
-      find.text('Η νωρίτερη ώρα πρέπει να είναι πριν από την αργότερη.'),
+      find.text('Η νωρίτερη ώρα προθεσμίας πρέπει να προηγείται της αργότερης'),
       findsOneWidget,
     );
     expect(_saveButton(tester).onPressed, isNull);
@@ -130,7 +164,7 @@ void main() {
     await _open(tester, TaskSettingsConfig.defaultConfig());
 
     // Νωρίτερη 08:00 → 08:00 μ.μ. (μετά τις 13:00).
-    await tester.tap(find.text('Νωρίτερη ώρα προθεσμίας'));
+    await tester.tap(find.text('Νωρίτερη Ώρα Προθεσμίας'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('PM'));
     await tester.pump();
@@ -138,7 +172,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(
-      find.text('Η νωρίτερη ώρα πρέπει να είναι πριν από την αργότερη.'),
+      find.text('Η νωρίτερη ώρα προθεσμίας πρέπει να προηγείται της αργότερης'),
       findsOneWidget,
     );
     expect(_saveButton(tester).onPressed, isNull);
@@ -200,10 +234,17 @@ void main() {
     await tester.tap(find.byTooltip('Επόμενο έτος'));
     await tester.pump();
     expect(find.text('Έτος ${year + 2}'), findsOneWidget);
-    expect(find.text('Επικόλληση αργιών του ${year + 2}'), findsOneWidget);
+    expect(find.text('Επικόλληση Αργιών του ${year + 2}'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Προηγούμενο έτος'));
     await tester.pump();
     expect(find.text('Έτος ${year + 1}'), findsOneWidget);
+  });
+
+  // Τρέχει μετά το πρώτο τεστ, που αποθηκεύει την «Αχρωματοψία»: κάθε τεστ
+  // ξεκινά από τις προεπιλογές, όποια σειρά κι αν πάρουν (Κ5).
+  testWidgets('κάθε τεστ ξεκινά χωρίς αποθηκευμένη παλέτα', (tester) async {
+    final ui = SettingsService().windowUi;
+    expect(await tester.runAsync(ui.getTaskColorPalette), isNull);
   });
 }

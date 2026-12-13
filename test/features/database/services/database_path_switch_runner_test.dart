@@ -48,69 +48,60 @@ class _FakeHooks implements DatabasePathSwitchHooks {
 void main() {
   const path = r'C:\data\call_logger.db';
 
-  test(
-    'αποτυχημένη επαλήθευση: δεν καλεί applySwitchToSession και επιστρέφει false',
-    () async {
-      final hooks = _FakeHooks();
-      final runner = DatabaseInitRunnerResult(
-        result: DatabaseInitResult.fileNotFound(path),
-        isLocalDevMode: false,
-      );
+  test('αποτυχημένη επαλήθευση: δεν καλεί applySwitchToSession και επιστρέφει false', () async {
+    final hooks = _FakeHooks();
+    final runner = DatabaseInitRunnerResult(
+      result: DatabaseInitResult.fileNotFound(path),
+      isLocalDevMode: false,
+    );
 
-      final ok = await runDatabasePathSwitch(
+    final ok = await runDatabasePathSwitch(
+      path: path,
+      hooks: hooks,
+      verify: (_) async => (ok: false, runner: runner),
+    );
+
+    expect(ok, isFalse);
+    expect(hooks.applyCallCount, 0);
+    expect(hooks.reportCallCount, 1);
+    expect(hooks.reportedRunner, same(runner));
+  });
+
+  test('επιτυχημένη επαλήθευση: καλεί applySwitchToSession μία φορά και επιστρέφει true', () async {
+    final hooks = _FakeHooks();
+    final runner = DatabaseInitRunnerResult(
+      result: DatabaseInitResult.success(path),
+      isLocalDevMode: false,
+    );
+
+    final ok = await runDatabasePathSwitch(
+      path: path,
+      hooks: hooks,
+      verify: (_) async => (ok: true, runner: runner),
+    );
+
+    expect(ok, isTrue);
+    expect(hooks.applyCallCount, 1);
+    expect(hooks.appliedPath, path);
+    expect(hooks.reportCallCount, 0);
+  });
+
+  test('εξαίρεση επαληθευτή: hide + declareSwitchEnd τρέχουν, apply όχι, εξαίρεση προωθείται', () async {
+    final hooks = _FakeHooks();
+
+    await expectLater(
+      () => runDatabasePathSwitch(
         path: path,
         hooks: hooks,
-        verify: (_) async => (ok: false, runner: runner),
-      );
+        verify: (_) async => throw StateError('verify blew up'),
+      ),
+      throwsA(isA<StateError>()),
+    );
 
-      expect(ok, isFalse);
-      expect(hooks.applyCallCount, 0);
-      expect(hooks.reportCallCount, 1);
-      expect(hooks.reportedRunner, same(runner));
-    },
-  );
-
-  test(
-    'επιτυχημένη επαλήθευση: καλεί applySwitchToSession μία φορά και επιστρέφει true',
-    () async {
-      final hooks = _FakeHooks();
-      final runner = DatabaseInitRunnerResult(
-        result: DatabaseInitResult.success(path),
-        isLocalDevMode: false,
-      );
-
-      final ok = await runDatabasePathSwitch(
-        path: path,
-        hooks: hooks,
-        verify: (_) async => (ok: true, runner: runner),
-      );
-
-      expect(ok, isTrue);
-      expect(hooks.applyCallCount, 1);
-      expect(hooks.appliedPath, path);
-      expect(hooks.reportCallCount, 0);
-    },
-  );
-
-  test(
-    'εξαίρεση επαληθευτή: hide + declareSwitchEnd τρέχουν, apply όχι, εξαίρεση προωθείται',
-    () async {
-      final hooks = _FakeHooks();
-
-      await expectLater(
-        () => runDatabasePathSwitch(
-          path: path,
-          hooks: hooks,
-          verify: (_) async => throw StateError('verify blew up'),
-        ),
-        throwsA(isA<StateError>()),
-      );
-
-      expect(hooks.calls, contains('hideVerifyingIndicator'));
-      expect(hooks.calls, contains('declareSwitchEnd'));
-      expect(hooks.applyCallCount, 0);
-    },
-  );
+    expect(hooks.calls, contains('hideVerifyingIndicator'));
+    expect(hooks.calls, contains('declareSwitchEnd'));
+    expect(hooks.applyCallCount, 0);
+  });
 
   test('επιτυχής σειρά κλήσεων: begin → show → hide → apply → end', () async {
     final hooks = _FakeHooks();

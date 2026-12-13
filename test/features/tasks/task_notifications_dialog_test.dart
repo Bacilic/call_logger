@@ -79,7 +79,7 @@ void main() {
     testWidgets('ανάθεση: τίτλος που ονομάζει το γεγονός', (tester) async {
       await open(tester, [_notification(id: 1)]);
 
-      expect(find.text('Νέα εκκρεμότητα για εσάς'), findsOneWidget);
+      expect(find.text('Νέα εκκρεμότητα για εσένα'), findsOneWidget);
       expect(find.text('Δεν τυπώνει ο εκτυπωτής του ΤΕΠ'), findsOneWidget);
       expect(find.textContaining('Ανέθεσε: Βλάσης'), findsOneWidget);
     });
@@ -89,7 +89,7 @@ void main() {
         _notification(id: 1, kind: TaskNotificationKind.closed),
       ]);
 
-      expect(find.text('Μια εκκρεμότητά σας έκλεισε'), findsOneWidget);
+      expect(find.text('Μια εκκρεμότητά σου έκλεισε'), findsOneWidget);
       expect(find.textContaining('Έκλεισε: Βλάσης'), findsOneWidget);
     });
 
@@ -98,10 +98,7 @@ void main() {
         _notification(id: 1, kind: TaskNotificationKind.unassigned),
       ]);
 
-      expect(
-        find.text('Μια εκκρεμότητα δεν είναι πια δική σας'),
-        findsOneWidget,
-      );
+      expect(find.text('Μια εκκρεμότητά σου αποδεσμεύτηκε'), findsOneWidget);
       expect(
         find.textContaining('Αφαίρεσε την ανάθεση: Βλάσης'),
         findsOneWidget,
@@ -111,13 +108,13 @@ void main() {
     testWidgets('καμία σύνοψη όταν είναι ένα', (tester) async {
       await open(tester, [_notification(id: 1)]);
 
-      expect(find.textContaining('ανατέθηκαν σε εσάς'), findsNothing);
+      expect(find.textContaining('ανατέθηκαν σε εσένα'), findsNothing);
     });
 
     testWidgets('το κουμπί οδηγεί στη μία κάρτα', (tester) async {
       await open(tester, [_notification(id: 1)]);
 
-      expect(find.text('Άνοιγμα εκκρεμότητας'), findsOneWidget);
+      expect(find.text('Άνοιγμα Εκκρεμότητας'), findsOneWidget);
     });
 
     testWidgets('κλείσιμο: φαίνεται ΚΑΙ ο λόγος, όχι μόνο το γεγονός', (
@@ -158,7 +155,7 @@ void main() {
       await open(tester, [_notification(id: 1), _notification(id: 2)]);
 
       expect(find.text('Μετάβαση στις Εκκρεμότητες'), findsOneWidget);
-      expect(find.text('Άνοιγμα εκκρεμότητας'), findsNothing);
+      expect(find.text('Άνοιγμα Εκκρεμότητας'), findsNothing);
     });
 
     testWidgets('τίτλος απουσίας και σύνοψη ανά είδος', (tester) async {
@@ -168,9 +165,9 @@ void main() {
         _notification(id: 3, kind: TaskNotificationKind.closed),
       ]);
 
-      expect(find.text('Όσο λείπατε'), findsOneWidget);
+      expect(find.text('Όσο Έλειπες'), findsOneWidget);
       expect(
-        find.text('2 ανατέθηκαν σε εσάς · 1 δική σας έκλεισε'),
+        find.text('2 ανατέθηκαν σε εσένα · 1 δική σου έκλεισε'),
         findsOneWidget,
       );
       expect(find.text('Μετάβαση στις Εκκρεμότητες'), findsOneWidget);
@@ -229,7 +226,7 @@ void main() {
 
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Άνοιγμα εκκρεμότητας'));
+      await tester.tap(find.text('Άνοιγμα Εκκρεμότητας'));
       await tester.pumpAndSettle();
 
       expect(result?.openTasks, isTrue);

@@ -6,8 +6,11 @@
 //
 //   flutter test test/core/database/settings_secret_sealing_roundtrip_test.dart
 
+import 'package:call_logger/core/config/audited_settings.dart';
+import 'package:call_logger/core/database/lansweeper_inventory_repository.dart';
 import 'package:call_logger/core/database/operator_settings_repository.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
+import 'package:call_logger/core/services/shared_settings.dart';
+import 'package:call_logger/features/database/services/database_label.dart';
 import 'package:call_logger/core/database/settings_repository.dart';
 import 'package:call_logger/core/database/settings_secret_sealing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +57,61 @@ void main() {
       'operator_id INTEGER, key TEXT, value TEXT, '
       'PRIMARY KEY (operator_id, key))',
     );
+    // Υπάρχει πάντα στην πραγματική βάση· εδώ γράφεται ό,τι αλλάζει άνθρωπος.
+    await db.execute(
+      'CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+      'action TEXT, timestamp TEXT, user_performing TEXT, details TEXT, '
+      'entity_type TEXT, entity_id INTEGER, entity_name TEXT, '
+      'search_text TEXT, old_values_json TEXT, new_values_json TEXT)',
+    );
+  });
+
+  group('Ιστορικό ρυθμίσεων', () {
+    Future<List<Map<String, Object?>>> audit() =>
+        db.query('audit_log', where: "entity_type = 'setting'");
+
+    test('αλλαγή ρύθμισης που αλλάζει άνθρωπος: μία γραμμή με το όνομά της, '
+        'χωρίς την τιμή', () async {
+      await SettingsRepository(db)
+          .saveSetting(kGeminiApiKeySettingKey, _kApiKey);
+
+      final rows = await audit();
+      expect(rows, hasLength(1));
+      expect(rows.single['entity_name'], 'Κλειδί Gemini');
+      expect(rows.single.values.join(' '), isNot(contains(_kApiKey)));
+    });
+
+    test('η ίδια τιμή ξανά δεν είναι αλλαγή', () async {
+      final repo = SettingsRepository(db);
+      await repo.saveSetting(kLansweeperUrlSettingKey, 'http://a');
+      await repo.saveSetting(kLansweeperUrlSettingKey, 'http://a');
+      expect(await audit(), hasLength(1));
+    });
+
+    test('εσωτερικά δεδομένα της εφαρμογής δεν γράφονται', () async {
+      await SettingsRepository(db)
+          .saveSetting(kGeminiModelsProbeCacheSettingKey, '{}');
+      expect(await audit(), isEmpty);
+    });
+
+    test('κάθε κοινή ρύθμιση της λίστας έχει όνομα στο Ιστορικό', () {
+      for (final key in [
+        for (final k in SharedSettingKeys.all) k.key,
+        kDatabaseLabelSettingsKey,
+        LansweeperInventoryRepository.reportUrlSettingKey,
+        kLansweeperOpenTicketAfterApiSubmitSettingKey,
+        kLansweeperTicketSubmitConfigSettingKey,
+        kLansweeperApiKeySettingKey,
+        kLansweeperApiUrlSettingKey,
+        kLansweeperTicketViewUrlSettingKey,
+        kGeminiEndpointSettingKey,
+        kGeminiPrimaryModelSettingKey,
+        kGeminiFallbackEnabledSettingKey,
+        kGeminiFallbackModelSettingKey,
+      ]) {
+        expect(kAuditedSettingLabels, contains(key), reason: key);
+      }
+    });
   });
 
   tearDown(() async => db.close());
@@ -127,35 +185,6 @@ void main() {
         );
       },
     );
-  });
-
-  group('η μετάπτωση σχήματος', () {
-    test('σφραγίζει και τα κοινά και τα προσωπικά κλειδιά', () async {
-      await db.insert('app_settings', {
-        'key': kLansweeperApiKeySettingKey,
-        'value': _kApiKey,
-      });
-      await db.insert(OperatorSettingsRepository.tableName, {
-        'operator_id': 4,
-        'key': _kOperatorKey,
-        'value': _kApiKey,
-      });
-
-      await migrateDatabaseToV67(db);
-
-      expect(
-        isSealedSettingValue(
-          (await _rawSetting(db, kLansweeperApiKeySettingKey))!,
-        ),
-        isTrue,
-      );
-      expect(isSealedSettingValue((await _rawOperatorSetting(db, 4))!), isTrue);
-    });
-
-    test('η έκδοση σχήματος ανέβηκε — αλλιώς παλιός σταθμός στέλνει σφραγίδα '
-        'αντί για κλειδί', () {
-      expect(kDatabaseSchemaVersion, greaterThanOrEqualTo(67));
-    });
   });
 
   group('προσωπικές ρυθμίσεις', () {

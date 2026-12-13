@@ -105,7 +105,7 @@ class _TaskHolidaySettingsState extends State<TaskHolidaySettings> {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         const SnackBar(
-          content: Text('Δεν άνοιξε ο φυλλομετρητής για το argies.gr.'),
+          content: Text('Αποτυχία ανοίγματος του argies.gr στον φυλλομετρητή'),
         ),
       );
     }
@@ -136,7 +136,7 @@ class _TaskHolidaySettingsState extends State<TaskHolidaySettings> {
       children: [
         Text(
           'Οι αργίες είναι πάντα μη εργάσιμες στις προθεσμίες, '
-          'όπως και τα Σαββατοκύριακα.',
+          'όπως και τα Σαββατοκύριακα',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
@@ -179,7 +179,7 @@ class _TaskHolidaySettingsState extends State<TaskHolidaySettings> {
           minLines: 3,
           maxLines: 6,
           decoration: InputDecoration(
-            labelText: 'Επικόλληση αργιών του $_year',
+            labelText: 'Επικόλληση Αργιών του $_year',
             hintText: '* 25/3Ευαγγελισμός της Θεοτόκου',
             border: const OutlineInputBorder(),
           ),
@@ -205,7 +205,7 @@ class _TaskHolidaySettingsState extends State<TaskHolidaySettings> {
           minLines: 1,
           maxLines: 4,
           decoration: const InputDecoration(
-            labelText: 'Μόνιμες τοπικές αργίες (κάθε χρόνο)',
+            labelText: 'Μόνιμες Τοπικές Αργίες (κάθε χρόνο)',
             hintText: '29/6 Πέτρου και Παύλου',
             border: OutlineInputBorder(),
           ),
@@ -237,11 +237,11 @@ class WeekendHolidaysNote extends StatelessWidget {
   static String text(HolidayCalendar calendar, int year) {
     final days = calendar.weekendHolidays(year);
     final list = days.isEmpty
-        ? 'καμία αργία του $year δεν πέφτει Σαββατοκύριακο.'
+        ? 'καμία αργία του $year δεν πέφτει Σαββατοκύριακο'
         : 'παραλείπονται ακόμη, ως αργίες του $year: '
-              '${days.map((e) => '${_dayNames[e.date.weekday]} ${e.date.day}/${e.date.month} ${e.holiday.name}'.trim()).join(' · ')}.';
-    return 'Μόνο για την «Επόμενη εργάσιμη» (το «+1 ώρα εντός ωρών» '
-        'παραλείπει πάντα τα Σαββατοκύριακα)· $list';
+              '${days.map((e) => '${_dayNames[e.date.weekday]} ${e.date.day}/${e.date.month} ${e.holiday.name}'.trim()).join(' · ')}';
+    return 'Μόνο για την «Επόμενη Εργάσιμη» — το «+1 Ώρα εντός Ωρών» '
+        'παραλείπει πάντα τα Σαββατοκύριακα· $list';
   }
 
   @override

@@ -59,7 +59,7 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
   static const String _kDepartmentNotFoundAsset =
       'assets/department_not_found.png';
   static const String _kDepartmentNotOnMapMessage =
-      'Δεν υπάρχει το τμήμα στο χάρτη';
+      'Το τμήμα δεν υπάρχει στον χάρτη';
 
   static const MiniMapDataLoader _defaultLoader = MiniMapDataLoader();
 
@@ -185,13 +185,14 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
   String _snapshotTooltip(MiniMapCardData data, _MiniMapTarget target) {
     final dept = _departmentForTarget(data, target);
     if (dept == null) {
-      return 'Δεν βρέθηκε συσχετισμένο τμήμα για ${target.label.toLowerCase()}.';
+      return 'Δεν βρέθηκε τμήμα που να σχετίζεται με τη '
+          '${target.label.toLowerCase()}';
     }
     final lines = <String>[
       dept.displayName,
       if (_floorDisplayName(data, dept) case final floor?) 'Όροφος: $floor',
       ?_registeredCallerName(),
-      if (!dept.isMapped) 'Το τμήμα δεν υπάρχει στον χάρτη κτιρίου.',
+      if (!dept.isMapped) 'Το τμήμα δεν υπάρχει στον χάρτη κτιρίου',
     ];
     return lines.join('\n');
   }
@@ -202,8 +203,8 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
     BuildingMapJumpTarget? pendingEntity,
   ) {
     if (pendingEntity == null) {
-      return 'Δεν υπάρχει επιλογή για άνοιγμα χάρτη.\n'
-          'Συμπληρώστε εξοπλισμό, τηλέφωνο ή υπάλληλο.';
+      return 'Δεν είναι δυνατή η προβολή του χάρτη.\n'
+          'Συμπλήρωσε τον εξοπλισμό, το τηλέφωνο ή τον υπάλληλο.';
     }
     final dept = _departmentForTarget(data, target);
     final lines = <String>['Άνοιγμα πλήρους χάρτη κτιρίου'];
@@ -221,7 +222,7 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
           ? null
           : data.departmentsById[data.phoneDepartmentId!];
       if (dept != null) {
-        return 'Εναλλαγή σε θέση τηλεφώνου\nΤμήμα: ${dept.displayName}';
+        return 'Εναλλαγή στη θέση του τηλεφώνου — Τμήμα: ${dept.displayName}';
       }
       return 'Προβολή θέσης τηλεφώνου';
     }
@@ -229,7 +230,7 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
         ? null
         : data.departmentsById[data.equipmentDepartmentId!];
     if (dept != null) {
-      return 'Εναλλαγή σε θέση εξοπλισμού\nΤμήμα: ${dept.displayName}';
+      return 'Εναλλαγή στη θέση του εξοπλισμού — Τμήμα: ${dept.displayName}';
     }
     return 'Προβολή θέσης εξοπλισμού';
   }
@@ -305,7 +306,7 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
       );
     }
     if (dept == null) {
-      return _placeholder(context, 'Δεν βρέθηκε τμήμα για προεπισκόπηση.');
+      return _placeholder(context, 'Δεν βρέθηκε τμήμα για την προεπισκόπηση');
     }
     if (!dept.isMapped) {
       return _departmentNotOnMap(context);
@@ -320,11 +321,11 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
             orElse: () => data.floors.firstOrNull,
           );
     if (floor == null) {
-      return _placeholder(context, 'Δεν υπάρχει διαθέσιμο φύλλο χάρτη.');
+      return _placeholder(context, 'Δεν υπάρχει διαθέσιμο φύλλο χάρτη');
     }
     final imageHash = floor.imageHash;
     if (imageHash == null) {
-      return _placeholder(context, 'Η κάτοψη δεν έχει ανέβει ακόμη.');
+      return _placeholder(context, 'Η κάτοψη δεν έχει αναρτηθεί ακόμη');
     }
 
     return FutureBuilder<String?>(
@@ -342,7 +343,7 @@ class _MiniMapCardState extends ConsumerState<MiniMapCard> {
         }
         final imagePath = pathSnap.data;
         if (imagePath == null) {
-          return _placeholder(context, 'Η κάτοψη δεν φορτώθηκε από τη βάση.');
+          return _placeholder(context, 'Η κάτοψη δεν φορτώθηκε από τη βάση');
         }
         return _buildMappedFloorPreview(
           context,

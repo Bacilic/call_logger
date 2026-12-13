@@ -31,78 +31,6 @@ class RemoteToolsRepository {
 
   Future<Database> get _database => _db.database;
 
-  static const String _appKeyRemoteToolsV2Migrated = 'remote_tools_v2_migrated';
-
-  /// One-shot migration: legacy στήλες → `arguments_json`· idempotent μέσω `app_settings`.
-  Future<void> migrateLegacyFieldsToArguments() async {
-    final db = await _database;
-    final fr = await db.query(
-      'app_settings',
-      columns: ['value'],
-      where: 'key = ?',
-      whereArgs: [_appKeyRemoteToolsV2Migrated],
-      limit: 1,
-    );
-    if (fr.isNotEmpty && ((fr.first['value'] as String?)?.trim() == '1')) {
-      return;
-    }
-
-    final rows = await db.query('remote_tools');
-    for (final row in rows) {
-      final t = RemoteTool.fromMap(row);
-      final updated = _migrateSingleToolArguments(t, row);
-      if (updated != null) {
-        await updateTool(updated);
-      }
-    }
-
-    await db.execute(
-      'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)',
-      [_appKeyRemoteToolsV2Migrated, '1'],
-    );
-  }
-
-  RemoteTool? _migrateSingleToolArguments(
-    RemoteTool t,
-    Map<String, dynamic> rawRow,
-  ) {
-    var args = List<RemoteToolArgument>.from(t.arguments);
-    var changed = false;
-
-    final hasRdpRow = args.any((a) => a.description.trim() == '__rdp_file__');
-    final ct = (rawRow['config_template'] as String?)?.trim();
-    if (ct != null && ct.isNotEmpty && !hasRdpRow) {
-      args.add(
-        RemoteToolArgument(
-          value: ct,
-          description: '__rdp_file__',
-          isActive: true,
-        ),
-      );
-      changed = true;
-    }
-
-    final rawPrefix = rawRow['vnc_host_prefix'] as String?;
-    if (t.role == ToolRole.vnc && rawPrefix != null) {
-      final p = rawPrefix.trim().isNotEmpty ? rawPrefix.trim() : 'PC';
-      final hostArg = '-host=$p{EQUIPMENT_CODE}';
-      final hasHost = args.any(
-        (a) =>
-            a.value.contains('{EQUIPMENT_CODE}') &&
-            (a.value.startsWith('-host=') || a.value.contains('host=')),
-      );
-      if (!hasHost) {
-        args.add(
-          RemoteToolArgument(value: hostArg, description: '', isActive: true),
-        );
-        changed = true;
-      }
-    }
-
-    if (!changed) return null;
-    return t.copyWith(arguments: args);
-  }
-
   /// `equipment.default_remote_tool` αποθηκεύεται ως TEXT· επιστρέφει null αν δεν είναι έγκυρο ακέραιο id.
   static int? parseDefaultRemoteToolId(String? stored) {
     final t = stored?.trim() ?? '';
@@ -229,7 +157,37 @@ class RemoteToolsRepository {
   }
 
   Future<int> insertTool(RemoteTool tool) async {
-    return (await _database).insert('remote_tools', tool.toInsertMap());
+    return (await _database).transaction((txn) async {
+      final id = await txn.insert('remote_tools', tool.toInsertMap());
+      await _log(txn, AuditActions.createRemoteTool, id, tool.name);
+      return id;
+    });
+  }
+
+  /// Μία γραμμή Ιστορικού: όνομα, ποιος και πότε — καμία τιμή.
+  static Future<void> _log(
+    DatabaseExecutor executor,
+    String action,
+    int id,
+    String? name,
+  ) => AuditService.log(
+    executor,
+    action: action,
+    userPerforming: AuditService.performingUser(),
+    entityType: AuditEntityTypes.remoteTool,
+    entityId: id,
+    entityName: name,
+  );
+
+  static Future<String?> _nameOf(DatabaseExecutor executor, int id) async {
+    final rows = await executor.query(
+      'remote_tools',
+      columns: ['name'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['name'] as String?;
   }
 
   /// Γράφει ολόκληρο το εργαλείο. Με [expected] (η εικόνα που άνοιξε η
@@ -265,6 +223,7 @@ class RemoteToolsRepository {
         where: 'id = ?',
         whereArgs: [tool.id],
       );
+      await _log(txn, AuditActions.modifyRemoteTool, tool.id, tool.name);
     });
   }
 
@@ -279,6 +238,12 @@ class RemoteToolsRepository {
         {'deleted_at': DateTime.now().toUtc().toIso8601String()},
         where: 'id = ?',
         whereArgs: [id],
+      );
+      await _log(
+        txn,
+        AuditActions.deleteRemoteTool,
+        id,
+        await _nameOf(txn, id),
       );
       await _compactSortOrderNonDeletedInTransaction(txn);
     });
@@ -309,12 +274,32 @@ class RemoteToolsRepository {
 
   /// Ενημέρωση διαδρομής εκτελέσιμου για όλα τα ενεργά εργαλεία με τον ρόλο (π.χ. μαζική ενημέρωση από ρυθμίσεις).
   Future<void> updateExecutablePathByRole(ToolRole role, String path) async {
-    await (await _database).update(
-      'remote_tools',
-      {'executable_path': path.trim()},
-      where: 'LOWER(role) = ? AND is_active = ? AND deleted_at IS NULL',
-      whereArgs: [role.dbValue, 1],
-    );
+    const where = 'LOWER(role) = ? AND is_active = ? AND deleted_at IS NULL';
+    final whereArgs = [role.dbValue, 1];
+    final next = path.trim();
+    await (await _database).transaction((txn) async {
+      final touched = await txn.query(
+        'remote_tools',
+        columns: ['id', 'name', 'executable_path'],
+        where: where,
+        whereArgs: whereArgs,
+      );
+      await txn.update(
+        'remote_tools',
+        {'executable_path': next},
+        where: where,
+        whereArgs: whereArgs,
+      );
+      for (final row in touched) {
+        if (row['executable_path'] == next) continue;
+        await _log(
+          txn,
+          AuditActions.modifyRemoteTool,
+          row['id'] as int,
+          row['name'] as String?,
+        );
+      }
+    });
   }
 
   /// Τοποθετεί το εργαλείο στη θέση `positionOneBased` (1..n) και αναριθμεί όλα τα
@@ -396,12 +381,15 @@ class RemoteToolsRepository {
   /// Επαναφορά soft-deleted: πλήρης ενημέρωση πεδίων και `deleted_at = NULL`.
   Future<void> restoreToolClearDeleted(RemoteTool tool) async {
     final cleared = tool.copyWith(clearDeletedAt: true);
-    await (await _database).update(
-      'remote_tools',
-      cleared.toInsertMap(),
-      where: 'id = ?',
-      whereArgs: [tool.id],
-    );
+    await (await _database).transaction((txn) async {
+      await txn.update(
+        'remote_tools',
+        cleared.toInsertMap(),
+        where: 'id = ?',
+        whereArgs: [tool.id],
+      );
+      await _log(txn, AuditActions.restoreRemoteTool, tool.id, tool.name);
+    });
   }
 
   Future<void> swapSortOrderBetweenTools({

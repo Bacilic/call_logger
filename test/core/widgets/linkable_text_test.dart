@@ -93,8 +93,7 @@ void main() {
           const SizedBox(
             width: 120,
             child: LinkableText(
-              text:
-                  'Πολύ μακρύ κείμενο με https://example.com/x και επιπλέον λέξεις',
+              text: 'Πολύ μακρύ κείμενο με https://example.com/x και επιπλέον λέξεις',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),

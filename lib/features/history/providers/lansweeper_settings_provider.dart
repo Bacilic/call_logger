@@ -46,9 +46,8 @@ class LansweeperApiUrlNotifier extends Notifier<String> {
     state = normalized;
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    await SettingsRepository(
-      db,
-    ).saveSetting(kLansweeperApiUrlSettingKey, normalized);
+    await SettingsRepository(db)
+        .saveSetting(kLansweeperApiUrlSettingKey, normalized);
   }
 }
 
@@ -125,9 +124,9 @@ class LansweeperTicketViewUrlNotifier extends Notifier<String> {
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
     final saved =
-        (await SettingsRepository(
-          db,
-        ).getSetting(kLansweeperTicketViewUrlSettingKey))?.trim() ??
+        (await SettingsRepository(db)
+                .getSetting(kLansweeperTicketViewUrlSettingKey))
+            ?.trim() ??
         '';
     if (!ref.mounted) return;
     state = saved.isNotEmpty ? saved : kDefaultLansweeperTicketViewUrl;
@@ -141,9 +140,8 @@ class LansweeperTicketViewUrlNotifier extends Notifier<String> {
     state = next;
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    await SettingsRepository(
-      db,
-    ).saveSetting(kLansweeperTicketViewUrlSettingKey, next);
+    await SettingsRepository(db)
+        .saveSetting(kLansweeperTicketViewUrlSettingKey, next);
   }
 }
 
@@ -178,9 +176,8 @@ class LansweeperApiKeyNotifier extends Notifier<String> {
     state = normalized;
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    await SettingsRepository(
-      db,
-    ).saveSetting(kLansweeperApiKeySettingKey, normalized);
+    await SettingsRepository(db)
+        .saveSetting(kLansweeperApiKeySettingKey, normalized);
   }
 }
 
@@ -238,9 +235,8 @@ final lansweeperAgentUsernameProvider =
 /// (αποφυγή race του autoDispose provider πριν το async hydrate).
 Future<bool> readLansweeperOpenTicketAfterApiSubmitSetting() async {
   final db = await DatabaseHelper.instance.database;
-  final raw = await SettingsRepository(
-    db,
-  ).getSetting(kLansweeperOpenTicketAfterApiSubmitSettingKey);
+  final raw = await SettingsRepository(db)
+      .getSetting(kLansweeperOpenTicketAfterApiSubmitSettingKey);
   return parseBoolAppSetting(raw);
 }
 
@@ -260,9 +256,8 @@ class LansweeperOpenTicketAfterApiSubmitNotifier extends Notifier<bool> {
   Future<void> _hydrateFromDb() async {
     final db = await DatabaseHelper.instance.database;
     if (!ref.mounted) return;
-    final raw = await SettingsRepository(
-      db,
-    ).getSetting(kLansweeperOpenTicketAfterApiSubmitSettingKey);
+    final raw = await SettingsRepository(db)
+        .getSetting(kLansweeperOpenTicketAfterApiSubmitSettingKey);
     if (!ref.mounted) return;
     state = parseBoolAppSetting(raw);
   }

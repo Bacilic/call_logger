@@ -4,6 +4,7 @@ import 'package:sqflite_common/sqflite.dart';
 
 import 'database_busy_timeout.dart';
 import 'database_integrity_probe.dart';
+import 'database_schema_version.dart';
 import 'settings_repository.dart';
 import 'timeout_database.dart';
 
@@ -21,6 +22,11 @@ enum DatabaseFileKind {
   /// Υπάρχει `calls` αλλά λείπουν βασικοί πίνακες Καταγραφής.
   incompleteCallLogger,
 
+  /// Βάση της Καταγραφής Κλήσεων **από πριν την εφαρμογή 1.0** (παλιά
+  /// αρίθμηση, ως την 84). Δεν ανοίγει ούτε επαναφέρεται: μετατρέπεται μία
+  /// φορά με το `tool/convert_to_v1.dart`.
+  legacyCallLogger,
+
   /// Έγκυρο SQLite χωρίς πίνακες χρήστη (νόμιμη δημιουργία σχήματος).
   empty,
 
@@ -30,6 +36,22 @@ enum DatabaseFileKind {
   /// Το αρχείο δεν μπόρεσε να ανοίξει για ανάγνωση, άρα δεν ταξινομείται.
   undetermined,
 }
+
+/// Βάση με αριθμό έκδοσης αλλά χωρίς το σήμα της νέας γενιάς: γράφτηκε από
+/// εφαρμογή πριν από την 1.0, όταν η αρίθμηση έφτανε ως την 84.
+///
+/// Το κενό αρχείο (έκδοση 0) δεν είναι παλιά βάση — είναι νόμιμη δημιουργία.
+bool isLegacyGenerationDatabase({
+  required int? userVersion,
+  required int? applicationId,
+}) => (userVersion ?? 0) > 0 && applicationId != kDatabaseApplicationId;
+
+/// Η μία πρόταση που εξηγεί γιατί δεν ανοίγει μια βάση από πριν την 1.0 —
+/// ίδια στο άνοιγμα, στην επαναφορά και στα αντίγραφα ασφαλείας.
+String legacyGenerationDatabaseReason(int? userVersion) =>
+    'Είναι βάση από πριν την εφαρμογή 1.0 (έκδοση ${userVersion ?? '?'} της '
+    'παλιάς αρίθμησης). Η εφαρμογή 1.0 δεν την ανοίγει: μετατρέπεται μία '
+    'φορά σε v1 με το εργαλείο μετατροπής.';
 
 /// Βασικοί πίνακες σχήματος Καταγραφής Κλήσεων.
 const List<String> kCallLoggerCoreTables = <String>[
@@ -363,6 +385,10 @@ Future<DatabaseFileProfile> _collectProfile(Database db, String dbPath) async {
   final userVersion = versionRows.isEmpty
       ? null
       : versionRows.first['user_version'] as int?;
+  final applicationIdRows = await db.rawQuery('PRAGMA application_id');
+  final applicationId = applicationIdRows.isEmpty
+      ? null
+      : applicationIdRows.first['application_id'] as int?;
 
   final hasCalls = tables.contains('calls');
   final lampTableHits = kLampSignatureTables
@@ -401,6 +427,15 @@ Future<DatabaseFileProfile> _collectProfile(Database db, String dbPath) async {
       return DatabaseFileProfile(
         kind: DatabaseFileKind.incompleteCallLogger,
         missingCoreTables: missing,
+        userVersion: userVersion,
+      );
+    }
+    if (isLegacyGenerationDatabase(
+      userVersion: userVersion,
+      applicationId: applicationId,
+    )) {
+      return DatabaseFileProfile(
+        kind: DatabaseFileKind.legacyCallLogger,
         userVersion: userVersion,
       );
     }

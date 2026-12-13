@@ -1,5 +1,4 @@
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_v1_schema.dart';
 import 'package:call_logger/core/services/lookup_service.dart';
 import 'package:call_logger/core/utils/search_text_normalizer.dart';
 import 'package:call_logger/features/calls/provider/lookup_provider.dart';
@@ -46,7 +45,6 @@ class AssociationTwoStepRunner {
 
   static Future<void> resetCatalog({String? preseedDepartmentName}) async {
     final db = await DatabaseHelper.instance.database;
-    await migrateDatabaseToV11(db);
     await db.execute('''
       CREATE TABLE IF NOT EXISTS departments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -242,7 +240,7 @@ class AssociationTwoStepRunner {
         failures.add(
           'Το πορτοκαλί βήμα δεν επέστρεψε μήνυμα — συμπεριφορά «δεν γίνεται τίποτα».',
         );
-      } else if (orangeMessage.contains('Δημιουργήθηκε νέος χρήστης')) {
+      } else if (orangeMessage.contains('Δημιουργήθηκε νέος υπάλληλος')) {
         failures.add(
           'Το πορτοκαλί μήνυμα λανθασμένα αναφέρει δημιουργία νέου χρήστη.',
         );
@@ -353,9 +351,8 @@ class AssociationTwoStepRunner {
     }
 
     final stateAfterOrange = container.read(callSmartEntityProvider);
-    final lookupAfter = (await container.read(
-      lookupServiceProvider.future,
-    )).service;
+    final lookupAfter = (await container.read(lookupServiceProvider.future))
+        .service;
     final userCountAfterOrange = await _countActiveUsers(db);
     final equipmentCount = await _countEquipmentByCode(db, equipmentCode);
     final callerId = stateAfterOrange.selectedCaller?.id;

@@ -9,6 +9,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../test_setup.dart';
 
+import 'package:call_logger/core/database/audit_action_labels.dart';
+
 /// Κλείδωμα συμπεριφοράς τηλεφώνων πριν από Φάση Γ.2γ (PhoneRepository).
 void main() {
   group('PhoneRepository behavior — lock πριν εξαγωγή', () {
@@ -63,56 +65,49 @@ void main() {
       return null;
     }
 
-    test(
-      'addDepartmentDirectPhone: department_phones, department_id, audit, idempotent',
-      () async {
-        const phoneNumber = '2310999901';
-        final deptId = await insertDepartment('Τμήμα Direct Phone');
+    test('addDepartmentDirectPhone: department_phones, department_id, audit, idempotent', () async {
+      const phoneNumber = '2310999901';
+      final deptId = await insertDepartment('Τμήμα Direct Phone');
 
-        await db.delete('audit_log');
-        await repo.addDepartmentDirectPhone(deptId, phoneNumber);
+      await db.delete('audit_log');
+      await repo.addDepartmentDirectPhone(deptId, phoneNumber);
 
-        final phoneRows = await db.query(
-          'phones',
-          where: 'number = ?',
-          whereArgs: [phoneNumber],
-        );
-        expect(phoneRows, hasLength(1));
-        final phoneId = phoneRows.single['id'] as int;
-        expect(phoneRows.single['department_id'], deptId);
-        expect(phoneRows.single['is_deleted'], 0);
+      final phoneRows = await db.query(
+        'phones',
+        where: 'number = ?',
+        whereArgs: [phoneNumber],
+      );
+      expect(phoneRows, hasLength(1));
+      final phoneId = phoneRows.single['id'] as int;
+      expect(phoneRows.single['department_id'], deptId);
+      expect(phoneRows.single['is_deleted'], 0);
 
-        final deptLinks = await db.query(
+      final deptLinks = await db.query(
+        'department_phones',
+        where: 'phone_id = ?',
+        whereArgs: [phoneId],
+      );
+      expect(deptLinks, hasLength(1));
+
+      final auditAfterFirst = await db.query('audit_log');
+      expect(auditAfterFirst, hasLength(1));
+
+      await repo.addDepartmentDirectPhone(deptId, phoneNumber);
+
+      expect(
+        await db.query('phones', where: 'number = ?', whereArgs: [phoneNumber]),
+        hasLength(1),
+      );
+      expect(
+        await db.query(
           'department_phones',
           where: 'phone_id = ?',
           whereArgs: [phoneId],
-        );
-        expect(deptLinks, hasLength(1));
-
-        final auditAfterFirst = await db.query('audit_log');
-        expect(auditAfterFirst, hasLength(1));
-
-        await repo.addDepartmentDirectPhone(deptId, phoneNumber);
-
-        expect(
-          await db.query(
-            'phones',
-            where: 'number = ?',
-            whereArgs: [phoneNumber],
-          ),
-          hasLength(1),
-        );
-        expect(
-          await db.query(
-            'department_phones',
-            where: 'phone_id = ?',
-            whereArgs: [phoneId],
-          ),
-          hasLength(1),
-        );
-        expect(await db.query('audit_log'), hasLength(1));
-      },
-    );
+        ),
+        hasLength(1),
+      );
+      expect(await db.query('audit_log'), hasLength(1));
+    });
 
     test('softDeletePhones / getPhoneIdByNumber / phoneNumberExists', () async {
       const phoneNumber = '2310999902';
@@ -140,7 +135,7 @@ void main() {
       final auditRows = await db.query(
         'audit_log',
         where: 'entity_id = ? AND action = ?',
-        whereArgs: [phoneId, DatabaseHelper.auditActionDelete],
+        whereArgs: [phoneId, kAuditActionDelete],
       );
       expect(auditRows, hasLength(1));
     });
@@ -281,34 +276,27 @@ void main() {
       );
     });
 
-    test(
-      'ατομικότητα: αποτυχία μέσα σε εξωτερική transaction κάνει rollback addDepartmentDirectPhone',
-      () async {
-        const phoneNumber = '2310999909';
-        final deptId = await insertDepartment('Τμήμα Rollback Phone');
+    test('ατομικότητα: αποτυχία μέσα σε εξωτερική transaction κάνει rollback addDepartmentDirectPhone', () async {
+      const phoneNumber = '2310999909';
+      final deptId = await insertDepartment('Τμήμα Rollback Phone');
 
-        await expectLater(
-          db.transaction((txn) async {
-            await repo.addDepartmentDirectPhone(
-              deptId,
-              phoneNumber,
-              executor: txn,
-            );
-            throw StateError('προσομοίωση σφάλματος');
-          }),
-          throwsA(isA<StateError>()),
-        );
+      await expectLater(
+        db.transaction((txn) async {
+          await repo.addDepartmentDirectPhone(
+            deptId,
+            phoneNumber,
+            executor: txn,
+          );
+          throw StateError('προσομοίωση σφάλματος');
+        }),
+        throwsA(isA<StateError>()),
+      );
 
-        expect(
-          await db.query(
-            'phones',
-            where: 'number = ?',
-            whereArgs: [phoneNumber],
-          ),
-          isEmpty,
-        );
-        expect(await db.query('department_phones'), isEmpty);
-      },
-    );
+      expect(
+        await db.query('phones', where: 'number = ?', whereArgs: [phoneNumber]),
+        isEmpty,
+      );
+      expect(await db.query('department_phones'), isEmpty);
+    });
   });
 }

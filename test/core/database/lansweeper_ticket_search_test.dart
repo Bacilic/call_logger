@@ -9,7 +9,6 @@ import 'dart:io';
 import 'package:call_logger/core/database/calls_lansweeper_repository.dart';
 import 'package:call_logger/core/database/calls_repository.dart';
 import 'package:call_logger/core/database/database_helper.dart';
-import 'package:call_logger/core/database/database_schema_migrations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -112,22 +111,4 @@ void main() {
       expect(await searchByTicket('17438'), isEmpty);
     },
   );
-
-  test('η μετάπτωση v37 κάνει αναζητήσιμα τα ήδη περασμένα tickets', () async {
-    // Κλήση με ticket αλλά ΜΠΑΓΙΑΤΙΚΟ ευρετήριο (όπως άφηναν οι παλιές ροές).
-    final callId = await insertCall();
-    await db.update(
-      'calls',
-      {'lansweeper_state': 'sent', 'lansweeper_main_ticket_id': '15005'},
-      where: 'id = ?',
-      whereArgs: [callId],
-    );
-    expect(await searchByTicket('15005'), isEmpty);
-
-    await migrateDatabaseToV37(db);
-
-    final found = await searchByTicket('15005');
-    expect(found, hasLength(1));
-    expect(found.single['id'], callId);
-  });
 }

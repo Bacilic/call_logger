@@ -46,56 +46,53 @@ void main() {
       await releaseCallLoggerTestDatabase();
     });
 
-    test(
-      'soft-delete: getAllUsers / getActiveDepartments / getAllEquipment μόνο ενεργές',
-      () async {
-        final activeDeptId = await db.insert('departments', {
-          'name': 'Ενεργό Τμήμα',
-          'name_key': SearchTextNormalizer.normalizeForSearch('Ενεργό Τμήμα'),
-          'is_deleted': 0,
-        });
-        await db.insert('departments', {
-          'name': 'Διαγραμμένο Τμήμα',
-          'name_key': SearchTextNormalizer.normalizeForSearch(
-            'Διαγραμμένο Τμήμα',
-          ),
-          'is_deleted': 1,
-        });
+    test('soft-delete: getAllUsers / getActiveDepartments / getAllEquipment μόνο ενεργές', () async {
+      final activeDeptId = await db.insert('departments', {
+        'name': 'Ενεργό Τμήμα',
+        'name_key': SearchTextNormalizer.normalizeForSearch('Ενεργό Τμήμα'),
+        'is_deleted': 0,
+      });
+      await db.insert('departments', {
+        'name': 'Διαγραμμένο Τμήμα',
+        'name_key': SearchTextNormalizer.normalizeForSearch(
+          'Διαγραμμένο Τμήμα',
+        ),
+        'is_deleted': 1,
+      });
 
-        final activeUserId = await db.insert('users', {
-          'first_name': 'Ενεργός',
-          'last_name': 'Χρήστης',
-          'department_id': activeDeptId,
-          'is_deleted': 0,
-        });
-        await db.insert('users', {
-          'first_name': 'Διαγραμμένος',
-          'last_name': 'Χρήστης',
-          'department_id': activeDeptId,
-          'is_deleted': 1,
-        });
+      final activeUserId = await db.insert('users', {
+        'first_name': 'Ενεργός',
+        'last_name': 'Χρήστης',
+        'department_id': activeDeptId,
+        'is_deleted': 0,
+      });
+      await db.insert('users', {
+        'first_name': 'Διαγραμμένος',
+        'last_name': 'Χρήστης',
+        'department_id': activeDeptId,
+        'is_deleted': 1,
+      });
 
-        await db.insert('equipment', {
-          'code_equipment': 'PC-ACTIVE',
-          'is_deleted': 0,
-        });
-        await db.insert('equipment', {
-          'code_equipment': 'PC-DELETED',
-          'is_deleted': 1,
-        });
+      await db.insert('equipment', {
+        'code_equipment': 'PC-ACTIVE',
+        'is_deleted': 0,
+      });
+      await db.insert('equipment', {
+        'code_equipment': 'PC-DELETED',
+        'is_deleted': 1,
+      });
 
-        final userRows = await users.getAllUsers();
-        final departmentRows = await departments.getActiveDepartments();
-        final equipmentRows = await equipment.getAllEquipment();
+      final userRows = await users.getAllUsers();
+      final departmentRows = await departments.getActiveDepartments();
+      final equipmentRows = await equipment.getAllEquipment();
 
-        expect(userRows, hasLength(1));
-        expect(userRows.single['id'], activeUserId);
-        expect(departmentRows, hasLength(1));
-        expect(departmentRows.single['id'], activeDeptId);
-        expect(equipmentRows, hasLength(1));
-        expect(equipmentRows.single['code_equipment'], 'PC-ACTIVE');
-      },
-    );
+      expect(userRows, hasLength(1));
+      expect(userRows.single['id'], activeUserId);
+      expect(departmentRows, hasLength(1));
+      expect(departmentRows.single['id'], activeDeptId);
+      expect(equipmentRows, hasLength(1));
+      expect(equipmentRows.single['code_equipment'], 'PC-ACTIVE');
+    });
 
     test(
       'IN-placeholders: findExclusivePhonesForUserDelete για 0, 1 και πολλά id',

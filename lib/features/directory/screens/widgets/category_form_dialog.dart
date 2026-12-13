@@ -3,10 +3,10 @@ import '../../../../core/widgets/draggable_dialog_shell.dart';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/database/database_helper.dart';
 import '../../models/category_model.dart';
 import '../../providers/category_directory_provider.dart';
 import 'category_undo_snackbar.dart';
+import '../../../../core/database/category_repository.dart';
 
 enum _EditSaveChoice { cancel, rename, newRow }
 
@@ -207,8 +207,8 @@ class _CategoryFormDialogState extends State<CategoryFormDialog>
     }
     final initId = init.id;
     if (initId == null) return;
-    if (DatabaseHelper.normalizeCategoryNameForLookup(t) ==
-        DatabaseHelper.normalizeCategoryNameForLookup(init.name)) {
+    if (normalizeCategoryNameForLookup(t) ==
+        normalizeCategoryNameForLookup(init.name)) {
       if (!mounted) return;
       Navigator.of(context).pop();
       return;

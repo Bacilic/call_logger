@@ -270,6 +270,7 @@ class DatabaseFileReplacement {
     switch (kind) {
       case DatabaseFileKind.callLogger:
       case DatabaseFileKind.incompleteCallLogger:
+      case DatabaseFileKind.legacyCallLogger:
       case DatabaseFileKind.empty:
       case DatabaseFileKind.undetermined:
         return null;

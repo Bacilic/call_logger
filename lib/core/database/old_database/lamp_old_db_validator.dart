@@ -176,7 +176,8 @@ class LampOldDbValidator {
   ) async {
     try {
       final kind = await classifyDatabaseFile(dbPath);
-      if (kind == DatabaseFileKind.callLogger) {
+      if (kind == DatabaseFileKind.callLogger ||
+          kind == DatabaseFileKind.legacyCallLogger) {
         return LampOldDbCheckResult(
           LampOldDbStatus.isCallLoggerDb,
           technicalDetail: path.basename(dbPath),

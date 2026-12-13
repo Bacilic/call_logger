@@ -18,7 +18,7 @@ bool isTaskDueInThePast(DateTime due, DateTime now) =>
 String taskDuePastTimeMessage(TimeOfDay time) {
   final hh = time.hour.toString().padLeft(2, '0');
   final mm = time.minute.toString().padLeft(2, '0');
-  return 'Η ώρα $hh:$mm έχει ήδη περάσει — διαλέξτε μεταγενέστερη';
+  return 'Η ώρα $hh:$mm έχει ήδη παρέλθει — διάλεξε μεταγενέστερη';
 }
 
 /// Ημερομηνία και μετά ώρα· `null` όταν ο χρήστης ακυρώσει.

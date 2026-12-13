@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../utils/file_path_identity.dart';
+import 'legacy_app_schema_versions.dart';
 
 /// Ένα αντίγραφο της εφαρμογής που έχει τρέξει σε αυτόν τον υπολογιστή.
 class AppInstanceRecord {
@@ -105,6 +106,9 @@ class AppInstanceRegistry {
   ) {
     final wanted = version?.trim() ?? '';
     if (wanted.isEmpty) return null;
+    // Εφαρμογή πριν από την 1.0: το ταβάνι της μετρά με την παλιά αρίθμηση.
+    final legacy = legacyReadableSchemaVersion(wanted);
+    if (legacy != null) return legacy;
     for (final record in known) {
       if (record.version.trim() != wanted) continue;
       final ceiling = record.schemaVersion;
